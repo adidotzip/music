@@ -77,6 +77,29 @@
 		}))
 	}
 
+	const findYouTubeVideo = async (song: Song): Promise<YouTubeVideo> => {
+		const params = new URLSearchParams({ q: song.title + ' ' + song.artist + ' official audio', type: 'video', page: '1', sort: 'relevance' })
+		const expectedTitle = normalize(song.title)
+		const expectedArtist = normalize(song.artist)
+		let lastError: unknown
+		for (const instance of YOUTUBE_INSTANCES) {
+			try {
+				const response = await fetch(`${instance}/api/v1/search?${params}`, { headers: { Accept: 'application/json' }, signal: AbortSignal.timeout(9000) })
+				if (!response.ok) throw new Error(`YouTube search returned ${response.status}`)
+				const results = await response.json() as YouTubeVideo[]
+				const match = results.find((video) => {
+					if (video.type !== 'video' || !video.videoId || !video.title || !video.author) return false
+					const title = normalize(video.title)
+					const author = normalize(video.author)
+					return title.includes(expectedTitle) && (title.includes(expectedArtist) || author.includes(expectedArtist))
+				})
+				if (match) return match
+			} catch (cause) { lastError = cause }
+		}
+		if (lastError instanceof Error) throw new Error(`YouTube search failed: ${lastError.message}`)
+		throw new Error(`No matching YouTube video was found for “${song.title}”.`)
+	}
+	
 	const findPlayableYouTubeAudio = async (song: Song) => {
 		const params = new URLSearchParams({
 			q: `${song.title} ${song.artist} official audio`,
@@ -197,8 +220,8 @@
 		resolvingVideo = true
 		error = ''
 		try {
-			const audio = await findPlayableYouTubeAudio(song)
-			player.playExternalTrack({ name: song.title, artist: song.artist, album: song.album, artwork: song.artwork, duration: audio.video.lengthSeconds || song.duration / 1000, genre: song.genre, streamUrl: audio.url })
+			const video = await findYouTubeVideo(song)
+			player.playExternalTrack({ name: song.title, artist: song.artist, album: song.album, artwork: song.artwork, duration: video.lengthSeconds || song.duration / 1000, genre: song.genre, videoId: video.videoId })
 		} catch (cause) {
 			error = cause instanceof Error ? cause.message : 'Could not play this song from YouTube.'
 		} finally {
