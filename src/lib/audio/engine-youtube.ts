@@ -9,6 +9,7 @@ interface YouTubePlayer {
 	getDuration: () => number
 	getPlayerState: () => number
 	setPlaybackRate: (rate: number) => void
+	setVolume: (volume: number) => void
 	destroy: () => void
 }
 interface YouTubeNamespace {
@@ -111,6 +112,10 @@ export class YouTubeEngine implements AudioEngineImpl {
 
 	setPlaybackRate(rate: number): void {
 		this.#player.setPlaybackRate(rate)
+	}
+
+	setVolume(volume: number, muted: boolean): void {
+		this.#player.setVolume(muted ? 0 : volume)
 	}
 
 	setState(state: number, states: YouTubeNamespace['PlayerState']): void {
