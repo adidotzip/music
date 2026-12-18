@@ -1,4 +1,6 @@
+
 <script lang="ts">
+	import 'noph-ui/defaultTheme'
 	import { page } from '$app/state'
 	import { MainStore } from '#lib/stores/main/store.svelte.ts'
 	import { setMainStoreContext } from '#lib/stores/main/use-store.ts'
