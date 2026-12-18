@@ -1,19 +1,15 @@
 {
 	"$schema": "https://inlang.com/schema/inlang-message-format",
-
 	"about": "Acerca de",
 	"aboutHomepage": "Página principal",
 	"aboutJoinDiscord": "Únete a nuestro Discord",
 	"aboutPrivacy": "Privacidad",
 	"aboutSourceCode": "Código fuente",
-
 	"album": "Álbum",
 	"albums": "Álbumes",
-
 	"appName": "Adi Music",
 	"appNameShort": "Adi",
 	"appUpdateAvailable": "Hay una actualización de la aplicación disponible",
-
 	"artist": "Artista",
 	"artists": "Artistas",
 	"cancel": "Cancelar",
@@ -22,7 +18,6 @@
 	"directoryIsIncludedInParent": "\"{newDir}\" es un subdirectorio de \"{existingDir}\", que ya está en tu biblioteca. No necesitas añadirlo de nuevo.",
 	"dismiss": "Descartar",
 	"duration": "Duración",
-
 	"equalizerClose": "Cerrar",
 	"equalizerOpenEqualizer": "Abrir ecualizador",
 	"equalizerPresetAcoustic": "Acústico",
@@ -38,7 +33,6 @@
 	"equalizerReset": "Restablecer",
 	"equalizerStatusEnabled": "Activado",
 	"equalizerTitle": "Ecualizador",
-
 	"errorPageDoesNotExist": "Parece que esta página no existe.",
 	"errorUnexpected": "Se ha producido un error inesperado.",
 	"favorites": "Favoritos",
@@ -56,7 +50,6 @@
 	"libraryDirPromptBrowserPermission": "Se requiere permiso del navegador",
 	"libraryDirPromptExplanation": "Para reproducir música, la aplicación necesita permiso para acceder a estos directorios:",
 	"libraryDirPromptGrant": "Conceder",
-
 	"libraryEditPlaylist": "Editar lista de reproducción",
 	"libraryEditPlaylistName": "Editar nombre de la lista de reproducción",
 	"libraryEmpty": "Tu biblioteca está vacía",
@@ -64,7 +57,6 @@
 	"libraryItemRemovedFromLibrary": "Elemento eliminado de la biblioteca",
 	"libraryItemsRemovedFromLibrary": "Elementos eliminados de la biblioteca",
 	"libraryNewPlaylist": "Nueva lista de reproducción",
-
 	"libraryNoResults": "No se encontraron resultados",
 	"libraryNoResultsExplanation": "Prueba a buscar otra cosa",
 	"libraryOpenApplicationMenu": "Abrir el menú de la aplicación",
@@ -78,7 +70,6 @@
 	"libraryRemove": "Eliminar",
 	"libraryRemoveFromLibrary": "Eliminar de la biblioteca",
 	"librarySave": "Guardar",
-
 	"librarySearch": "Buscar",
 	"librarySelectSomethingToBeShown": "Selecciona algo de la lista para mostrarlo aquí",
 	"librarySplitViewDisable": "Desactivar la vista dividida",
@@ -86,7 +77,6 @@
 	"libraryStartByAdding": "Empieza añadiendo algo de música",
 	"libraryToggleSortOrder": "Cambiar el orden de clasificación",
 	"libraryTrackRemovedFromPlaylist": "Pista eliminada de la lista de reproducción",
-
 	"libraryTrackRemoveFromPlaylist": "Eliminar de la lista de reproducción",
 	"libraryTracksCount": "{count} pistas",
 	"libraryViewDetails": "Ver detalles",
@@ -96,7 +86,6 @@
 	"noItemsToDisplay": "No hay elementos para mostrar",
 	"pause": "Pausar",
 	"play": "Reproducir",
-
 	"player": "Reproductor",
 	"playerLyrics": "Letras",
 	"playerLyricsLoading": "Cargando letras…",
@@ -142,16 +131,13 @@
 	"reload": "Recargar",
 	"replace": "Reemplazar",
 	"replaceDirectoryExplanation": "El directorio {newDir} que estás añadiendo es un directorio superior de {existingDirs}, que ya existe en tu biblioteca.\n No se realizarán cambios en las pistas existentes de tu biblioteca.",
-
 	"replaceDirectoryQ": "¿Reemplazar el directorio?",
 	"selectAll": "Seleccionar todo",
 	"selectedCount": "{count} seleccionados",
 	"settingPickColorFromArtwork": "Elegir automáticamente el color de la carátula de la canción en reproducción",
 	"settings": "Ajustes",
 	"settingsAbout": "Acerca de",
-
 	"settingsAddDirectory": "Añadir directorio",
-
 	"settingsAllDataLocal": "Todos los datos se guardan en tu dispositivo",
 	"settingsAppearance": "Apariencia",
 	"settingsApplicationTheme": "Tema de la aplicación",
@@ -199,12 +185,10 @@
 	"settingsThemeLight": "Claro",
 	"settingsTracksInAppStorageTooltip": "Esto contiene las pistas almacenadas en el almacenamiento de la aplicación y/o los datos que migraste de Snae Player v1",
 	"settingsTracksInsideAppMemory": "Pistas en el almacenamiento de la aplicación",
-
 	"shuffle": "Aleatorio",
 	"successfullyRemovedTracks": "Se eliminaron {count} pistas correctamente",
 	"track": "Pista",
 	"trackAddToFavorites": "Añadir a favoritos",
-
 	"trackPlay": "Reproducir {name}",
 	"trackRemoveFromFavorites": "Eliminar de favoritos",
 	"tracks": "Pistas",
@@ -214,7 +198,7 @@
 	"unknown": "Desconocido",
 	"validationMaxLength": "Se permiten como máximo {max} caracteres",
 	"validationMinLength": "Se requieren al menos {min} caracteres",
-
 	"validationRequired": "Este campo es obligatorio",
-	"year": "Año"
+	"year": "Año",
+	"playerLyricsNotFound": "Lyrics not found"
 }
