@@ -71,11 +71,10 @@
 		class={[
 			layoutMode === 'both' && 'w-100 2xl:w-[28dvw]',
 			layoutMode === 'list' && 'mx-auto w-full',
-			'player-content safe-area-x relative isolate z-0 grow items-center gap-x-6 overflow-clip bg-secondaryContainerVariant pb-6',
+			'player-content safe-area-x relative isolate z-0 grow items-center gap-x-6 overflow-clip pb-6',
 			isCompactVertical && !isCompactHorizontal && 'player-content-horizontal',
 		]}
 	>
-		<PlayerBackground class="z-0" />
 		<div
 			class={[
 				isCompactVertical && !isCompactHorizontal ? 'absolute top-(--safe-area-inset-top) left-0 h-14' : 'h-16',
@@ -250,18 +249,22 @@
 	</ScrollContainer>
 {/snippet}
 
+<div class="relative isolate flex min-h-dvh w-full flex-col overflow-hidden">
+	<PlayerBackground class="z-0" />
+	<div class="relative z-1 flex min-h-dvh w-full flex-1 flex-col">
 <ListDetailsLayout
 	id="full-player"
 	mode={layoutMode}
 	class={[
-		'grow active-view-player:view-name-[pl-card]',
-		layoutMode === 'both' && 'bg-secondaryContainer',
+		'relative z-1 grow active-view-player:view-name-[pl-card]',
 	]}
 	list={playerSnippet}
 	details={queueSnippet}
 	noListStableGutter
 	noPlayerOverlayPadding
 />
+	</div>
+</div>
 
 <!-- Only used to prevent "tag missing — inner content will not be rendered" build warning -->
 {@render children?.()}
