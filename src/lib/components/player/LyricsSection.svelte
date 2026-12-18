@@ -183,37 +183,37 @@
 <section class="relative isolate flex h-full min-h-0 w-full flex-col overflow-hidden rounded-3xl">
 	<PlayerBackground class="z-0 opacity-90" />
 	<div class="relative z-1 flex h-full min-h-0 flex-col">
-	<div class="flex shrink-0 items-center gap-2 px-1 pb-3 text-title-md">
-		<Icon type="musicNote" class="size-5 text-primary" />
-		<span>{m.playerLyrics()}</span>
-	</div>
-
-	{#if status === 'loading'}
-		<div class="grid min-h-0 flex-1 place-items-center text-body-md text-onSecondaryContainer">
-			<span>{m.playerLyricsLoading()}</span>
+		<div class="flex shrink-0 items-center gap-2 px-1 pb-3 text-title-md">
+			<Icon type="musicNote" class="size-5 text-primary" />
+			<span>{m.playerLyrics()}</span>
 		</div>
-	{:else if status === 'error'}
-		<div class="grid min-h-0 flex-1 place-items-center text-body-md text-onSecondaryContainer">
-			<span>{m.errorUnexpected()}</span>
-		</div>
-	{:else if status === 'empty'}
-		<div class="grid min-h-0 flex-1 place-items-center text-body-md text-onSecondaryContainer">
-			<span>{m.libraryNoResults()}</span>
-		</div>
-	{:else if plainLyrics}
-		<div class="min-h-0 flex-1 overflow-y-auto px-1 pb-4 text-headline-sm leading-relaxed whitespace-pre-line">
-			{plainLyrics}
-		</div>
-	{:else if componentReady && lyricsTtml}
-		<am-lyrics
-			bind:this={lyricsElement}
-			class="block min-h-0 flex-1 overflow-hidden"
-			highlight-color="var(--color-primary)"
-			font-family="Allo, sans-serif"
-			autoscroll
-			interpolate
-		></am-lyrics>
-	{/if}
+	
+		{#if status === 'loading'}
+			<div class="grid min-h-0 flex-1 place-items-center text-body-md text-onSecondaryContainer">
+				<span>{m.playerLyricsLoading()}</span>
+			</div>
+		{:else if status === 'error'}
+			<div class="grid min-h-0 flex-1 place-items-center text-body-md text-onSecondaryContainer">
+				<span>{m.errorUnexpected()}</span>
+			</div>
+		{:else if status === 'empty'}
+			<div class="grid min-h-0 flex-1 place-items-center text-body-md text-onSecondaryContainer">
+				<span>{m.libraryNoResults()}</span>
+			</div>
+		{:else if plainLyrics}
+			<div class="min-h-0 flex-1 overflow-y-auto px-1 pb-4 text-headline-sm leading-relaxed whitespace-pre-line">
+				{plainLyrics}
+			</div>
+		{:else if componentReady && lyricsTtml}
+			<am-lyrics
+				bind:this={lyricsElement}
+				class="block min-h-0 flex-1 overflow-hidden"
+				highlight-color="var(--color-primary)"
+				font-family="Allo, sans-serif"
+				autoscroll
+				interpolate
+			></am-lyrics>
+		{/if}
 	</div>
 </section>
 
