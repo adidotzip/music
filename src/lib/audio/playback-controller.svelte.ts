@@ -278,7 +278,7 @@ export class PlaybackController {
 			const result = await this.#options.trackLoader(trackId, options.reason)
 			signal.throwIfAborted()
 
-			if (result.status !== 'loaded') {
+			if (result.status !== 'loaded' && result.status !== 'stream') {
 				return { status: 'failed', reason: result.status }
 			}
 
