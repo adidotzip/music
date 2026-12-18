@@ -167,8 +167,14 @@ export const createHTMLAudioEngine = async (options: AudioEngineOptions) => {
 	const { signal } = options
 	const audio = new Audio()
 
-	const src = URL.createObjectURL(options.blob)
-	audio.src = src
+	if (options.src) {
+		audio.crossOrigin = 'anonymous'
+		audio.src = options.src
+	} else if (options.blob) {
+		audio.src = URL.createObjectURL(options.blob)
+	} else {
+		throw new Error('Audio source is missing')
+	}
 	audio.playbackRate = options.playbackRate
 	audio.preservesPitch = options.preservePitch
 
