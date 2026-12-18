@@ -288,9 +288,20 @@
 	}
 
 	.player-artwork-section {
+		min-height: 0;
 		display: grid;
 		grid-template-rows: minmax(0, 1fr) max-content;
+		align-content: center;
 		gap: --spacing(4);
+	}
+
+	.player-artwork-section > :first-child {
+		min-height: 0;
+		align-self: center;
+	}
+
+	.player-artwork-section > :last-child {
+		min-width: 0;
 	}
 
 	.controls-switcher {
