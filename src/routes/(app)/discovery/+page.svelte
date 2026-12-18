@@ -5,12 +5,12 @@
 	import Icon from '#lib/components/icon/Icon.svelte'
 	import LibraryNavigation from '#lib/components/LibraryNavigation.svelte'
 	import { getDatabase } from '#lib/db/database.ts'
-	import { usePlayer } from '#lib/stores/player/use-store.ts'
 	import {
 		discoveryTrackUuid,
 		saveDiscoveryTrack,
 		type DiscoveryDownload,
 	} from '#lib/discovery/save-track.ts'
+	import { usePlayer } from '#lib/stores/player/use-store.ts'
 
 	type AudiusTrack = {
 		id?: string | number
@@ -33,13 +33,11 @@
 		artistName?: string
 		collectionName?: string
 		primaryGenreName?: string
-		trackTimeMillis?: number
 		artworkUrl100?: string
 		previewUrl?: string
 	}
 
 	type DiscoveryTrack = DiscoveryDownload & {
-		artwork?: string
 		previewOnly: boolean
 	}
 
@@ -62,7 +60,9 @@
 	let requestVersion = 0
 
 	const formatTime = (seconds: number): string => {
-		if (!Number.isFinite(seconds) || seconds <= 0) return '—'
+		if (!Number.isFinite(seconds) || seconds <= 0) {
+			return '—'
+		}
 		const minutes = Math.floor(seconds / 60)
 		const remaining = Math.floor(seconds % 60).toString().padStart(2, '0')
 		return `${minutes}:${remaining}`
@@ -85,7 +85,9 @@
 		}
 		const name = String(track.title || '').trim()
 		const artist = String(track.user?.name || '').trim()
-		if (!name || !artist) return null
+		if (!name || !artist) {
+			return null
+		}
 		const artwork =
 			track.artwork?.['_1000x1000'] ||
 			track.artwork?.['1000x1000'] ||
@@ -115,7 +117,9 @@
 			only_downloadable: 'true',
 		})
 		const response = await fetch(`${API}/tracks/search?${params}`)
-		if (!response.ok) throw new Error('Audius search is temporarily unavailable.')
+		if (!response.ok) {
+			throw new Error('Audius search is temporarily unavailable.')
+		}
 		const data = (await response.json()) as { data?: AudiusTrack[] }
 		return (Array.isArray(data.data) ? data.data : [])
 			.map(normalizeAudiusTrack)
@@ -131,7 +135,9 @@
 			limit: '24',
 		})
 		const response = await fetch(`https://itunes.apple.com/search?${params}`)
-		if (!response.ok) throw new Error('Search is temporarily unavailable.')
+		if (!response.ok) {
+			throw new Error('Search is temporarily unavailable.')
+		}
 		const data = (await response.json()) as { results?: AppleTrack[] }
 		return (Array.isArray(data.results) ? data.results : [])
 			.filter(
@@ -157,7 +163,9 @@
 		try {
 			const db = await getDatabase()
 			const tracks = await db.getAll('tracks')
-			savedUuids = new Set(tracks.map((track) => track.uuid).filter((uuid) => uuid.startsWith('discovery:')))
+			savedUuids = new Set(
+				tracks.map((track) => track.uuid).filter((uuid) => uuid.startsWith('discovery:')),
+			)
 		} catch (error) {
 			console.error('Could not read the offline library', error)
 		}
@@ -166,9 +174,15 @@
 	const loadTrending = async () => {
 		loadingTrending = true
 		try {
-			const params = new URLSearchParams({ time: 'week', limit: '18', only_downloadable: 'true' })
+			const params = new URLSearchParams({
+				time: 'week',
+				limit: '18',
+				only_downloadable: 'true',
+			})
 			const response = await fetch(`${API}/tracks/trending?${params}`)
-			if (!response.ok) throw new Error('Trending tracks are unavailable.')
+			if (!response.ok) {
+				throw new Error('Trending tracks are unavailable.')
+			}
 			const data = (await response.json()) as { data?: AudiusTrack[] }
 			trending = (Array.isArray(data.data) ? data.data : [])
 				.map(normalizeAudiusTrack)
@@ -184,8 +198,11 @@
 
 	const searchTracks = async (term: string) => {
 		const cleanTerm = term.trim()
-		if (!cleanTerm) return
-		const version = ++requestVersion
+		if (!cleanTerm) {
+			return
+		}
+		requestVersion += 1
+		const version = requestVersion
 		query = cleanTerm
 		searchExpanded = false
 		loadingResults = true
@@ -200,7 +217,9 @@
 			} catch (error) {
 				console.warn('Audius search failed; trying Apple previews', error)
 			}
-			if (version !== requestVersion) return
+			if (version !== requestVersion) {
+				return
+			}
 			if (tracks.length > 0) {
 				resultSource = 'Audius'
 			} else {
@@ -209,12 +228,16 @@
 				resultSource = 'Apple Music previews'
 			}
 			results = tracks
-			if (tracks.length === 0) errorMessage = 'No tracks found. Try another artist, song or genre.'
+			if (tracks.length === 0) {
+				errorMessage = 'No tracks found. Try another artist, song or genre.'
+			}
 		} catch (error) {
 			if (version !== requestVersion) return
 			errorMessage = error instanceof Error ? error.message : 'Something went wrong while searching.'
 		} finally {
-			if (version === requestVersion) loadingResults = false
+			if (version === requestVersion) {
+				loadingResults = false
+			}
 		}
 	}
 
@@ -228,7 +251,9 @@
 
 	const saveTrack = async (track: DiscoveryTrack, playAfterSave = false) => {
 		const key = discoveryTrackUuid(track)
-		if (savingIds.has(key)) return
+		if (savingIds.has(key)) {
+			return
+		}
 		savingIds = new Set([...savingIds, key])
 		statusMessage = track.previewOnly
 			? 'Saving the 30-second preview for offline listening…'
@@ -240,7 +265,9 @@
 			statusMessage = track.previewOnly
 				? 'Preview saved to your offline library.'
 				: 'Track saved. It is ready to play offline.'
-			if (playAfterSave) player.playFrom(0, [id])
+			if (playAfterSave) {
+				player.playFrom(0, [id])
+			}
 		} catch (error) {
 			errorMessage = error instanceof Error ? error.message : 'Could not save this track.'
 			statusMessage = ''
@@ -256,7 +283,9 @@
 			try {
 				const db = await getDatabase()
 				const saved = await db.getFromIndex('tracks', 'uuid', discoveryTrackUuid(track))
-				if (saved) player.playFrom(0, [saved.id])
+				if (saved) {
+					player.playFrom(0, [saved.id])
+				}
 			} catch {
 				errorMessage = 'Could not open this track from your library.'
 			}
@@ -395,7 +424,7 @@
 				</div>
 			{:else if results.length > 0}
 				<div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-					{#each results as track (track.source + ':' + track.id)}
+					{#each results as track (`${track.source}:${track.id}`)}
 						<article class="flex min-w-0 flex-col gap-3">
 							<Card
 								variant="outlined"
@@ -415,8 +444,25 @@
 									disabled={isSaved(track) || savingIds.has(discoveryTrackUuid(track))}
 									onclick={() => void saveTrack(track)}
 								>
-									<Icon type={isSaved(track) ? 'check' : savingIds.has(discoveryTrackUuid(track)) ? 'cached' : 'plus'} class="size-4" />
-									{isSaved(track) ? 'In your library' : savingIds.has(discoveryTrackUuid(track)) ? 'Saving…' : track.previewOnly ? 'Save preview' : 'Save offline'}
+									<Icon
+									type={
+										isSaved(track)
+											? 'check'
+											: savingIds.has(discoveryTrackUuid(track))
+												? 'cached'
+												: 'plus'
+									}
+									class="size-4"
+								/>
+									{
+										isSaved(track)
+											? 'In your library'
+											: savingIds.has(discoveryTrackUuid(track))
+												? 'Saving…'
+												: track.previewOnly
+													? 'Save preview'
+													: 'Save offline'
+									}
 								</Button>
 							</div>
 						</article>
