@@ -17,12 +17,14 @@
 	interface HlsInstance {
 		loadSource(source: string): void
 		attachMedia(media: HTMLVideoElement): void
+		on(event: string, callback: () => void): void
 		destroy(): void
 	}
 
 	interface HlsConstructor {
 		new (): HlsInstance
 		isSupported(): boolean
+		Events: { MANIFEST_PARSED: string }
 	}
 
 	interface WindowWithHls extends Window {
@@ -71,19 +73,27 @@
 				if (cancelled || !result || !videoElement) return
 
 				const video = videoElement
+				const startPlayback = () => {
+					if (cancelled) return
+					void video.play().then(() => {
+						if (!cancelled) animatedArtwork = true
+					}).catch(() => {
+						if (!cancelled) animatedArtwork = false
+					})
+				}
+
 				if (video.canPlayType('application/vnd.apple.mpegurl')) {
+					video.addEventListener('loadedmetadata', startPlayback, { once: true })
 					video.src = result.url
 				} else {
 					const Hls = await loadHls()
 					if (cancelled || !Hls?.isSupported()) return
-					const instance = new Hls()
-					instance.loadSource(result.url)
+					const instance = new Hls({ enableWorker: true } as never)
+					instance.on(Hls.Events.MANIFEST_PARSED, startPlayback)
 					instance.attachMedia(video)
+					instance.loadSource(result.url)
 					hlsInstance = instance
 				}
-
-				if (cancelled) return
-				video.autoplay = true
 			} catch {
 				if (!cancelled) animatedArtwork = false
 			}
@@ -109,7 +119,6 @@
 			playsinline
 			preload="none"
 			aria-hidden="true"
-			onloadeddata={() => { animatedArtwork = true }}
 		/>
 		{#if children}
 			{@render children()}
