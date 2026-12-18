@@ -117,7 +117,11 @@ export default defineConfig(async ({ command, isPreview }): Promise<UserConfig> 
 					mode: 'hash',
 					directives: {
 						'default-src': ['none'],
-						'script-src': ['self', 'https://cdn.jsdelivr.net', ...i18n.importMapLoader.cspHashes],
+						'script-src': [
+							'self',
+							'https://cdn.jsdelivr.net',
+							...i18n.importMapLoader.cspHashes,
+						],
 						'worker-src': ['self', 'blob:'],
 						'style-src': ['self', 'unsafe-inline'],
 						'img-src': [
