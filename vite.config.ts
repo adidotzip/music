@@ -121,6 +121,7 @@ export default defineConfig(async ({ command, isPreview }): Promise<UserConfig> 
 						'script-src': [
 							'self',
 							'https://cdn.jsdelivr.net',
+							'https://www.youtube.com',
 							...i18n.importMapLoader.cspHashes,
 						],
 						'worker-src': ['self', 'blob:'],
@@ -160,6 +161,8 @@ export default defineConfig(async ({ command, isPreview }): Promise<UserConfig> 
 							'https://*.itunes.apple.com',
 							'https://*.apple.com',
 							'https://cdn.jsdelivr.net',
+							'https://www.youtube.com',
+							'https://*.googlevideo.com',
 							'https://*.audius.co',
 							'https://inv.nadeko.net',
 							'https://invidious.nerdvpn.de',
