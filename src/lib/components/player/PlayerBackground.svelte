@@ -19,15 +19,7 @@
 		let instance: KawarpRenderer | undefined
 
 		void (async () => {
-			const { Kawarp } = (await import(
-				/* @vite-ignore */ 'https://cdn.jsdelivr.net/npm/@kawarp/core@1.3.0/+esm'
-			)) as {
-				Kawarp: new (
-					canvas: HTMLCanvasElement,
-					options: Record<string, number>,
-				) => KawarpRenderer
-			}
-
+			const { Kawarp } = await import('@kawarp/core')
 			if (disposed) return
 
 			instance = new Kawarp(canvas, {
