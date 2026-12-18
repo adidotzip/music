@@ -179,7 +179,7 @@
 		<div class="relative aspect-square w-full">
 			{#if type === 'albums' && item}
 				<AnimatedArtwork
-					artist={(item as AlbumData).artists.join(', ')}
+					artist={(item as AlbumData).artists.filter((value) => value && !value.startsWith('~') && !value.includes('unknown')).join(', ')}
 					album={(item as AlbumData).name}
 					src={artworkSrc()}
 					alt={(item as AlbumData).name}
