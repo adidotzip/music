@@ -16,8 +16,23 @@
 		genre: string
 		year: string
 		trackUrl?: string
-		previewUrl?: string
+		youtubeVideoId?: string
 	}
+
+	type YouTubeVideo = {
+		type?: string
+		videoId: string
+		title: string
+		author: string
+		lengthSeconds?: number
+	}
+
+	const YOUTUBE_INSTANCES = [
+		'https://inv.nadeko.net',
+		'https://invidious.nerdvpn.de',
+		'https://yt.chocolatemoo53.com',
+		'https://invidious.tiekoetter.com',
+	]
 
 	const GENRES = ['Afrobeats', 'R&B', 'Hip-hop', 'Pop', 'Indie', 'Electronic', 'Jazz', 'Lo-fi']
 	const SAVED_KEY = 'adi-music-discovery-saved-v1'
@@ -27,6 +42,7 @@
 	let songs = $state<Song[]>([])
 	let saved = $state<Song[]>([])
 	let activeSong = $state<Song | null>(null)
+	let resolvingVideo = $state(false)
 	let loading = $state(false)
 	let loadingTrending = $state(true)
 	let error = $state('')
@@ -60,8 +76,44 @@
 			genre: item.primaryGenreName || 'Music',
 			year: item.releaseDate ? String(item.releaseDate).slice(0, 4) : '',
 			trackUrl: item.trackViewUrl,
-			previewUrl: item.previewUrl,
 		}))
+	}
+
+	const findYouTubeMatch = async (song: Song): Promise<YouTubeVideo | null> => {
+		const params = new URLSearchParams({
+			q: `${song.title} ${song.artist} official audio`,
+			type: 'video',
+			page: '1',
+			sort: 'relevance',
+		})
+		const expectedTitle = normalize(song.title)
+		const expectedArtist = normalize(song.artist)
+		let lastError: unknown
+
+		for (const instance of YOUTUBE_INSTANCES) {
+			try {
+				const response = await fetch(`${instance}/api/v1/search?${params}`, {
+					headers: { Accept: 'application/json' },
+					signal: AbortSignal.timeout(9000),
+				})
+				if (!response.ok) throw new Error(`YouTube search returned ${response.status}`)
+				const results = await response.json() as YouTubeVideo[]
+				const match = results.find((video) => {
+					if (video.type !== 'video' || !video.videoId || !video.title || !video.author) return false
+					const title = normalize(video.title)
+					const author = normalize(video.author)
+					const hasTitle = title.includes(expectedTitle)
+					const hasArtist = title.includes(expectedArtist) || author.includes(expectedArtist)
+					return hasTitle && hasArtist
+				})
+				if (match) return match
+			} catch (cause) {
+				lastError = cause
+			}
+		}
+
+		if (lastError && !YOUTUBE_INSTANCES.length) throw lastError
+		return null
 	}
 
 	const search = async (term: string) => {
@@ -129,7 +181,21 @@
 		}
 	}
 
-	const play = (song: Song) => { activeSong = song }
+	const play = async (song: Song) => {
+		if (activeSong?.trackId === song.trackId && song.youtubeVideoId) return
+		activeSong = null
+		resolvingVideo = true
+		error = ''
+		try {
+			const match = await findYouTubeMatch(song)
+			if (!match) throw new Error(`Couldn't find an exact YouTube match for “${song.title}” by ${song.artist}.`)
+			activeSong = { ...song, youtubeVideoId: match.videoId }
+		} catch (cause) {
+			error = cause instanceof Error ? cause.message : 'Could not find this song on YouTube.'
+		} finally {
+			resolvingVideo = false
+		}
+	}
 	onMount(() => {
 		try {
 			const stored = localStorage.getItem(SAVED_KEY)
@@ -156,7 +222,7 @@
 		</div>
 		<div>
 			<h1 class="text-display-small font-semibold tracking-tight text-onSurface">Find your next favourite.</h1>
-			<p class="mt-2 text-body-md text-onSurfaceVariant">Explore songs with artwork and details from the iTunes catalog.</p>
+			<p class="mt-2 text-body-md text-onSurfaceVariant">Discover songs with iTunes metadata and matching YouTube playback.</p>
 		</div>
 		<div class="w-full max-w-2xl">
 			<Search bind:value={query} bind:expanded placeholder="Search songs, artists and mixes" onsearch={(term) => void search(term)} />
@@ -170,8 +236,15 @@
 
 	{#if activeSong}
 		<section class="mb-8 overflow-hidden rounded-3xl bg-surfaceContainerLow" aria-label="Now playing">
-			<div class="flex min-h-20 items-center bg-surfaceContainerHigh px-4">
-				<audio class="w-full" src={activeSong.previewUrl} controls autoplay></audio>
+			<div class="aspect-video w-full bg-black">
+				<iframe
+					class="h-full w-full"
+					src={`https://www.youtube-nocookie.com/embed/${encodeURIComponent(activeSong.youtubeVideoId || '')}?autoplay=1&rel=0&playsinline=1`}
+					title={`${activeSong.title} by ${activeSong.artist}`}
+					allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+					referrerpolicy="strict-origin-when-cross-origin"
+					allowfullscreen
+				></iframe>
 			</div>
 			<div class="flex flex-wrap items-center justify-between gap-3 p-4 sm:p-5">
 				<div class="min-w-0">
@@ -193,7 +266,7 @@
 		<div class="mb-3 flex items-center justify-between gap-3">
 			<div>
 				<h2 id="music-heading" class="text-title-lg font-semibold text-onSurface">{query ? `Results for “${query}”` : 'Popular songs'}</h2>
-				<p class="mt-0.5 text-body-sm text-onSurfaceVariant">'Song details and artwork from Apple'</p>
+				<p class="mt-0.5 text-body-sm text-onSurfaceVariant">iTunes song details · YouTube playback</p>
 			</div>
 			{#if query}
 				<button class="text-label-md text-primary" onclick={() => { query = ''; void loadTrending() }}>Clear</button>
@@ -216,21 +289,21 @@
 			<div class="grid gap-x-5 gap-y-3 sm:grid-cols-2 xl:grid-cols-3">
 				{#each songs as song (song.trackId)}
 					<article class="group flex min-w-0 items-center gap-3 rounded-2xl p-2 transition-colors hover:bg-surfaceContainerLow">
-						<button class="relative size-20 shrink-0 overflow-hidden rounded-xl bg-surfaceContainerHigh text-left" aria-label={`Play preview of ${song.title}`} disabled={!song.previewUrl} onclick={() => play(song)}>
+						<button class="relative size-20 shrink-0 overflow-hidden rounded-xl bg-surfaceContainerHigh text-left" aria-label={`Play ${song.title} on YouTube`} onclick={() => void play(song)}>
 							<img src={song.artwork} alt="" loading="lazy" class="h-full w-full object-cover" />
 							<span class="absolute inset-0 grid place-items-center bg-black/0 text-white opacity-0 transition group-hover:bg-black/35 group-hover:opacity-100"><Icon type="play" class="size-7" /></span>
 							<span class="absolute bottom-1 right-1 rounded bg-black/75 px-1.5 py-0.5 text-[10px] font-medium text-white">{duration(song.duration)}</span>
 						</button>
 						<div class="min-w-0 flex-1">
-							<button class="block max-w-full text-left text-body-md font-medium leading-snug text-onSurface hover:underline" onclick={() => play(song)}>{song.title}</button>
+							<button class="block max-w-full text-left text-body-md font-medium leading-snug text-onSurface hover:underline" onclick={() => void play(song)}>{song.title}</button>
 							<p class="mt-1 truncate text-body-sm text-onSurfaceVariant">{song.artist}</p>
 							<p class="mt-1 text-label-sm text-onSurfaceVariant">{[song.album, song.year].filter(Boolean).join(' · ')}</p>
 						</div>
 						<div class="flex shrink-0 items-center gap-1">
 							<button
 								class="grid size-9 place-items-center rounded-full text-onSurfaceVariant hover:bg-surfaceContainerHigh hover:text-onSurface disabled:opacity-40"
-								aria-label={addedTrackIds.includes(song.trackId) ? 'Available offline in library' : 'Download to library for offline listening'}
-								title={addedTrackIds.includes(song.trackId) ? 'Available offline in your library' : 'Download full track for offline listening'}
+								aria-label={addedTrackIds.includes(song.trackId) ? 'Available offline in library' : 'Download exact audio match for offline listening'}
+								title={addedTrackIds.includes(song.trackId) ? 'Available offline in your library' : 'Download an exact Audius audio match for offline listening'}
 								disabled={addingTrackIds.includes(song.trackId) || addedTrackIds.includes(song.trackId)}
 								onclick={() => void addToLibrary(song)}
 							>
@@ -282,6 +355,6 @@
 	{/if}
 
 	<p class="mt-8 border-t border-outlineVariant/40 pt-4 text-body-sm text-onSurfaceVariant">
-		Discovery shows song metadata and artwork from iTunes. Offline downloads are matched against downloadable Audius tracks. Only exact title and artist matches are accepted.
+		Discovery uses iTunes for song metadata and artwork, then matches playback to YouTube by title and artist. Offline downloads are separate audio files from exact-match downloadable Audius tracks, saved directly into your library.
 	</p>
 </main>
