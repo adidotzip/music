@@ -96,6 +96,8 @@ packages:
 
 snapshots:
 
+  noph-ui@0.53.1: {}
+
   '@pnpm/exe.android-arm64@12.10.1':
     optional: true
 
