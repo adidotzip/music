@@ -60,7 +60,7 @@
 				if (!response.ok) throw new Error(`Search returned ${response.status}`)
 				const data = (await response.json()) as Video[]
 				const tracks = Array.isArray(data)
-					? data.filter((item) => item.type === 'video' && item.videoId && item.title && !item.lengthSeconds ? false : item.type === 'video' && Boolean(item.videoId && item.title))
+					? data.filter((item) => item.type === 'video' && Boolean(item.videoId && item.title))
 					: []
 				if (tracks.length) {
 					source = new URL(instance).hostname
@@ -181,7 +181,7 @@
 						{isSaved(activeVideo) ? 'Saved' : 'Save'}
 					</Button>
 					<a class="rounded-full px-4 py-2 text-label-md text-onSurfaceVariant hover:bg-surfaceContainerHigh" href={`https://www.youtube.com/watch?v=${activeVideo.videoId}`} target="_blank" rel="noreferrer">YouTube <Icon type="openInNew" class="inline size-3.5" /></a>
-					<Button kind="tonal" onclick={() => (activeVideo = null)}><Icon type="close" class="size-4" /></Button>
+					<Button kind="toned" onclick={() => (activeVideo = null)}><Icon type="close" class="size-4" /></Button>
 				</div>
 			</div>
 		</section>
@@ -225,7 +225,7 @@
 							<p class="mt-1 text-label-sm text-onSurfaceVariant">{video.viewCountText || video.publishedText || 'YouTube'}</p>
 						</div>
 						<button class="grid size-9 shrink-0 place-items-center rounded-full text-onSurfaceVariant hover:bg-surfaceContainerHigh hover:text-onSurface" aria-label={isSaved(video) ? 'Remove saved song' : 'Save song'} onclick={() => toggleSaved(video)}>
-							<Icon type={isSaved(video) ? 'bookmarkCheck' : 'bookmark'} class="size-5" />
+							<Icon type={isSaved(video) ? 'favorite' : 'favoriteOutline'} class="size-5" />
 						</button>
 					</article>
 				{/each}
