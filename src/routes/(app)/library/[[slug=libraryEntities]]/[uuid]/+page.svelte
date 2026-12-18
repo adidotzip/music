@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { MediaQuery } from 'svelte/reactivity'
 	import Artwork from '#lib/components/Artwork.svelte'
+	import AnimatedArtwork from '#lib/components/AnimatedArtwork.svelte'
 	import Button from '#lib/components/Button.svelte'
 	import Header from '#lib/components/Header.svelte'
 	import Icon from '#lib/components/icon/Icon.svelte'
@@ -168,11 +169,22 @@
 		class="relative flex w-full flex-col items-center justify-center gap-6 overflow-clip py-4 @2xl:min-h-60 @2xl:flex-row"
 	>
 		{#if slug !== 'playlists'}
-			<Artwork
-				src={artworkSrc()}
-				fallbackIcon={getFallbackArtwork()}
-				class="h-49 shrink-0 rounded-2xl @2xl:h-full"
-			/>
+			{#if slug === 'albums'}
+				<AnimatedArtwork
+					artist={(item as AlbumData).artists.join(', ')}
+					album={(item as AlbumData).name}
+					src={artworkSrc()}
+					alt={item.name}
+					fallbackIcon="album"
+					class="h-49 shrink-0 rounded-2xl @2xl:h-full"
+				/>
+			{:else}
+				<Artwork
+					src={artworkSrc()}
+					fallbackIcon={getFallbackArtwork()}
+					class="h-49 shrink-0 rounded-2xl @2xl:h-full"
+				/>
+			{/if}
 		{/if}
 
 		<div
