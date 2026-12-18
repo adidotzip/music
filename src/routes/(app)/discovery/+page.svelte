@@ -277,7 +277,7 @@
 			>
 				<List aria-label="Popular searches">
 					{#each suggestions as suggestion (suggestion)}
-						<ListItem type="button" onclick={() => runSearch(suggestion)}>
+						<ListItem onclick={() => runSearch(suggestion)}>
 							{suggestion}
 						</ListItem>
 					{/each}
