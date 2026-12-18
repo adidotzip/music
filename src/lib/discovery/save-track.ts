@@ -59,7 +59,7 @@ export const saveDiscoveryTrack = async (item: DiscoveryDownload): Promise<numbe
 		throw new Error('This track is too large to store in the offline library.')
 	}
 
-	const mimeType = item.extension === 'mp3' ? 'audio/mpeg' : audio.type || 'audio/mp4'
+	const mimeType = item.extension === 'mp3' ? 'audio/mpeg' : 'audio/mp4'
 	const file = new File(
 		[audio],
 		`${safeFilePart(item.artist)} - ${safeFilePart(item.name)} [${safeFilePart(item.id)}].${item.extension}`,
