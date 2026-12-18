@@ -83,8 +83,7 @@
 				}
 
 				if (cancelled) return
-				await video.play()
-				if (!cancelled) animatedArtwork = true
+				video.autoplay = true
 			} catch {
 				if (!cancelled) animatedArtwork = false
 			}
@@ -105,10 +104,12 @@
 			bind:this={videoElement}
 			class={['absolute inset-0 size-full object-cover transition-opacity duration-300', animatedArtwork ? 'opacity-100' : 'opacity-0']}
 			muted
+			autoplay
 			loop
 			playsinline
 			preload="none"
 			aria-hidden="true"
+			onloadeddata={() => { animatedArtwork = true }}
 		/>
 		{#if children}
 			{@render children()}
