@@ -164,15 +164,20 @@
 			}))
 	}
 
-	const loadSavedTracks = async () => {
+	const markSavedTracks = async (tracks: DiscoveryTrack[]) => {
 		try {
 			const db = await getDatabase()
-			const tracks = await db.getAll('tracks')
-			savedUuids = new Set(
-				tracks.map((track) => track.uuid).filter((uuid) => uuid.startsWith('discovery:')),
+			const matches = await Promise.all(
+				tracks.map(async (track) => {
+					const uuid = discoveryTrackUuid(track)
+					const saved = await db.getFromIndex('tracks', 'uuid', uuid)
+					return saved ? uuid : undefined
+				}),
 			)
+			const found = matches.filter((uuid): uuid is string => uuid !== undefined)
+			savedUuids = new Set([...savedUuids, ...found])
 		} catch (error) {
-			console.error('Could not read the offline library', error)
+			console.error('Could not check saved discovery tracks', error)
 		}
 	}
 
@@ -193,6 +198,7 @@
 				.map(normalizeAudiusTrack)
 				.filter((track: DiscoveryTrack | null): track is DiscoveryTrack => track !== null)
 				.slice(0, 18)
+			void markSavedTracks(trending)
 		} catch (error) {
 			console.error('Discovery trending request failed', error)
 			trending = []
@@ -235,6 +241,7 @@
 				resultSource = 'Apple Music previews'
 			}
 			results = tracks
+			void markSavedTracks(tracks)
 			if (tracks.length === 0) {
 				errorMessage = 'No tracks found. Try another artist, song or genre.'
 			}
@@ -304,7 +311,6 @@
 	}
 
 	onMount(() => {
-		void loadSavedTracks()
 		void loadTrending()
 	})
 </script>
