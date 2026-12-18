@@ -1,6 +1,6 @@
 <script lang="ts">
 	interface Props {
-		size?: number
+		size?: number | string
 		center?: boolean
 		class?: string
 	}
@@ -12,6 +12,7 @@
 	width={size}
 	height={size}
 	viewBox="0 0 48 48"
+	preserveAspectRatio="xMidYMid meet"
 	class="loading-svg {className}"
 	class:center={center}
 	role="progressbar"
@@ -44,5 +45,12 @@
 
 <style>
 	svg.container { display: block; }
+	svg.loading-svg {
+		width: 100%;
+		height: 100%;
+		max-width: 100%;
+		max-height: 100%;
+		object-fit: contain;
+	}
 	svg.center { margin-inline: auto; }
 </style>
