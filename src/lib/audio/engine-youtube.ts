@@ -33,7 +33,7 @@ const loadYouTubeAPI = (): Promise<YouTubeNamespace> => {
 		return apiPromise
 	}
 
-	apiPromise = new Promise((resolve, reject) => {
+	const request = new Promise<YouTubeNamespace>((resolve, reject) => {
 		const previousReady = window.onYouTubeIframeAPIReady
 		window.onYouTubeIframeAPIReady = () => {
 			previousReady?.()
@@ -53,6 +53,10 @@ const loadYouTubeAPI = (): Promise<YouTubeNamespace> => {
 		script.async = true
 		script.onerror = () => reject(new Error('Could not load YouTube player API.'))
 		document.head.append(script)
+	})
+	apiPromise = request.catch((error: unknown) => {
+		apiPromise = undefined
+		throw error
 	})
 	return apiPromise
 }
