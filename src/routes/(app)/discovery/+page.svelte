@@ -177,7 +177,7 @@
 				</div>
 				<div class="flex items-center gap-2">
 					<Button kind="outlined" onclick={() => toggleSaved(activeVideo!)}>
-						<Icon type={isSaved(activeVideo) ? 'check' : 'bookmark'} class="size-4" />
+						<Icon type={isSaved(activeVideo) ? 'check' : 'favoriteOutline'} class="size-4" />
 						{isSaved(activeVideo) ? 'Saved' : 'Save'}
 					</Button>
 					<a class="rounded-full px-4 py-2 text-label-md text-onSurfaceVariant hover:bg-surfaceContainerHigh" href={`https://www.youtube.com/watch?v=${activeVideo.videoId}`} target="_blank" rel="noreferrer">YouTube <Icon type="openInNew" class="inline size-3.5" /></a>
