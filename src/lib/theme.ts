@@ -176,9 +176,8 @@ export const getThemePaletteRgbEntries = (argb: number): ThemeEntry[] => {
 		error: { h: 25, c: 84 },
 	}
 
-	return PALETTE_TOKENS_GENERATION_ENTRIES.map(([token, [family, lightTone, darkTone]]) => {
+	return PALETTE_TOKENS_GENERATION_ENTRIES.map(([token, [family, tone]]) => {
 		const palette = families[family]
-		const tone = darkTone
 
 		return [token, hexFromHct(palette.h, palette.c, tone)]
 	})
