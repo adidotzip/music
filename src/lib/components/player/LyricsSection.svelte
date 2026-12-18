@@ -25,7 +25,7 @@
 		songTitle?: string
 		songArtist?: string
 		songAlbum?: string
-		songDurationMs?: number
+		songDuration?: number
 	}
 
 	let lyricsElement = $state<LyricsElement | null>(null)
@@ -156,7 +156,8 @@
 		element.songTitle = activeTrack.name
 		element.songArtist = formatArtists(activeTrack.artists)
 		element.songAlbum = activeTrack.album
-		element.songDurationMs = activeTrack.duration * 1000
+		element.songDuration = activeTrack.duration * 1000
+		element.duration = activeTrack.duration * 1000
 		element.ttml = ttml ?? undefined
 		element.currentTime = currentTime * 1000
 		element.paused = !playing
