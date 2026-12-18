@@ -8,4 +8,4 @@
 	const { class: className }: Props = $props()
 </script>
 
-<Loading size={40} class={className} />
+<Loading size="100%" class={className} />
