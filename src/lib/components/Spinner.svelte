@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { LoadingIndicator } from 'm3-svelte'
+	import Loading from './Loading.svelte'
 
 	interface Props {
 		class?: ClassValue
@@ -8,4 +8,4 @@
 	const { class: className }: Props = $props()
 </script>
 
-<LoadingIndicator size={40} center={false} class={className} />
+<Loading size={40} class={className} />
