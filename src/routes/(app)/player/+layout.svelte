@@ -91,7 +91,7 @@
 
 		<div class="player-artwork-section relative z-1 h-full w-full px-4 [grid-area:artwork]">
 			<PlayerArtwork
-				class="h-full max-h-90 w-max max-w-full place-self-center rounded-3xl bg-onSecondary active-view-player:view-name-[pl-artwork]"
+				class="aspect-square h-auto max-h-90 w-full max-w-90 place-self-center rounded-3xl bg-onSecondary active-view-player:view-name-[pl-artwork]"
 			/>
 
 			<div class="flex min-h-18 w-full shrink-0 items-center">
@@ -234,8 +234,8 @@
 			{/if}
 		</Header>
 
-		<div class="mx-auto flex w-full max-w-(--app-max-content-width) grow flex-col">
-			<div class="flex grow p-4 pb-[calc(calc(var(--spacing, 0.25rem) * 4)+var(--safe-area-max-inset-bottom))]">
+		<div class="flex w-full grow flex-col">
+			<div class="flex min-h-0 grow p-4 pb-[calc(calc(var(--spacing, 0.25rem) * 4)+var(--safe-area-max-inset-bottom))]">
 				{#if isLyricsTabOpen}
 					<div class="min-h-0 w-full flex-1">
 						<LyricsSection />
