@@ -13,8 +13,6 @@
 	import PlayerArtwork from '#lib/components/player/PlayerArtwork.svelte'
 	import PlayerBackground from '#lib/components/player/PlayerBackground.svelte'
 	import LyricsSection from '#lib/components/player/LyricsSection.svelte'
-	import PlayerBackground from '#lib/components/player/PlayerBackground.svelte'
-	import LyricsSection from '#lib/components/player/LyricsSection.svelte'
 	import Timeline from '#lib/components/player/Timeline.svelte'
 	import ScrollContainer from '#lib/components/ScrollContainer.svelte'
 	import Slider from '#lib/components/Slider.svelte'
@@ -179,15 +177,6 @@
 
 						{m.playerAudio()}
 					{/if}
-				</Button>
-
-				<Button
-					kind={isLyricsOpen ? 'toned' : 'toned-low'}
-					class="col-start-2 justify-self-center"
-					onclick={() => (activePanel = isLyricsOpen ? 'playback' : 'lyrics')}
-				>
-					<Icon type="musicNote" />
-					{m.playerLyrics()}
 				</Button>
 
 				<Button
