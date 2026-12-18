@@ -38,7 +38,42 @@
 }
 
 :root {
-	--m3c-on-on-primary: var(--m3c-on-primary-container);
+	/* Bridge the app's live dynamic palette to M3 Svelte's color tokens. */
+	--m3c-primary: var(--color-primary);
+	--m3c-on-primary: var(--color-onPrimary);
+	--m3c-primary-container: var(--color-primaryContainer);
+	--m3c-on-primary-container: var(--color-onPrimaryContainer);
+	--m3c-secondary: var(--color-secondary);
+	--m3c-on-secondary: var(--color-onSecondary);
+	--m3c-secondary-container: var(--color-secondaryContainer);
+	--m3c-on-secondary-container: var(--color-onSecondaryContainer);
+	--m3c-tertiary: var(--color-tertiary);
+	--m3c-on-tertiary: var(--color-onTertiary);
+	--m3c-tertiary-container: var(--color-tertiaryContainer);
+	--m3c-on-tertiary-container: var(--color-onTertiaryContainer);
+	--m3c-error: var(--color-error);
+	--m3c-on-error: var(--color-onError);
+	--m3c-error-container: var(--color-errorContainer);
+	--m3c-on-error-container: var(--color-onErrorContainer);
+	--m3c-surface: var(--color-surface);
+	--m3c-on-surface: var(--color-onSurface);
+	--m3c-surface-variant: var(--color-surfaceVariant);
+	--m3c-on-surface-variant: var(--color-onSurfaceVariant);
+	--m3c-surface-container-highest: var(--color-surfaceContainerHighest);
+	--m3c-surface-container-high: var(--color-surfaceContainerHigh);
+	--m3c-surface-container: var(--color-surfaceContainer);
+	--m3c-surface-container-low: var(--color-surfaceContainerLow);
+	--m3c-surface-container-lowest: var(--color-surfaceContainerLowest);
+	--m3c-surface-bright: var(--color-surfaceBright);
+	--m3c-surface-dim: var(--color-surfaceDim);
+	--m3c-outline: var(--color-outline);
+	--m3c-outline-variant: var(--color-outlineVariant);
+	--m3c-shadow: var(--color-shadow);
+	--m3c-scrim: var(--color-scrim);
+	--m3c-inverse-surface: var(--color-inverseSurface);
+	--m3c-inverse-on-surface: var(--color-inverseOnSurface);
+	--m3c-inverse-primary: var(--color-inversePrimary);
+	--m3c-on-on-primary: var(--color-onPrimaryContainer);
 	/* Need these always available, so JS can access them */
 	/* Keep Noph UI components on the app's live dynamic palette. */
 	--np-color-primary: var(--color-primary);
