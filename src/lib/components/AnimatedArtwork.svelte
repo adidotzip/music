@@ -22,7 +22,7 @@
 	}
 
 	interface HlsConstructor {
-		new (): HlsInstance
+		new (config?: unknown): HlsInstance
 		isSupported(): boolean
 		Events: { MANIFEST_PARSED: string }
 	}
@@ -88,7 +88,7 @@
 				} else {
 					const Hls = await loadHls()
 					if (cancelled || !Hls?.isSupported()) return
-					const instance = new Hls({ enableWorker: true } as never)
+					const instance = new Hls({ enableWorker: true })
 					instance.on(Hls.Events.MANIFEST_PARSED, startPlayback)
 					instance.attachMedia(video)
 					instance.loadSource(result.url)
