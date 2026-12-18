@@ -45,6 +45,7 @@
 	let expanded = $state(false)
 	let songs = $state<Song[]>([])
 	let resolvingVideo = $state(false)
+	let savingTrackIds = $state<number[]>([])
 	const player = usePlayer()
 	let loading = $state(false)
 	let loadingTrending = $state(true)
@@ -172,8 +173,8 @@
 	}
 
 	const addToLibrary = async (song: Song): Promise<number> => {
-		if (addingTrackIds.includes(song.trackId)) throw new Error('This song is already being downloaded.')
-		addingTrackIds = [...addingTrackIds, song.trackId]
+		if (savingTrackIds.includes(song.trackId)) throw new Error('This song is already being saved.')
+		savingTrackIds = [...savingTrackIds, song.trackId]
 		error = ''
 		try {
 			const match = await findYouTubeMatch(song)
@@ -195,7 +196,7 @@
 			localStorage.setItem('adi-music-discovery-library-v1', JSON.stringify(addedTrackIds))
 			return trackId
 		} finally {
-			addingTrackIds = addingTrackIds.filter((id) => id !== song.trackId)
+			savingTrackIds = savingTrackIds.filter((id) => id !== song.trackId)
 		}
 	}
 
@@ -204,8 +205,10 @@
 		resolvingVideo = true
 		error = ''
 		try {
-			const trackId = await addToLibrary(song)
-			player.playTrackId(trackId)
+			const match = await findYouTubeMatch(song)
+			if (!match) throw new Error(`Couldn't find an exact YouTube match for “${song.title}” by ${song.artist}.`)
+			const audio = await resolveYouTubeAudio(match)
+			player.playExternalTrack({ name: song.title, artist: song.artist, album: song.album, artwork: song.artwork, duration: match.video.lengthSeconds || song.duration / 1000, genre: song.genre, streamUrl: audio.url })
 		} catch (cause) {
 			error = cause instanceof Error ? cause.message : 'Could not play this song from YouTube.'
 		} finally {
@@ -254,7 +257,7 @@
 	{#if resolvingVideo}
 		<section class="mb-8 flex items-center gap-3 rounded-2xl bg-surfaceContainerLow px-4 py-4 text-body-sm text-onSurfaceVariant" aria-live="polite">
 			<Icon type="progress_activity" class="size-5 animate-spin" />
-			<span>Preparing YouTube audio for the player…</span>
+			<span>Connecting to YouTube audio…</span>
 		</section>
 	{/if}
 
@@ -262,7 +265,7 @@
 		<div class="mb-3 flex items-center justify-between gap-3">
 			<div>
 				<h2 id="music-heading" class="text-title-lg font-semibold text-onSurface">{query ? `Results for “${query}”` : 'Popular songs'}</h2>
-				<p class="mt-0.5 text-body-sm text-onSurfaceVariant">iTunes details · YouTube audio · Offline library</p>
+				<p class="mt-0.5 text-body-sm text-onSurfaceVariant">iTunes details · YouTube audio</p>
 			</div>
 			{#if query}
 				<button class="text-label-md text-primary" onclick={() => { query = ''; void loadTrending() }}>Clear</button>
@@ -299,21 +302,21 @@
 							<Button
 								kind="toned-low"
 								class="shrink-0 gap-1.5"
-								disabled={addingTrackIds.includes(song.trackId) || addedTrackIds.includes(song.trackId)}
+								disabled={savingTrackIds.includes(song.trackId) || addedTrackIds.includes(song.trackId)}
 								onclick={async () => {
 									try { await addToLibrary(song) }
 									catch (cause) { error = cause instanceof Error ? cause.message : 'Could not save this song offline.' }
 								}}
 							>
-								{#if addingTrackIds.includes(song.trackId)}
+								{#if savingTrackIds.includes(song.trackId)}
 									<Icon type="progress_activity" class="size-4 animate-spin" />
-									Downloading
+									Saving
 								{:else if addedTrackIds.includes(song.trackId)}
 									<Icon type="check" class="size-4" />
 									Offline
 								{:else}
 									<Icon type="libraryAdd" class="size-4" />
-									Download
+									Save to library
 								{/if}
 							</Button>
 
@@ -333,6 +336,6 @@
 	</section>
 
 	<p class="mt-8 border-t border-outlineVariant/40 pt-4 text-body-sm text-onSurfaceVariant">
-		iTunes supplies song metadata and artwork. YouTube audio is downloaded into your local library and played through the existing full-screen player with lyrics. Downloaded tracks remain available offline.
+		iTunes supplies song metadata and artwork. YouTube audio streams through the existing full-screen player. Use Save to library only when you want an offline copy.
 	</p>
 </main>
