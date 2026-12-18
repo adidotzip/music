@@ -349,6 +349,6 @@
 	</section>
 
 	<p class="mt-8 border-t border-outlineVariant/40 pt-4 text-body-sm text-onSurfaceVariant">
-		iTunes supplies song metadata and artwork. YouTube audio streams through the existing full-screen player. Use Save to library only when you want an offline copy.
+		iTunes supplies song metadata and artwork. YouTube plays in its embedded player while the existing controls and lyrics stay in sync. Use Save to library only when you want an offline copy.
 	</p>
 </main>
