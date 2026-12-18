@@ -10,6 +10,6 @@
 	let { checked = $bindable(false), disabled = false, label }: Props = $props()
 </script>
 
-<label class="inline-flex shrink-0">
+<div class="flex h-12 w-14 shrink-0 items-center justify-center">
 	<M3Switch bind:checked {disabled} aria-label={label} />
-</label>
+</div>
