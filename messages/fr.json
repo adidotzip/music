@@ -87,6 +87,8 @@
 	"pause": "Pause",
 	"play": "Lecture",
 	"player": "Lecteur",
+	"playerLyrics": "Paroles",
+	"playerLyricsLoading": "Chargement des paroles…",
 	"playerAddToQueue": "Ajouter à la file d’attente",
 	"playerAudio": "Audio",
 	"playerAudioErrorLoadError": "Impossible de charger l’audio pour \"{name}\"",
