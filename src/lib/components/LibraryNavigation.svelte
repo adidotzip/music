@@ -2,6 +2,7 @@
 	import { resolve } from '$app/paths'
 	import { isMobile } from '#lib/helpers/utils/ua.ts'
 	import type { LibraryStoreName } from '#lib/library/types.ts'
+	type NavigationSlug = LibraryStoreName | 'discovery'
 	import Button from './Button.svelte'
 	import IconButton from './IconButton.svelte'
 	import type { IconType } from './icon/Icon.svelte'
@@ -10,7 +11,7 @@
 
 	type Props = {
 		class?: ClassValue
-		activeSlug: LibraryStoreName
+		activeSlug: NavigationSlug
 	} & (
 		| { variant: 'bottom' }
 		| {
@@ -21,7 +22,7 @@
 	)
 
 	interface NavItem {
-		slug: LibraryStoreName
+		slug: NavigationSlug
 		title: string
 		icon: IconType
 	}
@@ -35,6 +36,7 @@
 		{ slug: 'albums', title: m.albums(), icon: 'album' },
 		{ slug: 'artists', title: m.artists(), icon: 'person' },
 		{ slug: 'playlists', title: m.playlists(), icon: 'playlist' },
+		{ slug: 'discovery', title: 'Discover', icon: 'compass' },
 	])
 </script>
 
@@ -42,7 +44,7 @@
 	{#each navItems as item}
 		<Button
 			as="a"
-			href={resolve(`library/${item.slug}`)}
+			href={resolve(item.slug === 'discovery' ? '/discovery' : `library/${item.slug}`)}
 			kind="blank"
 			tooltip={item.title}
 			aria-current={item.slug === props.activeSlug ? 'page' : undefined}
