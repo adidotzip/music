@@ -57,6 +57,8 @@ const loadYouTubeAPI = (): Promise<YouTubeNamespace> => {
 	return apiPromise
 }
 
+export const prepareYouTubeAPI = loadYouTubeAPI
+
 export class YouTubeEngine implements AudioEngineImpl {
 	readonly #player: YouTubePlayer
 	readonly #signal: AbortSignal
