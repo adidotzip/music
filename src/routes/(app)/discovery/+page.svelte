@@ -12,6 +12,32 @@
 		type DiscoveryDownload,
 	} from '#lib/discovery/save-track.ts'
 
+	type AudiusTrack = {
+		id?: string | number
+		title?: string
+		user?: { name?: string }
+		is_streamable?: boolean
+		is_downloadable?: boolean
+		isDownloadable?: boolean
+		downloadable?: boolean
+		is_download_gated?: boolean
+		access?: { stream?: boolean; download?: boolean }
+		artwork?: Record<string, string>
+		genre?: string
+		duration?: number
+	}
+
+	type AppleTrack = {
+		trackId?: number
+		trackName?: string
+		artistName?: string
+		collectionName?: string
+		primaryGenreName?: string
+		trackTimeMillis?: number
+		artworkUrl100?: string
+		previewUrl?: string
+	}
+
 	type DiscoveryTrack = DiscoveryDownload & {
 		artwork?: string
 		previewOnly: boolean
@@ -42,12 +68,13 @@
 		return `${minutes}:${remaining}`
 	}
 
-	const normalizeAudiusTrack = (track: Record<string, any>): DiscoveryTrack | null => {
-		if (!track?.id || track.is_streamable === false || track.access?.stream === false) return null
+	const normalizeAudiusTrack = (track: AudiusTrack): DiscoveryTrack | null => {
+		const downloadable = track.is_downloadable === true || track.isDownloadable === true || track.downloadable === true
+		if (!track.id || !downloadable || track.is_streamable === false || track.is_download_gated === true || track.access?.stream === false || track.access?.download === false) return null
 		const name = String(track.title || '').trim()
 		const artist = String(track.user?.name || '').trim()
 		if (!name || !artist) return null
-		const artwork = track.artwork?.['1000x1000'] || track.artwork?.['480x480'] || track.artwork?.['150x150']
+		const artwork = track.artwork?.['_1000x1000'] || track.artwork?.['1000x1000'] || track.artwork?.['_480x480'] || track.artwork?.['480x480'] || track.artwork?.['_150x150'] || track.artwork?.['150x150']
 		return {
 			id: String(track.id),
 			source: 'audius',
@@ -64,10 +91,10 @@
 	}
 
 	const searchAudius = async (term: string): Promise<DiscoveryTrack[]> => {
-		const params = new URLSearchParams({ query: term, limit: '24' })
+		const params = new URLSearchParams({ query: term, limit: '24', only_downloadable: 'true' })
 		const response = await fetch(`${API}/tracks/search?${params}`)
 		if (!response.ok) throw new Error('Audius search is temporarily unavailable.')
-		const data = await response.json()
+		const data = (await response.json()) as { data?: AudiusTrack[] }
 		return (Array.isArray(data.data) ? data.data : [])
 			.map(normalizeAudiusTrack)
 			.filter((track: DiscoveryTrack | null): track is DiscoveryTrack => track !== null)
@@ -83,10 +110,10 @@
 		})
 		const response = await fetch(`https://itunes.apple.com/search?${params}`)
 		if (!response.ok) throw new Error('Search is temporarily unavailable.')
-		const data = await response.json()
+		const data = (await response.json()) as { results?: AppleTrack[] }
 		return (Array.isArray(data.results) ? data.results : [])
-			.filter((track: Record<string, any>) => track.previewUrl && track.trackName && track.artistName)
-			.map((track: Record<string, any>): DiscoveryTrack => ({
+			.filter((track: AppleTrack) => track.previewUrl && track.trackName && track.artistName)
+			.map((track: AppleTrack): DiscoveryTrack => ({
 				id: String(track.trackId),
 				source: 'apple',
 				name: track.trackName,
@@ -175,8 +202,9 @@
 	const isSaved = (track: DiscoveryTrack) => savedUuids.has(discoveryTrackUuid(track))
 
 	const saveTrack = async (track: DiscoveryTrack, playAfterSave = false) => {
-		if (savingIds.has(track.id)) return
-		savingIds = new Set([...savingIds, track.id])
+		const key = discoveryTrackUuid(track)
+		if (savingIds.has(key)) return
+		savingIds = new Set([...savingIds, key])
 		statusMessage = track.previewOnly
 			? 'Saving the 30-second preview for offline listening…'
 			: 'Downloading the track to your library…'
@@ -193,7 +221,7 @@
 			statusMessage = ''
 		} finally {
 			const next = new Set(savingIds)
-			next.delete(track.id)
+			next.delete(key)
 			savingIds = next
 		}
 	}
@@ -337,11 +365,11 @@
 								</Button>
 								<Button
 									kind={isSaved(track) ? 'flat' : 'filled'}
-									disabled={isSaved(track) || savingIds.has(track.id)}
+									disabled={isSaved(track) || savingIds.has(discoveryTrackUuid(track))}
 									onclick={() => void saveTrack(track)}
 								>
-									<Icon type={isSaved(track) ? 'check' : savingIds.has(track.id) ? 'cached' : 'plus'} class="size-4" />
-									{isSaved(track) ? 'In your library' : savingIds.has(track.id) ? 'Saving…' : track.previewOnly ? 'Save preview' : 'Save offline'}
+									<Icon type={isSaved(track) ? 'check' : savingIds.has(discoveryTrackUuid(track)) ? 'cached' : 'plus'} class="size-4" />
+									{isSaved(track) ? 'In your library' : savingIds.has(discoveryTrackUuid(track)) ? 'Saving…' : track.previewOnly ? 'Save preview' : 'Save offline'}
 								</Button>
 							</div>
 						</article>
