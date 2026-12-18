@@ -102,6 +102,8 @@ export class PlaybackController {
 
 	#playbackRate = 1
 	#preservePitch = true
+	#volume = 100
+	#muted = false
 
 	playing = $state(false)
 	duration = $state(0)
@@ -325,6 +327,14 @@ export class PlaybackController {
 		}
 	}
 
+	setVolume(volume: number, muted: boolean): void {
+		this.#volume = volume
+		this.#muted = muted
+		if (this.#current.status === 'ready') {
+			this.#current.engine.setVolume?.(volume, muted)
+		}
+	}
+
 	setPlaybackRate(rate: number, preservePitch: boolean): void {
 		this.#playbackRate = rate
 		this.#preservePitch = preservePitch
@@ -340,6 +350,7 @@ export class PlaybackController {
 		engine.onError = () => this.#options.onError('error')
 		this.#current = readyState
 		this.duration = engine.duration
+		engine.setVolume?.(this.#volume, this.#muted)
 
 		if (this.playing) {
 			void engine.play().catch(() => {
