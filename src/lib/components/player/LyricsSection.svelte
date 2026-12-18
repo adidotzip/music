@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { onMount } from 'svelte'
 	import { formatArtists } from '#lib/helpers/utils/text.ts'
+	import Loading from '../Loading.svelte'
 
 	const player = usePlayer()
 	const track = $derived(player.activeTrack)
@@ -175,8 +176,8 @@
 			<span>{m.libraryNoResults()}</span>
 		</div>
 	{:else if loading || !componentReady}
-		<div class="grid min-h-0 flex-1 place-items-center text-body-md text-onSecondaryContainer">
-			<span>{m.playerLyricsLoading()}</span>
+		<div class="grid min-h-0 flex-1 place-items-center text-onSecondaryContainer">
+			<Loading size={40} />
 		</div>
 	{:else if error || !lyricsData?.lyrics}
 		<div class="grid min-h-0 flex-1 place-items-center text-body-md text-onSecondaryContainer">
