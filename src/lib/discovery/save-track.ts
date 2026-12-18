@@ -10,6 +10,10 @@ import {
 	type UnknownTrack,
 } from '#lib/library/types.ts'
 
+const INVALID_FILE_CHARACTERS = /[<>:"/\\|?*\u0000-\u001f]/g
+const WHITESPACE = /\s+/g
+const ARTIST_SEPARATOR = /\s*[,&;]\s*/
+
 export interface DiscoveryDownload {
 	id: string
 	source: 'audius' | 'apple'
@@ -26,8 +30,8 @@ export interface DiscoveryDownload {
 
 const safeFilePart = (value: string): string =>
 	value
-		.replace(/[<>:"/\\|?*\u0000-\u001f]/g, ' ')
-		.replace(/\s+/g, ' ')
+		.replace(INVALID_FILE_CHARACTERS, ' ')
+		.replace(WHITESPACE, ' ')
 		.trim()
 		.slice(0, 72) || 'Unknown'
 
@@ -79,7 +83,7 @@ export const saveDiscoveryTrack = async (item: DiscoveryDownload): Promise<numbe
 	}
 
 	const artists = item.artist
-		.split(/\s*[,&;]\s*/)
+		.split(ARTIST_SEPARATOR)
 		.map((artist) => artist.trim())
 		.filter(Boolean)
 
