@@ -11,8 +11,7 @@
 	import { initPageQueries } from '#lib/db/query/page-query.svelte.ts'
 	import { Debounced } from '#lib/helpers/debounced.svelte.ts'
 	import { isFileSystemAccessSupported } from '#lib/helpers/file-system.ts'
-	import { debounce } from '#lib/helpers/utils/debounce.ts'
-	import type { AppMotionOption, AppThemeOption } from '#lib/stores/main/store.svelte.ts'
+	import type { AppMotionOption } from '#lib/stores/main/store.svelte.ts'
 	import {
 		PLAYER_PLAYBACK_RATE_MAX,
 		PLAYER_PLAYBACK_RATE_MIN,
@@ -35,20 +34,6 @@
 
 	const directories = $derived(data.directoriesQuery.value)
 
-	const themeOptions: { name: string; value: AppThemeOption }[] = [
-		{
-			name: m.settingsThemeAuto(),
-			value: 'auto',
-		},
-		{
-			name: m.settingsThemeDark(),
-			value: 'dark',
-		},
-		{
-			name: m.settingsThemeLight(),
-			value: 'light',
-		},
-	]
 
 	const motionOptions: { name: string; value: AppMotionOption }[] = [
 		{
@@ -77,9 +62,6 @@
 		{ name: 'ZH-TW 繁體中文', value: 'zh-TW' },
 	]
 
-	const updateMainColor = debounce((value: string | null) => {
-		mainStore.customThemePaletteHex = value
-	}, 400)
 
 	// We debounce state updates, because some DB operations can be very fast.
 	// This prevents UI from flickering
@@ -123,12 +105,6 @@
 
 	<section class="card settings-max-width mx-auto mt-6 w-full text-body-lg">
 		{@render heading(m.settingsAppearance())}
-		<SettingsSelectListItem
-			title={m.settingsApplicationTheme()}
-			bind:selected={mainStore.theme}
-			items={themeOptions}
-		/>
-
 		<SettingsSwitchListItem
 			title={m.settingPickColorFromArtwork()}
 			bind:checked={mainStore.pickColorFromArtwork}
