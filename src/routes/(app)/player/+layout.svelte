@@ -90,16 +90,9 @@
 		</div>
 
 		<div class="player-artwork-section h-full w-full px-4 [grid-area:artwork]">
-			{#if activeTrack}
-				<PlayerArtwork
-					class="h-full max-h-90 w-max max-w-full place-self-center rounded-3xl bg-onSecondary active-view-player:view-name-[pl-artwork]"
-				/>
-			{:else}
-				<div class="flex aspect-square h-full max-h-90 w-full max-w-full place-self-center flex-col items-center justify-center gap-4 rounded-3xl bg-onSecondary/5 text-onSecondaryContainer/60">
-					<Icon type="playlistMusic" class="size-16" />
-					<div class="text-body-lg">Nothing playing</div>
-				</div>
-			{/if}
+			<PlayerArtwork
+				class="h-full max-h-90 w-max max-w-full place-self-center rounded-3xl bg-onSecondary active-view-player:view-name-[pl-artwork]"
+			/>
 
 			<div class="flex min-h-18 w-full shrink-0 items-center">
 				{#if activeTrack}
