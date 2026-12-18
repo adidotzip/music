@@ -13,6 +13,12 @@ import type {
 import type { DbBaseChange, DbStandardChange } from './events.ts'
 
 export interface AppDB extends DBSchema {
+	animatedArtworks: {
+		key: string
+		value: { key: string; url: string; urlTall?: string | null; fetchedAt: number }
+		indexes: Record<string, never>
+		meta: { operations: DbStandardChange<'animatedArtworks'> }
+	}
 	tracks: {
 		key: number
 		value: Track
@@ -123,9 +129,13 @@ const createStore = <DBTypes extends DBSchema | unknown, Name extends StoreNames
 	})
 
 const openAppDatabase = () =>
-	openDB<AppDB>('snae-app-data', 4, {
+	openDB<AppDB>('snae-app-data', 5, {
 		async upgrade(db, oldVersion, _newVersion, tx) {
 			const { objectStoreNames } = db
+
+			if (!objectStoreNames.contains('animatedArtworks')) {
+				db.createObjectStore('animatedArtworks', { keyPath: 'key' })
+			}
 
 			if (!objectStoreNames.contains('tracks')) {
 				const store = createStore(db, 'tracks')
