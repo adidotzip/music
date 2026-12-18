@@ -117,7 +117,10 @@ export default defineConfig(async ({ command, isPreview }): Promise<UserConfig> 
 					mode: 'hash',
 					directives: {
 						'default-src': ['none'],
-						'frame-src': ['https://www.youtube-nocookie.com', 'https://www.youtube.com'],
+						'frame-src': [
+							'https://www.youtube-nocookie.com',
+							'https://www.youtube.com',
+						],
 						'script-src': [
 							'self',
 							'https://cdn.jsdelivr.net',
