@@ -284,7 +284,7 @@ export class PlaybackController {
 
 			const engineOptions: AudioEngineOptions = {
 				audioGraph: this.#graph,
-				blob: result.status === 'loaded' ? result.file : undefined,
+				blob: result.status === 'loaded' ? result.file : new Blob(),
 				src: result.status === 'stream' ? result.url : undefined,
 				signal,
 				playbackRate: this.#playbackRate,
