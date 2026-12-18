@@ -5,6 +5,7 @@
 	import Icon from '#lib/components/icon/Icon.svelte'
 	import LibraryNavigation from '#lib/components/LibraryNavigation.svelte'
 	import { saveDiscoveryTrack } from '#lib/discovery/save-track.ts'
+import { prepareYouTubeAPI } from '#lib/audio/engine-youtube.ts'
 
 	type Song = {
 		trackId: number
@@ -236,6 +237,7 @@
 		} catch {
 			addedTrackIds = []
 		}
+		void prepareYouTubeAPI().catch(() => {})
 		void loadTrending()
 	})
 </script>
