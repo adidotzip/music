@@ -1,5 +1,6 @@
 <script lang="ts">
-	import { ButtonGroup, IconButton } from 'noph-ui'
+	import Button from '#lib/components/Button.svelte'
+	import IconButton from '#lib/components/IconButton.svelte'
 	import Icon from '#lib/components/icon/Icon.svelte'
 	import RepeatButton from './buttons/RepeatButton.svelte'
 	import ShuffleButton from './buttons/ShuffleButton.svelte'
@@ -9,40 +10,35 @@
 </script>
 
 <div class={['flex items-center gap-2', className]}>
-	<ShuffleButton />
+	<ShuffleButton class="bg-secondaryContainer text-onSecondaryContainer" />
 
-	<ButtonGroup aria-label="Playback">
+	<div class="flex items-center gap-1" role="group" aria-label="Playback">
 		<IconButton
-			variant="tonal"
-			width="narrow"
-			size="m"
-			title={m.playerPlayPreviousTrack()}
+			class="bg-secondaryContainer text-onSecondaryContainer"
+			tooltip={m.playerPlayPreviousTrack()}
 			disabled={!player.canPlayPrev}
 			onclick={player.playPrev}
 		>
 			<Icon type="skipPrevious" />
 		</IconButton>
-		<IconButton
-			variant="filled"
-			width="wide"
-			size="m"
-			title={player.playing ? m.playerPause() : m.playerPlay()}
+		<Button
+			kind="filled"
+			class="size-11 !p-0"
+			tooltip={player.playing ? m.playerPause() : m.playerPlay()}
 			disabled={!player.canTogglePlay}
 			onclick={() => player.togglePlay()}
 		>
 			<Icon type={player.playing ? 'pause' : 'play'} />
-		</IconButton>
+		</Button>
 		<IconButton
-			variant="tonal"
-			width="narrow"
-			size="m"
-			title={m.playerPlayNextTrack()}
+			class="bg-secondaryContainer text-onSecondaryContainer"
+			tooltip={m.playerPlayNextTrack()}
 			disabled={!player.canPlayNext}
 			onclick={player.playNext}
 		>
 			<Icon type="skipNext" />
 		</IconButton>
-	</ButtonGroup>
+	</div>
 
-	<RepeatButton />
+	<RepeatButton class="bg-secondaryContainer text-onSecondaryContainer" />
 </div>
