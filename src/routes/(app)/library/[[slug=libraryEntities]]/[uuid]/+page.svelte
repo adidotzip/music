@@ -171,7 +171,7 @@
 		{#if slug !== 'playlists'}
 			{#if slug === 'albums'}
 				<AnimatedArtwork
-					artist={(item as AlbumData).artists.join(', ')}
+					artist={(item as AlbumData).artists.filter((value) => value && !value.startsWith('~') && !value.includes('unknown')).join(', ')}
 					album={(item as AlbumData).name}
 					src={artworkSrc()}
 					alt={item.name}
