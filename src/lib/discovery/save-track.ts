@@ -16,7 +16,7 @@ const ARTIST_SEPARATOR = /\s*[,&;]\s*/
 
 export interface DiscoveryDownload {
 	id: string
-	source: 'audius' | 'apple'
+	source: 'audius' | 'apple' | 'youtube'
 	name: string
 	artist: string
 	album?: string
@@ -24,7 +24,7 @@ export interface DiscoveryDownload {
 	duration: number
 	artwork?: string
 	downloadUrl: string
-	extension: 'mp3' | 'm4a'
+	extension: 'mp3' | 'm4a' | 'webm'
 	previewOnly?: boolean
 }
 
@@ -59,7 +59,7 @@ export const saveDiscoveryTrack = async (item: DiscoveryDownload): Promise<numbe
 		throw new Error('This track is too large to store in the offline library.')
 	}
 
-	const mimeType = item.extension === 'mp3' ? 'audio/mpeg' : 'audio/mp4'
+	const mimeType = item.extension === 'mp3' ? 'audio/mpeg' : item.extension === 'webm' ? 'audio/webm' : 'audio/mp4'
 	const file = new File(
 		[audio],
 		`${safeFilePart(item.artist)} - ${safeFilePart(item.name)} [${safeFilePart(item.id)}].${item.extension}`,
