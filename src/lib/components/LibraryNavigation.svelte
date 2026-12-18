@@ -49,26 +49,35 @@
 		>
 			<div
 				class={[
-					'flex items-center justify-center rounded-full p-2',
+					'flex items-center justify-center rounded-full px-4 py-1',
 					item.slug === props.activeSlug && 'bg-secondaryContainer text-onSecondaryContainer',
 				]}
 			>
 				<Icon type={item.icon} />
 			</div>
+			<span
+				class={[
+					'text-label-sm leading-4',
+					item.slug === props.activeSlug ? 'text-onSurface' : 'text-onSurfaceVariant',
+				]}
+			>
+				{item.title}
+			</span>
 		</Button>
 	{/each}
 {/snippet}
 
 {#if props.variant === 'bottom'}
 	{#if isHandHeldDevice}
-		<div
+		<nav
+			aria-label="Library navigation"
 			class={[
-				'pointer-events-auto grid w-full grid-cols-[repeat(auto-fit,minmax(0,1fr))] bg-surfaceContainer pb-(--safe-area-max-inset-bottom) sm:hidden active-view-regular:view-name-[bottom-bar]',
+				'pointer-events-auto flex w-full items-stretch justify-around border-t border-onSurface/10 bg-surfaceContainer pb-(--safe-area-max-inset-bottom) sm:hidden active-view-regular:view-name-[bottom-bar]',
 				props.class,
 			]}
 		>
-			{@render items('h-16')}
-		</div>
+			{@render items('h-16 min-w-0 flex-1 flex-col gap-1')}
+		</nav>
 	{/if}
 {:else if props.layoutMode !== 'details'}
 	<div
