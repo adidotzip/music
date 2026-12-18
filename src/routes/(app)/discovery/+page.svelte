@@ -341,7 +341,7 @@
 				bind:value={query}
 				bind:expanded={searchExpanded}
 				placeholder="Search songs, artists and genres"
-				onsearch={searchTracks}
+				onsearch={(term) => void searchTracks(term)}
 				resultsAnnouncement={(count) => `${count} popular searches`}
 			>
 				<List aria-label="Popular searches">
