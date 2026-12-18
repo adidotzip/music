@@ -97,6 +97,8 @@
 	"play": "Groti",
 
 	"player": "Grotuvas",
+	"playerLyrics": "Dainų žodžiai",
+	"playerLyricsLoading": "Įkeliami dainų žodžiai…",
 	"playerAddToQueue": "Pridėti į eilę",
 	"playerAudio": "Garsas",
 	"playerAudioErrorLoadError": "Nepavyko įkelti garso įrašo \"{name}\"",
