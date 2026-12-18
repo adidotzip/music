@@ -60,7 +60,9 @@ export default defineConfig(async ({ command, isPreview }): Promise<UserConfig> 
 			__IMPORT_MAP_LOADER_SCRIPT__: JSON.stringify(i18n.importMapLoader.scriptContent),
 		},
 		build: {
-			// m3-svelte's generated focus animation CSS currently trips Lightning CSS parsing.
+			// M3 Svelte emits progressive CSS that Lightning CSS currently parses incorrectly.
+			// Disable build minification so the generated component styles remain valid.
+			minify: false,
 			cssMinify: false,
 			target: ['chrome130', 'safari18'],
 			rolldownOptions: {
