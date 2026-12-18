@@ -49,6 +49,7 @@
 	let addingTrackIds = $state<number[]>([])
 	let addedTrackIds = $state<number[]>([])
 	let requestId = 0
+	let playbackRequestId = 0
 
 	const duration = (milliseconds = 0) => {
 		if (!milliseconds) return '—'
@@ -183,17 +184,19 @@
 
 	const play = async (song: Song) => {
 		if (activeSong?.trackId === song.trackId && song.youtubeVideoId) return
+		const current = ++playbackRequestId
 		activeSong = null
 		resolvingVideo = true
 		error = ''
 		try {
 			const match = await findYouTubeMatch(song)
+			if (current !== playbackRequestId) return
 			if (!match) throw new Error(`Couldn't find an exact YouTube match for “${song.title}” by ${song.artist}.`)
 			activeSong = { ...song, youtubeVideoId: match.videoId }
 		} catch (cause) {
-			error = cause instanceof Error ? cause.message : 'Could not find this song on YouTube.'
+			if (current === playbackRequestId) error = cause instanceof Error ? cause.message : 'Could not find this song on YouTube.'
 		} finally {
-			resolvingVideo = false
+			if (current === playbackRequestId) resolvingVideo = false
 		}
 	}
 	onMount(() => {
@@ -233,6 +236,13 @@
 			{/each}
 		</div>
 	</header>
+
+	{#if resolvingVideo}
+		<section class="mb-8 flex items-center gap-3 rounded-2xl bg-surfaceContainerLow px-4 py-4 text-body-sm text-onSurfaceVariant" aria-live="polite">
+			<Icon type="progress_activity" class="size-5 animate-spin" />
+			<span>Finding the exact YouTube version…</span>
+		</section>
+	{/if}
 
 	{#if activeSong}
 		<section class="mb-8 overflow-hidden rounded-3xl bg-surfaceContainerLow" aria-label="Now playing">
