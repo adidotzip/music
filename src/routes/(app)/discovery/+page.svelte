@@ -7,7 +7,7 @@
 	import { saveDiscoveryTrack } from '#lib/discovery/save-track.ts'
 
 	type Song = {
-		trackId: number
+		trackId: string
 		title: string
 		artist: string
 		album: string
@@ -40,12 +40,12 @@
 	let expanded = $state(false)
 	let songs = $state<Song[]>([])
 	let resolvingVideo = $state(false)
-	let savingTrackIds = $state<number[]>([])
+	let savingTrackIds = $state<string[]>([])
 	const player = usePlayer()
 	let loading = $state(false)
 	let loadingTrending = $state(true)
 	let error = $state('')
-	let addedTrackIds = $state<number[]>([])
+	let addedTrackIds = $state<string[]>([])
 	let requestId = 0
 
 	const duration = (milliseconds = 0) => {
@@ -56,25 +56,36 @@
 
 	const normalize = (value: string) => value.toLowerCase().replace(/\(.*?\)|\[.*?\]/g, '').replace(/[^a-z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim()
 
-	const fetchSongs = async (term: string) => {
-		const params = new URLSearchParams({ term, entity: 'song', limit: '30', country: 'US' })
-		const response = await fetch(`https://itunes.apple.com/search?${params}`, {
+	type YouTubeMusicResult = {
+		id: string
+		videoId: string
+		title: string
+		artists: { name: string; id: string | null }[]
+		artwork: string | null
+		duration: number | null
+	}
+
+	const fetchSongs = async (term: string): Promise<Song[]> => {
+		const params = new URLSearchParams({ q: term })
+		const response = await fetch(`https://ytmusic.adidotzip.me/search?${params}`, {
 			headers: { Accept: 'application/json' },
-			signal: AbortSignal.timeout(10000),
+			signal: AbortSignal.timeout(15000),
 		})
-		if (!response.ok) throw new Error('Apple Music search is unavailable right now.')
-		const data = await response.json()
-		return (data.results || []).filter((item: any) => item.trackId && item.trackName && item.artistName).map((item: any): Song => ({
-			trackId: item.trackId,
-			title: item.trackName,
-			artist: item.artistName,
-			album: item.collectionName || 'Single',
-			artwork: (item.artworkUrl100 || '').replace('100x100bb', '600x600bb'),
-			duration: item.trackTimeMillis || 0,
-			genre: item.primaryGenreName || 'Music',
-			year: item.releaseDate ? String(item.releaseDate).slice(0, 4) : '',
-			trackUrl: item.trackViewUrl,
-		}))
+		if (!response.ok) throw new Error('YouTube Music search is unavailable right now.')
+		const data = await response.json() as { results?: YouTubeMusicResult[] }
+		return (data.results || [])
+			.filter((item) => item.videoId && item.title)
+			.map((item): Song => ({
+				trackId: item.videoId || item.id,
+				title: item.title,
+				artist: item.artists.map((artist) => artist.name).join(', ') || 'Unknown artist',
+				album: 'Single',
+				artwork: item.artwork || '',
+				duration: typeof item.duration === 'number' ? item.duration * 1000 : 0,
+				genre: 'Music',
+				year: '',
+				youtubeVideoId: item.videoId || item.id,
+			}))
 	}
 
 	const findPlayableYouTubeAudio = async (song: Song) => {
@@ -90,12 +101,16 @@
 
 		for (const instance of YOUTUBE_INSTANCES) {
 			try {
-				const searchResponse = await fetch(`${instance}/api/v1/search?${params}`, {
-					headers: { Accept: 'application/json' },
-					signal: AbortSignal.timeout(9000),
-				})
-				if (!searchResponse.ok) throw new Error(`YouTube search returned ${searchResponse.status}`)
-				const results = await searchResponse.json() as YouTubeVideo[]
+				const results: YouTubeVideo[] = song.youtubeVideoId
+					? [{ type: 'video', videoId: song.youtubeVideoId, title: song.title, author: song.artist, lengthSeconds: song.duration / 1000 }]
+					: await (async () => {
+						const searchResponse = await fetch(`${instance}/api/v1/search?${params}`, {
+							headers: { Accept: 'application/json' },
+							signal: AbortSignal.timeout(9000),
+						})
+						if (!searchResponse.ok) throw new Error(`YouTube search returned ${searchResponse.status}`)
+						return await searchResponse.json() as YouTubeVideo[]
+					})()
 				const candidates = results.filter((video) => {
 					if (video.type !== 'video' || !video.videoId || !video.title || !video.author) return false
 					const title = normalize(video.title)
@@ -214,7 +229,7 @@
 	onMount(() => {
 		try {
 			const downloaded = localStorage.getItem('adi-music-discovery-library-v1')
-			if (downloaded) addedTrackIds = JSON.parse(downloaded) as number[]
+			if (downloaded) addedTrackIds = (JSON.parse(downloaded) as unknown[]).filter((id): id is string => typeof id === 'string')
 		} catch {
 			addedTrackIds = []
 		}
@@ -224,7 +239,7 @@
 
 <svelte:head>
 	<title>Discover • Adi Music</title>
-	<meta name="description" content="Discover songs from the iTunes catalog." />
+	<meta name="description" content="Discover songs from YouTube Music." />
 </svelte:head>
 
 <LibraryNavigation variant="rail" activeSlug="discovery" layoutMode="list" isWideLayout={false} />
@@ -237,7 +252,7 @@
 		</div>
 		<div>
 			<h1 class="text-display-small font-semibold tracking-tight text-onSurface">Find your next favourite.</h1>
-			<p class="mt-2 text-body-md text-onSurfaceVariant">Discover songs with iTunes metadata and matching YouTube playback.</p>
+			<p class="mt-2 text-body-md text-onSurfaceVariant">Discover songs from the YouTube Music catalogue.</p>
 		</div>
 		<div class="w-full max-w-2xl">
 			<Search bind:value={query} bind:expanded placeholder="Search songs, artists and mixes" onsearch={(term) => void search(term)} />
@@ -260,7 +275,7 @@
 		<div class="mb-3 flex items-center justify-between gap-3">
 			<div>
 				<h2 id="music-heading" class="text-title-lg font-semibold text-onSurface">{query ? `Results for “${query}”` : 'Popular songs'}</h2>
-				<p class="mt-0.5 text-body-sm text-onSurfaceVariant">iTunes details · YouTube audio</p>
+				<p class="mt-0.5 text-body-sm text-onSurfaceVariant">YouTube Music · song details</p>
 			</div>
 			{#if query}
 				<button class="text-label-md text-primary" onclick={() => { query = ''; void loadTrending() }}>Clear</button>
@@ -331,6 +346,6 @@
 	</section>
 
 	<p class="mt-8 border-t border-outlineVariant/40 pt-4 text-body-sm text-onSurfaceVariant">
-		iTunes supplies song metadata and artwork. YouTube audio streams through the existing full-screen player. Use Save to library only when you want an offline copy.
+		YouTube Music supplies song metadata and artwork. Audio plays through the existing full-screen player. Use Save to library only when you want an offline copy.
 	</p>
 </main>
