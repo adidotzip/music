@@ -96,6 +96,8 @@ packages:
 
 snapshots:
 
+  noph-ui@0.53.1: {}
+
   '@pnpm/exe.android-arm64@12.10.1':
     optional: true
 
@@ -185,8 +187,6 @@ importers:
       noph-ui:
         specifier: ^0.53.1
         version: 0.53.1
-        specifier: ^12.0.0
-        version: 12.0.0
       tiny-invariant:
         specifier: ^1.3.3
         version: 1.3.3
@@ -1306,8 +1306,6 @@ packages:
         optional: true
       vite-plugin-functions-mixins:
         optional: true
-
-  noph-ui@0.53.1: {}
 
   magic-string@0.30.21:
     resolution: {integrity: sha512-vd2F4YUyEXKGcLHoq+TEyCjxueSeHnFxyyjNp80yg0XV4vUhnDer/lvvlqM/arB5bXQN5K2/3oinyCRyx8T2CQ==}
