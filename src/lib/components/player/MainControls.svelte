@@ -24,7 +24,7 @@
 			disabled={!player.canPlayPrev}
 			onclick={player.playPrev}
 		>
-			<Icon type="skipPrevious" />
+			<Icon type="skipPrevious" class="!text-onSecondaryContainer" />
 		</IconButton>
 		<IconButton
 			variant="filled"
@@ -45,7 +45,7 @@
 			disabled={!player.canPlayNext}
 			onclick={player.playNext}
 		>
-			<Icon type="skipNext" />
+			<Icon type="skipNext" class="!text-onSecondaryContainer" />
 		</IconButton>
 	</ButtonGroup>
 
