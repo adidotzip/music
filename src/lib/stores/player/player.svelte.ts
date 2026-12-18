@@ -6,6 +6,7 @@ import {
 	getTrackManagedArtworkSource,
 } from '#lib/helpers/create-managed-artwork.svelte.ts'
 import { type FileLoadFailReason, resolveTrackFile } from '#lib/helpers/file-resolver.ts'
+import { LEGACY_NO_NATIVE_DIRECTORY, type Track } from '#lib/library/types.ts'
 import { persist } from '#lib/helpers/persist.svelte.ts'
 import { clamp } from '#lib/helpers/utils/clamp.ts'
 import { debounce } from '#lib/helpers/utils/debounce.ts'
@@ -54,6 +55,7 @@ export class PlayerStore {
 
 	readonly #controller: PlaybackController
 	#removeDatabaseListener: (() => void) | undefined
+	#externalTrack: (Track & { streamUrl: string; artworkUrl: string }) | null = null
 
 	repeat: PlayerRepeat = $state('none')
 	muted = $state(false)
@@ -136,15 +138,15 @@ export class PlayerStore {
 	})
 	readonly activeTrack = $derived.by(() => {
 		const currentTrackId = this.#queue.current?.trackId
+		if (this.#externalTrack?.id === currentTrackId) return this.#externalTrack
 		const track = this.#activeTrackQuery.value
-
 		return track?.id === currentTrackId ? track : undefined
 	})
 
 	readonly #artwork = createManagedArtwork(() =>
 		getTrackManagedArtworkSource(this.activeTrack, 'full'),
 	)
-	readonly artworkSrc = $derived.by(this.#artwork)
+	readonly artworkSrc = $derived.by(() => this.#externalTrack?.id === this.#queue.current?.trackId ? this.#externalTrack.artworkUrl : this.#artwork())
 
 	get volume() {
 		return this.canChangeVolume ? this.#volume : 100
@@ -203,6 +205,9 @@ export class PlayerStore {
 
 	#createPlaybackController() {
 		const trackLoader: TrackLoader = async (trackId, reason) => {
+			if (this.#externalTrack?.id === trackId) {
+				return { status: 'stream', url: this.#externalTrack.streamUrl, codec: 'mp4a', duration: this.#externalTrack.duration / 1000 }
+			}
 			const track = await getLibraryValue('tracks', trackId)
 
 			const result = await resolveTrackFile({
@@ -330,6 +335,7 @@ export class PlayerStore {
 	 */
 	#beginEntryPlayback = (entry: QueueEntry | null, options: { gapless?: boolean } = {}): void => {
 		if (entry !== null) {
+			if (this.#externalTrack?.id !== entry.trackId) this.#externalTrack = null
 			this.#history.begin(entry.trackId)
 			void this.#controller.play(entry.trackId, { ...options, fromBeginning: true })
 		}
@@ -369,6 +375,21 @@ export class PlayerStore {
 	/** Plays a track id wherever it lives: jumps in the source queue, else starts fresh. */
 	playTrackId = (id: number): void => {
 		this.#beginEntryPlayback(this.#queue.playTrackId(id))
+	}
+
+	playExternalTrack = (track: { name: string; artist: string; album: string; artwork: string; duration: number; genre: string; streamUrl: string }): void => {
+		const id = -Date.now()
+		const external = {
+			id, name: track.name, album: track.album, artists: [track.artist], year: '',
+			duration: Math.max(0, track.duration * 1000), genre: [track.genre],
+			trackNo: 0, trackOf: 0, discNo: 0, discOf: 0, uuid: `stream:${id}`,
+			file: new File([], `${track.name}.m4a`), scannedAt: Date.now(),
+			fileName: `${track.name}.m4a`, directory: LEGACY_NO_NATIVE_DIRECTORY,
+			format: { codec: 'M4A' }, metadataVersion: 2,
+			streamUrl: track.streamUrl, artworkUrl: track.artwork,
+		} as unknown as Track & { streamUrl: string; artworkUrl: string }
+		this.#externalTrack = external
+		this.#beginEntryPlayback(this.#queue.setSource([id], 0))
 	}
 
 	togglePlay = (): void => {
