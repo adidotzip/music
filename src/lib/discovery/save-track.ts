@@ -1,7 +1,7 @@
 import { getDatabase } from '#lib/db/database.ts'
-import { dbImportTrack } from '#lib/library/scan-actions/scanner/steps/import-track.ts'
 import { sha256Hex } from '#lib/helpers/hash.ts'
 import { createImageRecord } from '#lib/library/scan-actions/scanner/steps/create-image-record.ts'
+import { dbImportTrack } from '#lib/library/scan-actions/scanner/steps/import-track.ts'
 import {
 	CURRENT_METADATA_VERSION,
 	LEGACY_NO_NATIVE_DIRECTORY,
@@ -38,7 +38,9 @@ export const saveDiscoveryTrack = async (item: DiscoveryDownload): Promise<numbe
 	const db = await getDatabase()
 	const uuid = discoveryTrackUuid(item)
 	const existing = await db.getFromIndex('tracks', 'uuid', uuid)
-	if (existing) return existing.id
+	if (existing) {
+		return existing.id
+	}
 
 	const response = await fetch(item.downloadUrl)
 	if (!response.ok) {
@@ -46,7 +48,9 @@ export const saveDiscoveryTrack = async (item: DiscoveryDownload): Promise<numbe
 	}
 
 	const audio = await response.blob()
-	if (!audio.size) throw new Error('The provider returned an empty audio file.')
+	if (!audio.size) {
+		throw new Error('The provider returned an empty audio file.')
+	}
 	if (audio.size > 300 * 1024 * 1024) {
 		throw new Error('This track is too large to store in the offline library.')
 	}
