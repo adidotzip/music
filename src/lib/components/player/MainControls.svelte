@@ -19,6 +19,7 @@
 			variant="tonal"
 			width="narrow"
 			size="m"
+			style="--np-color-primary-container: var(--color-secondaryContainer); --np-color-on-primary-container: var(--color-onSecondaryContainer);"
 			title={m.playerPlayPreviousTrack()}
 			disabled={!player.canPlayPrev}
 			onclick={player.playPrev}
@@ -39,6 +40,7 @@
 			variant="tonal"
 			width="narrow"
 			size="m"
+			style="--np-color-primary-container: var(--color-secondaryContainer); --np-color-on-primary-container: var(--color-onSecondaryContainer);"
 			title={m.playerPlayNextTrack()}
 			disabled={!player.canPlayNext}
 			onclick={player.playNext}
