@@ -5,8 +5,6 @@
 	import Icon from '#lib/components/icon/Icon.svelte'
 	import LibraryNavigation from '#lib/components/LibraryNavigation.svelte'
 	import { saveDiscoveryTrack } from '#lib/discovery/save-track.ts'
-	import { discoveryTrackUuid } from '#lib/discovery/save-track.ts'
-	import { getDatabase } from '#lib/db/database.ts'
 
 	type Song = {
 		trackId: number
@@ -42,12 +40,10 @@
 	]
 
 	const GENRES = ['Afrobeats', 'R&B', 'Hip-hop', 'Pop', 'Indie', 'Electronic', 'Jazz', 'Lo-fi']
-	const SAVED_KEY = 'adi-music-discovery-saved-v1'
 
 	let query = $state('')
 	let expanded = $state(false)
 	let songs = $state<Song[]>([])
-	let saved = $state<Song[]>([])
 	let resolvingVideo = $state(false)
 	const player = usePlayer()
 	let loading = $state(false)
@@ -157,15 +153,6 @@
 			loadingTrending = false
 		}
 	}
-	const isSaved = (song: Song) => saved.some((item) => item.trackId === song.trackId)
-
-	const toggleSaved = (song: Song) => {
-		saved = isSaved(song)
-			? saved.filter((item) => item.trackId !== song.trackId)
-			: [song, ...saved]
-		localStorage.setItem(SAVED_KEY, JSON.stringify(saved))
-	}
-
 	const resolveYouTubeAudio = async (match: YouTubeMatch) => {
 		const response = await fetch(`${match.instance}/api/v1/videos/${encodeURIComponent(match.video.videoId)}`, {
 			headers: { Accept: 'application/json' },
@@ -228,8 +215,6 @@
 
 	onMount(() => {
 		try {
-			const stored = localStorage.getItem(SAVED_KEY)
-			if (stored) saved = JSON.parse(stored) as Song[]
 			const downloaded = localStorage.getItem('adi-music-discovery-library-v1')
 			if (downloaded) addedTrackIds = JSON.parse(downloaded) as number[]
 		} catch {
@@ -311,10 +296,9 @@
 							<p class="mt-1 text-label-sm text-onSurfaceVariant">{[song.album, song.year].filter(Boolean).join(' · ')}</p>
 						</div>
 						<div class="flex shrink-0 items-center gap-1">
-							<button
-								class="grid size-9 place-items-center rounded-full text-onSurfaceVariant hover:bg-surfaceContainerHigh hover:text-onSurface disabled:opacity-40"
-								aria-label={addedTrackIds.includes(song.trackId) ? 'Available offline in library' : 'Download YouTube audio to library for offline listening'}
-								title={addedTrackIds.includes(song.trackId) ? 'Available offline in your library' : 'Download YouTube audio to your library'}
+							<Button
+								kind="toned-low"
+								class="shrink-0 gap-1.5"
 								disabled={addingTrackIds.includes(song.trackId) || addedTrackIds.includes(song.trackId)}
 								onclick={async () => {
 									try { await addToLibrary(song) }
@@ -322,14 +306,17 @@
 								}}
 							>
 								{#if addingTrackIds.includes(song.trackId)}
-									<Icon type="progress_activity" class="size-5 animate-spin" />
+									<Icon type="progress_activity" class="size-4 animate-spin" />
+									Downloading
+								{:else if addedTrackIds.includes(song.trackId)}
+									<Icon type="check" class="size-4" />
+									Offline
 								{:else}
-									<Icon type={addedTrackIds.includes(song.trackId) ? 'check' : 'libraryAdd'} class="size-5" />
+									<Icon type="libraryAdd" class="size-4" />
+									Download
 								{/if}
-							</button>
-							<button class="grid size-9 place-items-center rounded-full text-onSurfaceVariant hover:bg-surfaceContainerHigh hover:text-onSurface" aria-label={isSaved(song) ? 'Remove saved song' : 'Save song'} onclick={() => toggleSaved(song)}>
-								<Icon type={isSaved(song) ? 'favorite' : 'favoriteOutline'} class="size-5" />
-							</button>
+							</Button>
+
 						</div>
 					</article>
 				{/each}
@@ -345,30 +332,7 @@
 		{/if}
 	</section>
 
-	{#if saved.length}
-		<section class="mt-10 border-t border-outlineVariant/40 pt-7" aria-labelledby="saved-heading">
-			<div class="mb-3">
-				<h2 id="saved-heading" class="text-title-lg font-semibold text-onSurface">Saved for later</h2>
-				<p class="mt-1 text-body-sm text-onSurfaceVariant">Your saved picks on this device.</p>
-			</div>
-			<div class="grid gap-x-5 gap-y-3 sm:grid-cols-2 xl:grid-cols-3">
-				{#each saved as song (song.trackId)}
-					<article class="flex min-w-0 items-center gap-3 rounded-2xl p-2">
-						<button class="size-16 shrink-0 overflow-hidden rounded-xl bg-surfaceContainerHigh" onclick={() => play(song)} aria-label={`Play ${song.title}`}>
-							<img src={song.artwork} alt="" loading="lazy" class="h-full w-full object-cover" />
-						</button>
-						<div class="min-w-0 flex-1">
-							<p class="truncate text-body-md font-medium text-onSurface">{song.title}</p>
-							<p class="truncate text-body-sm text-onSurfaceVariant">{song.artist}</p>
-						</div>
-						<button class="grid size-9 place-items-center rounded-full text-onSurfaceVariant hover:bg-surfaceContainerHigh" onclick={() => toggleSaved(song)} aria-label="Remove saved song"><Icon type="close" class="size-4" /></button>
-					</article>
-				{/each}
-			</div>
-		</section>
-	{/if}
-
 	<p class="mt-8 border-t border-outlineVariant/40 pt-4 text-body-sm text-onSurfaceVariant">
-		iTunes supplies song metadata and artwork. YouTube audio is downloaded into your local library, then played through the existing full-screen player with its normal controls and lyrics. Downloaded tracks remain available offline.
+		iTunes supplies song metadata and artwork. YouTube audio is downloaded into your local library and played through the existing full-screen player with lyrics. Downloaded tracks remain available offline.
 	</p>
 </main>
