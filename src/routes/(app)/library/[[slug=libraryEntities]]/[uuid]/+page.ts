@@ -1,5 +1,6 @@
 import { error, redirect } from '@sveltejs/kit'
 import { goto } from '$app/navigation'
+import { resolve } from '$app/paths'
 import { type DbValue, getDatabase } from '#lib/db/database.ts'
 import { keyRangeOnly } from '#lib/db/key-range.ts'
 import { createPageQuery, type PageQueryResult } from '#lib/db/query/page-query.svelte.ts'
@@ -26,7 +27,7 @@ const createDetailsPageQuery = <T extends DetailsSlug>(
 			for (const change of changes) {
 				if (change.storeName === storeName && change.key === id) {
 					if (change.operation === 'delete') {
-						void goto(`/library/${storeName}`, { replace: true })
+						void goto(resolve(`library/${storeName}`), { replace: true })
 						return
 					}
 

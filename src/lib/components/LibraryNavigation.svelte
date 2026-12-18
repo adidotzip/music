@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { resolve } from '$app/paths'
 	import { isMobile } from '#lib/helpers/utils/ua.ts'
 	import type { LibraryStoreName } from '#lib/library/types.ts'
 	import Button from './Button.svelte'
@@ -41,7 +42,7 @@
 	{#each navItems as item}
 		<Button
 			as="a"
-			href={`/library/${item.slug}`}
+			href={resolve(`library/${item.slug}`)}
 			kind="blank"
 			tooltip={item.title}
 			class={['flex shrink-0 items-center justify-center', className]}

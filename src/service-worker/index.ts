@@ -5,11 +5,12 @@ import { asset, resolve } from '$app/paths'
 import { self } from '$app/service-worker'
 
 const CACHE = `cache-${version}`
+const FALLBACK_PAGE = asset(PUBLIC_FALLBACK_PAGE)
 const ASSETS = [
 	...immutable.map(({ path }) => new URL(path, self.location.href).pathname),
 	...assets.map(({ path }) => asset(path)),
 	...prerendered.map(({ path }) => resolve(path)),
-	PUBLIC_FALLBACK_PAGE,
+	FALLBACK_PAGE,
 ]
 
 self.addEventListener('install', (event) => {
@@ -77,7 +78,7 @@ self.addEventListener('fetch', (event) => {
 			return response
 		} catch (error) {
 			if (isNavigationRequest) {
-				const fallbackResponse = await cache.match(PUBLIC_FALLBACK_PAGE)
+				const fallbackResponse = await cache.match(FALLBACK_PAGE)
 
 				if (fallbackResponse) {
 					console.info('Serving fallback page')

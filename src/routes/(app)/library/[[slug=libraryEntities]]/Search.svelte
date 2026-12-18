@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { goto } from '$app/navigation'
+	import { resolve } from '$app/paths'
 	import IconButton from '#lib/components/IconButton.svelte'
 	import MenuButton from '#lib/components/MenuButton.svelte'
 	import Separator from '#lib/components/Separator.svelte'
@@ -29,13 +30,13 @@
 			{
 				label: m.settings(),
 				action: () => {
-					goto('/settings')
+					goto(resolve('/settings'))
 				},
 			},
 			{
 				label: m.about(),
 				action: () => {
-					goto('/about')
+					goto(resolve('/about'))
 				},
 			},
 			{

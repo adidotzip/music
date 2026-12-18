@@ -1,3 +1,4 @@
+import { asset } from '$app/paths'
 import { APP_DESCRIPTION_EN, APP_NAME_EN, APP_NAME_SHORT_EN } from '#lib/app-metadata.ts'
 import { THEME_PALLETTE_DARK } from '#lib/server/theme-colors.ts'
 
@@ -7,7 +8,7 @@ const manifest = {
 	short_name: APP_NAME_SHORT_EN,
 	name: APP_NAME_EN,
 	start_url: './library/tracks/',
-	scope: '../',
+	scope: './',
 	theme_color: THEME_PALLETTE_DARK.surface,
 	background_color: THEME_PALLETTE_DARK.surface,
 	display: 'standalone',
@@ -15,19 +16,19 @@ const manifest = {
 	description: APP_DESCRIPTION_EN,
 	icons: [
 		{
-			src: '/icons/adi.png',
+			src: asset('/icons/adi.png'),
 			sizes: '6250x6250',
 			type: 'image/png',
 			purpose: 'any',
 		},
 		{
-			src: '/icons/adi.svg',
+			src: asset('/icons/adi.svg'),
 			type: 'image/svg+xml',
 			sizes: 'any',
 			purpose: 'any',
 		},
 		{
-			src: '/icons/adi.svg',
+			src: asset('/icons/adi.svg'),
 			type: 'image/svg+xml',
 			sizes: 'any',
 			purpose: 'maskable',

@@ -114,7 +114,9 @@
 									const detailsViewId: RouteId = '/(app)/library/[[slug=libraryEntities]]/[uuid]'
 									const shouldReplace = page.route.id === detailsViewId
 
-									void goto(`/library/playlists/${playlist.uuid}`, { replace: shouldReplace })
+									void goto(resolve(`library/playlists/${playlist.uuid}`), {
+										replace: shouldReplace,
+									})
 								}}
 							/>
 						{/if}

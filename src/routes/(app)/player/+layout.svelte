@@ -220,7 +220,7 @@
 						{ id: 'history', text: m.playerHistory() },
 					]}
 					onchange={(item) => {
-						void goto(`/player/${item.id}`, { replace: true })
+						void goto(resolve(`player/${item.id}`), { replace: true })
 					}}
 				>
 					{#snippet text(item)}

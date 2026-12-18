@@ -9,11 +9,7 @@ import { logChunkSizePlugin } from './lib/vite-log-chunk-size.ts'
 
 const env = loadEnv('production', process.cwd(), 'PUBLIC_')
 
-const goatCounterUrl = env.PUBLIC_GOAT_COUNTER_URL as `https://${string}.${string}` | undefined
 const base = env.PUBLIC_BASE_PATH || ''
-
-type FalsyValue = false | 0 | '' | null | undefined
-const filterFalsy = <const T>(arr: T[]) => arr.filter((x) => x) as Exclude<T, FalsyValue>[]
 
 const CSS_FILE_RE = /\.css$/
 
@@ -45,7 +41,6 @@ export default defineConfig(async ({ command, isPreview }): Promise<UserConfig> 
 	})
 
 	return {
-		base,
 		server: {
 			fs: {
 				allow: ['./.generated'],
@@ -107,11 +102,10 @@ export default defineConfig(async ({ command, isPreview }): Promise<UserConfig> 
 				paths: {
 					relative: false,
 					base,
-					origin: env.PUBLIC_ORIGIN || 'https://adidotzip.github.io',
 				},
 				outDir: './.generated/svelte-kit',
 				adapter: adapter({
-					fallback: env.PUBLIC_FALLBACK_PAGE,
+					fallback: env.PUBLIC_FALLBACK_PAGE || '/200.html',
 				}),
 				csp: {
 					mode: 'hash',
@@ -119,14 +113,10 @@ export default defineConfig(async ({ command, isPreview }): Promise<UserConfig> 
 						'default-src': ['none'],
 						'script-src': ['self', ...i18n.importMapLoader.cspHashes],
 						'style-src': ['self', 'unsafe-inline'],
-						'img-src': filterFalsy([
-							'self',
-							'blob:',
-							goatCounterUrl && `${goatCounterUrl}/count`,
-						]),
+						'img-src': ['self', 'blob:'],
 						'media-src': ['self', 'blob:'],
 						'font-src': ['self'],
-						'connect-src': filterFalsy(['self', goatCounterUrl]),
+						'connect-src': ['self'],
 						'form-action': ['none'],
 						'manifest-src': ['self'],
 						'base-uri': ['none'],

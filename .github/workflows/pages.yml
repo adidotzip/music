@@ -18,7 +18,6 @@ concurrency:
 env:
   PUBLIC_BASE_PATH: /music
   PUBLIC_FALLBACK_PAGE: /200.html
-  PUBLIC_ORIGIN: https://adidotzip.github.io
 
 jobs:
   build:
@@ -34,6 +33,8 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm run build
+      - name: Configure SPA fallback for GitHub Pages
+        run: cp build/200.html build/404.html
       - name: Configure GitHub Pages
         uses: actions/configure-pages@v5
       - name: Upload GitHub Pages artifact

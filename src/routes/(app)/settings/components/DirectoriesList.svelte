@@ -5,7 +5,6 @@
 	import IconButton from '#lib/components/IconButton.svelte'
 	import Icon from '#lib/components/icon/Icon.svelte'
 	import WrapTranslation from '#lib/components/WrapTranslation.svelte'
-	import { trackEvent } from '#lib/helpers/analytics.ts'
 	import {
 		getFilesFromLegacyDirectory,
 		isFileSystemAccessSupported,
@@ -81,7 +80,6 @@
 				newDirHandle: directory,
 			}
 		} else {
-			trackEvent('action-import-directory')
 			void importNewDirectory(directory)
 		}
 	}
@@ -97,7 +95,6 @@
 			return
 		}
 
-		trackEvent('action-import-files')
 		await importLegacyFiles(files)
 	}
 </script>
@@ -149,7 +146,6 @@
 						icon="cached"
 						tooltip={m.settingsDirRescan()}
 						onclick={() => {
-							trackEvent('action-rescan-directory')
 							void rescanDirectory(dir.id, dir.handle)
 						}}
 					/>

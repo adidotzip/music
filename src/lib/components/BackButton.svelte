@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { goto } from '$app/navigation'
+	import { resolve } from '$app/paths'
 	import IconButton from './IconButton.svelte'
 
 	interface Props {
@@ -21,7 +22,7 @@
 		if (canGoBack()) {
 			window.history.back()
 		} else {
-			void goto('/library/tracks')
+			void goto(resolve('/library/tracks'))
 		}
 	}
 </script>

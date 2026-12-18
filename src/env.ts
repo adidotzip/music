@@ -35,20 +35,13 @@ export const variables = defineEnvVars({
 				return { value }
 			}
 
+			if (value === undefined) {
+				return { value: '/200.html' }
+			}
+
 			return {
 				issues: [{ message: 'Expected string starting with "/" and ending with ".html"' }],
 			}
-		}),
-	},
-	PUBLIC_GOAT_COUNTER_URL: {
-		public: true,
-		static: true,
-		schema: schemaValidator<string | undefined>((value) => {
-			if (typeof value === 'string' || value === undefined) {
-				return { value }
-			}
-
-			return { issues: [{ message: 'Expected string or undefined' }] }
 		}),
 	},
 })

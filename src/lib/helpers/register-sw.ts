@@ -1,5 +1,5 @@
 // https://whatwebcando.today/articles/handling-service-worker-updates/
-import { base } from '$app/paths'
+import { asset } from '$app/paths'
 
 const waitForPageToLoad = () => {
 	const { promise, resolve } = Promise.withResolvers<void>()
@@ -27,8 +27,8 @@ export const registerServiceWorker = async (options: RegisterSwOptions) => {
 	await waitForPageToLoad()
 
 	const { serviceWorker } = navigator
-	const registration = await serviceWorker.register(`${base}/service-worker.js`, {
-		scope: `${base}/`,
+	const registration = await serviceWorker.register(asset('service-worker.js'), {
+		scope: asset(''),
 		type: 'module',
 	})
 

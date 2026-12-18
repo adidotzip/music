@@ -1,22 +1,17 @@
 <script lang="ts">
-	import { page } from '$app/state'
 	import { asset, resolve } from '$app/paths'
+	import { page } from '$app/state'
 	import { APP_DESCRIPTION_EN, APP_NAME_EN } from '#lib/app-metadata.ts'
 	import Button from '#lib/components/Button.svelte'
 	import IconButton from '#lib/components/IconButton.svelte'
 	import Icon from '#lib/components/icon/Icon.svelte'
 	import Seo from '#lib/components/Seo.svelte'
-	import { trackEvent } from '#lib/helpers/analytics.ts'
 	import heroImg from './assets/hero.avif?as=metadata'
 	import FeaturesSection from './components/FeaturesSection.svelte'
 	import GettingStartedSection from './components/GettingStartedSection.svelte'
 	import HeroSection from './components/HeroSection.svelte'
 	import HowItWorksSection from './components/HowItWorksSection.svelte'
 	import SoundControlsSection from './components/SoundControlsSection.svelte'
-
-	const trackOpenPlayerClick = (location: 'header' | 'hero' | 'getting-started') => {
-		trackEvent(`click-marketing-open-player-${location}`)
-	}
 
 	const schema = $derived([
 		{
@@ -68,19 +63,13 @@
 		<Icon type="github" />
 	</IconButton>
 
-	<Button
-		as="a"
-		href={resolve('/library/tracks')}
-		kind="outlined"
-		class="max-sm:hidden"
-		onclick={() => trackOpenPlayerClick('header')}
-	>
+	<Button as="a" href={resolve('/library/tracks')} kind="outlined" class="max-sm:hidden">
 		Open Player
 	</Button>
 </header>
 
 <main class="flex flex-col gap-14 select-text md:gap-32">
-	<HeroSection onOpenPlayerClick={() => trackOpenPlayerClick('hero')} />
+	<HeroSection />
 
 	<HowItWorksSection />
 
@@ -88,13 +77,19 @@
 
 	<SoundControlsSection />
 
-	<GettingStartedSection onOpenPlayerClick={() => trackOpenPlayerClick('getting-started')} />
+	<GettingStartedSection />
 </main>
 
 <footer class="w-full border-t border-outlineVariant bg-shadow/7">
 	<div class="mktg-content-width items-center justify-between gap-4 py-8 sm:flex-row">
 		<div class="flex items-center gap-2 text-label-lg font-medium text-onSurfaceVariant">
-			<img src={asset('/icons/adi.svg')} width="24" height="24" alt="Logo" class="size-5 opacity-60">
+			<img
+				src={asset('/icons/adi.svg')}
+				width="24"
+				height="24"
+				alt="Logo"
+				class="size-5 opacity-60"
+			>
 			{m.appName()}
 		</div>
 
