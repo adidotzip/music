@@ -97,6 +97,8 @@
 	"play": "Abspielen",
 
 	"player": "Player",
+	"playerLyrics": "Liedtexte",
+	"playerLyricsLoading": "Liedtexte werden geladen…",
 	"playerAddToQueue": "Zur Warteschlange hinzufügen",
 	"playerAudio": "Audio",
 	"playerAudioErrorLoadError": "Audio für \"{name}\" konnte nicht geladen werden",
