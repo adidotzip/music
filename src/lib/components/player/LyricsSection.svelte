@@ -25,7 +25,7 @@
 		songTitle?: string
 		songArtist?: string
 		songAlbum?: string
-		songDuration?: number
+		songDurationMs?: number
 	}
 
 	let lyricsElement = $state<LyricsElement | null>(null)
@@ -154,7 +154,7 @@
 		element.songTitle = activeTrack.name
 		element.songArtist = formatArtists(activeTrack.artists)
 		element.songAlbum = activeTrack.album
-		element.songDuration = activeTrack.duration * 1000
+		element.songDurationMs = activeTrack.duration * 1000
 		element.duration = activeTrack.duration * 1000
 		element.ttml = ttml ?? undefined
 		element.currentTime = currentTime * 1000
@@ -177,9 +177,8 @@
 	})
 </script>
 
-<section class="lyrics-panel relative isolate flex h-full min-h-0 w-full flex-col overflow-hidden rounded-3xl">
+<section class="relative isolate flex h-full min-h-0 w-full flex-col overflow-hidden">
 	<PlayerBackground class="z-0 opacity-100" />
-	<div class="lyrics-scrim pointer-events-none absolute inset-0 z-0"></div>
 	<div class="relative z-1 flex h-full min-h-0 flex-col">
 
 		{#if status === 'loading' || (status === 'ready' && !componentReady)}
@@ -203,7 +202,7 @@
 				bind:this={lyricsElement}
 				class="block min-h-0 flex-1 overflow-hidden"
 				highlight-color="var(--color-primary)"
-				font-family="Allo, sans-serif"
+				font-family="var(--font-sans)"
 				autoscroll
 				interpolate
 			></am-lyrics>
@@ -214,22 +213,13 @@
 <style lang="postcss">
 	@reference '../../../app.css';
 
-	 .lyrics-panel {
-		background: color-mix(in srgb, var(--color-secondaryContainer) 34%, transparent);
-	}
-
-	.lyrics-scrim {
-		background: color-mix(in srgb, var(--color-surface) 24%, transparent);
-		backdrop-filter: blur(1px);
-	}
-
 	am-lyrics {
 		display: block;
 		width: 100%;
 		height: 100%;
 		min-height: 0;
 		color: var(--color-onSurface);
-		font-family: 'Allo', var(--font-sans);
+		font-family: var(--font-sans);
 		--am-lyrics-highlight-color: var(--color-onSurface);
 		--highlight-color: var(--color-onSurface);
 		--am-lyrics-highlight-surface: transparent;
