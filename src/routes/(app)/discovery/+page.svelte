@@ -24,7 +24,8 @@
 	]
 	const GENRES = ['Afrobeats', 'R&B', 'Hip-hop', 'Pop', 'Indie', 'Electronic', 'Jazz', 'Lo-fi']
 	const SAVED_KEY = 'adi-music-discovery-saved-v1'
-	const STOP_WORDS = new Set(['a', 'an', 'and', 'by', 'for', 'from', 'in', 'is', 'live', 'music', 'of', 'official', 'on', 'the', 'to', 'video', 'with', 'song', 'songs'])
+	const STOP_WORDS = new Set(['a', 'an', 'and', 'by', 'for', 'from', 'in', 'is', 'live', 'music', 'of', 'official', 'on', 'the', 'to', 'video', 'with', 'song', 'songs', 'audio'])
+	const NON_MUSIC_TERMS = new Set(['reaction', 'reacts', 'review', 'explained', 'tutorial', 'interview', 'podcast', 'gameplay', 'lyrics', 'karaoke', 'cover', 'shorts'])
 
 	let query = $state('')
 	let expanded = $state(false)
@@ -38,7 +39,7 @@
 	let requestId = 0
 
 	const normalize = (value: string) =>
-		value.toLowerCase().replace(/[^a-z0-9 ]/g, ' ').replace(/\\s+/g, ' ').trim()
+		value.toLowerCase().replace(/[^a-z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim()
 
 	const thumbnail = (video: Video) =>
 		video.videoThumbnails?.find((item) => item.quality === 'maxres')?.url ||
@@ -54,10 +55,25 @@
 	const matchesSearch = (video: Video, term: string) => {
 		const tokens = normalize(term).split(' ').filter((token) => token.length > 1 && !STOP_WORDS.has(token))
 		if (!tokens.length) return false
-		const words = new Set(normalize(`${video.title} ${video.author}`).split(' '))
-		const matches = tokens.filter((token) => words.has(token)).length
-		const required = tokens.length === 1 ? 1 : Math.ceil(tokens.length * 0.6)
-		return matches >= required
+
+		const title = normalize(video.title)
+		const author = normalize(video.author)
+		const searchable = new Set(`${title} ${author}`.split(' '))
+		const titleWords = new Set(title.split(' '))
+		const rejected = [...NON_MUSIC_TERMS].some((token) => titleWords.has(token))
+		if (rejected) return false
+
+		// Every meaningful search term must appear in the track title or artist/channel.
+		// Partial matches are what allowed unrelated videos into the results.
+		if (!tokens.every((token) => searchable.has(token))) return false
+
+		// For multi-word searches, require the result to identify both a title and an artist.
+		if (tokens.length > 1) {
+			const titleMatches = tokens.filter((token) => titleWords.has(token)).length
+			const artistMatches = tokens.filter((token) => new Set(author.split(' ')).has(token)).length
+			if (titleMatches === 0 || artistMatches === 0) return false
+		}
+		return true
 	}
 
 	const fetchFromYoutube = async (term: string) => {
