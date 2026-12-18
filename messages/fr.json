@@ -199,5 +199,6 @@
 	"validationMaxLength": "{max} caractères maximum autorisés",
 	"validationMinLength": "{min} caractères minimum requis",
 	"validationRequired": "Champ obligatoire",
-	"year": "Année"
+	"year": "Année",
+	"playerLyricsNotFound": "Lyrics not found"
 }
