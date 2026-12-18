@@ -33,7 +33,7 @@
 	const dialogs = useDialogsStore()
 	const activeTrack = $derived(player.activeTrack)
 	let isAudioControlsOpen = $state(false)
-	let isLyricsTabOpen = $state(false)
+	let isLyricsTabOpen = $state(true)
 
 	const isSelectedTabQueue = $derived(
 		page.route.id === '/(app)/player' || page.route.id === '/(app)/player/queue',
@@ -175,9 +175,24 @@
 
 
 				{#if layoutMode === 'list'}
-					<Button as="a" href={resolve('/player/queue')} kind="toned-low" class="col-start-3 min-w-0 gap-1 px-3 text-label-md [&_svg]:size-5">
+					<Button
+						as="a"
+					href={resolve('/player/queue')}
+						kind="toned-low"
+						class="col-start-2 min-w-0 gap-1 px-3 text-label-md [&_svg]:size-5"
+						onclick={() => (isLyricsTabOpen = true)}
+					>
+						{m.playerLyrics()}
+						<Icon type="musicNote" />
+					</Button>
+					<Button
+						as="a"
+					href={resolve('/player/queue')}
+						kind="toned-low"
+						class="col-start-3 min-w-0 gap-1 px-3 text-label-md [&_svg]:size-5"
+						onclick={() => (isLyricsTabOpen = false)}
+					>
 						{m.playerNextUp()}
-
 						<Icon type="trayFull" />
 					</Button>
 				{/if}
@@ -204,7 +219,7 @@
 		>
 			<div class="absolute inset-0 m-auto size-max">
 				<Tabs
-					selectedIndex={isSelectedTabQueue ? 0 : isLyricsTabOpen ? 2 : 1}
+					selectedIndex={isLyricsTabOpen ? 2 : isSelectedTabQueue ? 0 : 1}
 					items={[
 						{ id: 'queue', text: m.queue() },
 						{ id: 'history', text: m.playerHistory() },
