@@ -5,6 +5,8 @@
 	import Icon from '#lib/components/icon/Icon.svelte'
 	import LibraryNavigation from '#lib/components/LibraryNavigation.svelte'
 	import { saveDiscoveryTrack } from '#lib/discovery/save-track.ts'
+	import { discoveryTrackUuid } from '#lib/discovery/save-track.ts'
+	import { getDatabase } from '#lib/db/database.ts'
 
 	type Song = {
 		trackId: number
@@ -27,6 +29,11 @@
 		lengthSeconds?: number
 	}
 
+	type YouTubeMatch = {
+		video: YouTubeVideo
+		instance: string
+	}
+
 	const YOUTUBE_INSTANCES = [
 		'https://inv.nadeko.net',
 		'https://invidious.nerdvpn.de',
@@ -41,8 +48,8 @@
 	let expanded = $state(false)
 	let songs = $state<Song[]>([])
 	let saved = $state<Song[]>([])
-	let activeSong = $state<Song | null>(null)
 	let resolvingVideo = $state(false)
+	const player = usePlayer()
 	let loading = $state(false)
 	let loadingTrending = $state(true)
 	let error = $state('')
@@ -80,7 +87,7 @@
 		}))
 	}
 
-	const findYouTubeMatch = async (song: Song): Promise<YouTubeVideo | null> => {
+	const findYouTubeMatch = async (song: Song): Promise<YouTubeMatch | null> => {
 		const params = new URLSearchParams({
 			q: `${song.title} ${song.artist} official audio`,
 			type: 'video',
@@ -107,7 +114,7 @@
 					const hasArtist = title.includes(expectedArtist) || author.includes(expectedArtist)
 					return hasTitle && hasArtist
 				})
-				if (match) return match
+				if (match) return { video: match, instance }
 			} catch (cause) {
 				lastError = cause
 			}
@@ -159,50 +166,72 @@
 		localStorage.setItem(SAVED_KEY, JSON.stringify(saved))
 	}
 
-	const addToLibrary = async (song: Song) => {
-		if (addingTrackIds.includes(song.trackId) || addedTrackIds.includes(song.trackId)) return
+	const resolveYouTubeAudio = async (match: YouTubeMatch) => {
+		const response = await fetch(`${match.instance}/api/v1/videos/${encodeURIComponent(match.video.videoId)}`, {
+			headers: { Accept: 'application/json' },
+			signal: AbortSignal.timeout(12000),
+		})
+		if (!response.ok) throw new Error('YouTube audio is unavailable for this song.')
+		const details = await response.json()
+		const formats = Array.isArray(details.adaptiveFormats) ? details.adaptiveFormats : []
+		const audioFormats = formats.filter((format: any) => typeof format.url === 'string' && /^audio\\//i.test(format.type || ''))
+		const format = audioFormats.find((item: any) => String(item.type).toLowerCase().includes('audio/mp4'))
+			|| audioFormats.find((item: any) => String(item.type).toLowerCase().includes('audio/webm'))
+		if (!format) throw new Error('No playable YouTube audio stream was found for this song.')
+		return {
+			url: format.url as string,
+			extension: String(format.type).toLowerCase().includes('audio/webm') ? 'webm' as const : 'm4a' as const,
+		}
+	}
+
+	const addToLibrary = async (song: Song): Promise<number> => {
+		if (addingTrackIds.includes(song.trackId)) throw new Error('This song is already being downloaded.')
 		addingTrackIds = [...addingTrackIds, song.trackId]
 		error = ''
 		try {
-			const params = new URLSearchParams({ query: song.title + ' ' + song.artist, limit: '20', only_downloadable: 'true', sort_method: 'relevant' })
-			const response = await fetch('https://api.audius.co/v1/tracks/search?' + params, { headers: { Accept: 'application/json' }, signal: AbortSignal.timeout(12000) })
-			if (!response.ok) throw new Error('Could not find a downloadable version right now.')
-			const result = await response.json()
-			const candidates = Array.isArray(result.data) ? result.data : []
-			const title = normalize(song.title)
-			const artist = normalize(song.artist)
-			const match = candidates.find((track: any) => track.is_downloadable === true && normalize(track.title || '') === title && normalize(track.user?.name || '') === artist)
-			if (!match) throw new Error('No exact downloadable match is available on Audius for this song.')
-			await saveDiscoveryTrack({ id: String(match.id), source: 'audius', name: song.title, artist: song.artist, album: song.album, genre: song.genre, duration: Math.round((match.duration || 0) * 1000), artwork: song.artwork, downloadUrl: 'https://api.audius.co/v1/tracks/' + encodeURIComponent(match.id) + '/download', extension: 'mp3' })
-			addedTrackIds = [...addedTrackIds, song.trackId]
-		} catch (cause) {
-			error = cause instanceof Error ? cause.message : 'Could not add this song to your offline library.'
+			const match = await findYouTubeMatch(song)
+			if (!match) throw new Error(`Couldn't find an exact YouTube match for “${song.title}” by ${song.artist}.`)
+			const audio = await resolveYouTubeAudio(match)
+			const trackId = await saveDiscoveryTrack({
+				id: match.video.videoId,
+				source: 'youtube',
+				name: song.title,
+				artist: song.artist,
+				album: song.album,
+				genre: song.genre,
+				duration: Math.round((match.video.lengthSeconds || song.duration / 1000) * 1000),
+				artwork: song.artwork,
+				downloadUrl: audio.url,
+				extension: audio.extension,
+			})
+			addedTrackIds = [...new Set([...addedTrackIds, song.trackId])]
+			localStorage.setItem('adi-music-discovery-library-v1', JSON.stringify(addedTrackIds))
+			return trackId
 		} finally {
 			addingTrackIds = addingTrackIds.filter((id) => id !== song.trackId)
 		}
 	}
 
 	const play = async (song: Song) => {
-		if (activeSong?.trackId === song.trackId && song.youtubeVideoId) return
-		const current = ++playbackRequestId
-		activeSong = null
+		if (resolvingVideo) return
 		resolvingVideo = true
 		error = ''
 		try {
-			const match = await findYouTubeMatch(song)
-			if (current !== playbackRequestId) return
-			if (!match) throw new Error(`Couldn't find an exact YouTube match for “${song.title}” by ${song.artist}.`)
-			activeSong = { ...song, youtubeVideoId: match.videoId }
+			const trackId = await addToLibrary(song)
+			player.playTrackId(trackId)
 		} catch (cause) {
-			if (current === playbackRequestId) error = cause instanceof Error ? cause.message : 'Could not find this song on YouTube.'
+			error = cause instanceof Error ? cause.message : 'Could not play this song from YouTube.'
 		} finally {
-			if (current === playbackRequestId) resolvingVideo = false
+			resolvingVideo = false
 		}
 	}
+
 	onMount(() => {
 		try {
 			const stored = localStorage.getItem(SAVED_KEY)
 			if (stored) saved = JSON.parse(stored) as Song[]
+			const downloaded = localStorage.getItem('adi-music-discovery-library-v1')
+			if (downloaded) addedTrackIds = JSON.parse(downloaded) as number[]
 		} catch {
 			saved = []
 		}
@@ -240,35 +269,7 @@
 	{#if resolvingVideo}
 		<section class="mb-8 flex items-center gap-3 rounded-2xl bg-surfaceContainerLow px-4 py-4 text-body-sm text-onSurfaceVariant" aria-live="polite">
 			<Icon type="progress_activity" class="size-5 animate-spin" />
-			<span>Finding the exact YouTube version…</span>
-		</section>
-	{/if}
-
-	{#if activeSong}
-		<section class="mb-8 overflow-hidden rounded-3xl bg-surfaceContainerLow" aria-label="Now playing">
-			<div class="aspect-video w-full bg-black">
-				<iframe
-					class="h-full w-full"
-					src={`https://www.youtube-nocookie.com/embed/${encodeURIComponent(activeSong.youtubeVideoId || '')}?autoplay=1&rel=0&playsinline=1`}
-					title={`${activeSong.title} by ${activeSong.artist}`}
-					allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
-					referrerpolicy="strict-origin-when-cross-origin"
-					allowfullscreen
-				></iframe>
-			</div>
-			<div class="flex flex-wrap items-center justify-between gap-3 p-4 sm:p-5">
-				<div class="min-w-0">
-					<p class="truncate text-title-md font-semibold text-onSurface">{activeSong.title}</p>
-					<p class="mt-1 truncate text-body-sm text-onSurfaceVariant">{activeSong.artist}</p>
-				</div>
-				<div class="flex items-center gap-2">
-					<Button kind="outlined" onclick={() => toggleSaved(activeSong!)}>
-						<Icon type={isSaved(activeSong) ? 'check' : 'favoriteOutline'} class="size-4" />
-						{isSaved(activeSong) ? 'Saved' : 'Save'}
-					</Button>
-					<Button kind="toned" onclick={() => (activeSong = null)}><Icon type="close" class="size-4" /></Button>
-				</div>
-			</div>
+			<span>Preparing YouTube audio for the player…</span>
 		</section>
 	{/if}
 
@@ -276,7 +277,7 @@
 		<div class="mb-3 flex items-center justify-between gap-3">
 			<div>
 				<h2 id="music-heading" class="text-title-lg font-semibold text-onSurface">{query ? `Results for “${query}”` : 'Popular songs'}</h2>
-				<p class="mt-0.5 text-body-sm text-onSurfaceVariant">iTunes song details · YouTube playback</p>
+				<p class="mt-0.5 text-body-sm text-onSurfaceVariant">iTunes details · YouTube audio · Offline library</p>
 			</div>
 			{#if query}
 				<button class="text-label-md text-primary" onclick={() => { query = ''; void loadTrending() }}>Clear</button>
@@ -312,10 +313,13 @@
 						<div class="flex shrink-0 items-center gap-1">
 							<button
 								class="grid size-9 place-items-center rounded-full text-onSurfaceVariant hover:bg-surfaceContainerHigh hover:text-onSurface disabled:opacity-40"
-								aria-label={addedTrackIds.includes(song.trackId) ? 'Available offline in library' : 'Download exact audio match for offline listening'}
-								title={addedTrackIds.includes(song.trackId) ? 'Available offline in your library' : 'Download an exact Audius audio match for offline listening'}
+								aria-label={addedTrackIds.includes(song.trackId) ? 'Available offline in library' : 'Download YouTube audio to library for offline listening'}
+								title={addedTrackIds.includes(song.trackId) ? 'Available offline in your library' : 'Download YouTube audio to your library'}
 								disabled={addingTrackIds.includes(song.trackId) || addedTrackIds.includes(song.trackId)}
-								onclick={() => void addToLibrary(song)}
+								onclick={async () => {
+									try { await addToLibrary(song) }
+									catch (cause) { error = cause instanceof Error ? cause.message : 'Could not save this song offline.' }
+								}}
 							>
 								{#if addingTrackIds.includes(song.trackId)}
 									<Icon type="progress_activity" class="size-5 animate-spin" />
@@ -365,6 +369,6 @@
 	{/if}
 
 	<p class="mt-8 border-t border-outlineVariant/40 pt-4 text-body-sm text-onSurfaceVariant">
-		Discovery uses iTunes for song metadata and artwork, then matches playback to YouTube by title and artist. Offline downloads are separate audio files from exact-match downloadable Audius tracks, saved directly into your library.
+		iTunes supplies song metadata and artwork. YouTube audio is downloaded into your local library, then played through the existing full-screen player with its normal controls and lyrics. Downloaded tracks remain available offline.
 	</p>
 </main>
