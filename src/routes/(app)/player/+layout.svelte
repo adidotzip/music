@@ -11,6 +11,8 @@
 	import PlayerFavoriteButton from '#lib/components/player/buttons/PlayerFavoriteButton.svelte'
 	import MainControls from '#lib/components/player/MainControls.svelte'
 	import PlayerArtwork from '#lib/components/player/PlayerArtwork.svelte'
+	import PlayerBackground from '#lib/components/player/PlayerBackground.svelte'
+	import LyricsSection from '#lib/components/player/LyricsSection.svelte'
 	import Timeline from '#lib/components/player/Timeline.svelte'
 	import ScrollContainer from '#lib/components/ScrollContainer.svelte'
 	import Slider from '#lib/components/Slider.svelte'
@@ -30,7 +32,9 @@
 	const player = usePlayer()
 	const dialogs = useDialogsStore()
 	const activeTrack = $derived(player.activeTrack)
-	let isAudioControlsOpen = $state(false)
+	let activePanel = $state<'playback' | 'audio' | 'lyrics'>('playback')
+	const isAudioControlsOpen = $derived(activePanel === 'audio')
+	const isLyricsOpen = $derived(activePanel === 'lyrics')
 
 	const isSelectedTabQueue = $derived(
 		page.route.id === '/(app)/player' || page.route.id === '/(app)/player/queue',
@@ -41,7 +45,7 @@
 	)
 
 	const toggleAudioControls = () => {
-		isAudioControlsOpen = !isAudioControlsOpen
+		activePanel = activePanel === 'audio' ? 'playback' : 'audio'
 	}
 
 	const equalizerPresetLabel = $derived.by(() => {
@@ -68,14 +72,15 @@
 		class={[
 			layoutMode === 'both' && 'w-100 2xl:w-[28dvw]',
 			layoutMode === 'list' && 'mx-auto w-full',
-			'player-content safe-area-x z-0 grow items-center gap-x-6 overflow-clip bg-secondaryContainerVariant pb-6',
+			'player-content safe-area-x relative isolate z-0 grow items-center gap-x-6 overflow-clip bg-secondaryContainerVariant pb-6',
 			isCompactVertical && !isCompactHorizontal && 'player-content-horizontal',
 		]}
 	>
+		<PlayerBackground class="z-0" />
 		<div
 			class={[
 				isCompactVertical && !isCompactHorizontal ? 'absolute top-(--safe-area-inset-top) left-0 h-14' : 'h-16',
-				'relative flex w-full items-center justify-between gap-2 px-4 [grid-area:header]',
+				'relative z-1 flex w-full items-center justify-between gap-2 px-4 [grid-area:header]',
 			]}
 		>
 			<BackButton />
@@ -85,10 +90,14 @@
 			</div>
 		</div>
 
-		<div class="player-artwork-section h-full w-full px-4 [grid-area:artwork]">
-			<PlayerArtwork
-				class="h-full max-h-90 w-max max-w-full place-self-center rounded-3xl bg-onSecondary active-view-player:view-name-[pl-artwork]"
-			/>
+		<div class="player-artwork-section relative z-1 h-full w-full px-4 [grid-area:artwork]">
+			{#if isLyricsOpen}
+				<LyricsSection />
+			{:else}
+				<PlayerArtwork
+					class="h-full max-h-90 w-max max-w-full place-self-center rounded-3xl bg-onSecondary active-view-player:view-name-[pl-artwork]"
+				/>
+			{/if}
 
 			<div class="flex min-h-18 w-full shrink-0 items-center">
 				{#if activeTrack}
@@ -106,7 +115,7 @@
 			</div>
 		</div>
 
-		<div class="mt-2 flex w-full flex-col [grid-area:controls]">
+		<div class="relative z-1 mt-2 flex w-full flex-col [grid-area:controls]">
 			<div class="controls-switcher">
 				{#if isAudioControlsOpen}
 					<div class="flex min-h-38 flex-col justify-center gap-2 px-4">
@@ -168,6 +177,15 @@
 
 						{m.playerAudio()}
 					{/if}
+				</Button>
+
+				<Button
+					kind={isLyricsOpen ? 'toned' : 'toned-low'}
+					class="col-start-2 justify-self-center"
+					onclick={() => (activePanel = isLyricsOpen ? 'playback' : 'lyrics')}
+				>
+					<Icon type="musicNote" />
+					{m.playerLyrics()}
 				</Button>
 
 				{#if layoutMode === 'list'}
