@@ -1,6 +1,5 @@
 <script lang="ts">
 	import { onMount } from 'svelte'
-	import Icon from '#lib/components/icon/Icon.svelte'
 	import PlayerBackground from '#lib/components/player/PlayerBackground.svelte'
 	import { formatArtists } from '#lib/helpers/utils/text.ts'
 
@@ -220,11 +219,7 @@
 	}
 
 	.lyrics-scrim {
-		background: linear-gradient(
-			90deg,
-			color-mix(in srgb, var(--color-surface) 14%, transparent),
-			color-mix(in srgb, var(--color-surface) 38%, transparent)
-		);
+		background: color-mix(in srgb, var(--color-surface) 24%, transparent);
 		backdrop-filter: blur(1px);
 	}
 
