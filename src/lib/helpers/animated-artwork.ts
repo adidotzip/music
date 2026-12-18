@@ -15,7 +15,7 @@ export const getAnimatedArtwork = async (
 	album: string,
 	title?: string,
 ): Promise<AnimatedArtworkResult | undefined> => {
-	const key = [artist, album, title ?? ''].map(normalize).join('|')
+	const key = [artist, album].map(normalize).join('|')
 	const db = await getDatabase()
 	const cached = await db.get('animatedArtworks', key)
 
@@ -26,9 +26,18 @@ export const getAnimatedArtwork = async (
 	const params = new URLSearchParams({ artist, album })
 	if (title) params.set('title', title)
 
-	const response = await fetch(`${API_URL}?${params.toString()}`)
+	let response: Response
+	try {
+		response = await fetch(`${API_URL}?${params.toString()}`)
+	} catch (error) {
+		if (cached) return { url: cached.url, urlTall: cached.urlTall }
+		throw error
+	}
 	if (response.status === 404) return undefined
-	if (!response.ok) throw new Error(`Animated artwork API returned ${response.status}`)
+	if (!response.ok) {
+		if (cached) return { url: cached.url, urlTall: cached.urlTall }
+		throw new Error(`Animated artwork API returned ${response.status}`)
+	}
 
 	const result = (await response.json()) as {
 		url?: string | null
