@@ -240,7 +240,7 @@
 		</Header>
 
 		<div class="mx-auto flex w-full max-w-(--app-max-content-width) grow flex-col">
-			<div class="flex grow p-4 pb-[calc(--spacing(4)+var(--safe-area-max-inset-bottom))]">
+			<div class="flex grow p-4 pb-[calc(calc(var(--spacing, 0.25rem) * 4)+var(--safe-area-max-inset-bottom))]">
 				{#if isSelectedTabQueue}
 					<QueueList />
 				{:else}
@@ -272,15 +272,15 @@
 
 	.player-content {
 		padding-top: var(--safe-area-inset-top);
-		padding-bottom: calc(--spacing(6) + var(--safe-area-max-inset-bottom));
+		padding-bottom: calc(calc(var(--spacing, 0.25rem) * 6) + var(--safe-area-max-inset-bottom));
 		display: grid;
 		grid-template-columns: 1fr;
-		grid-template-rows: max-content minmax(--spacing(35), 1fr) auto;
+		grid-template-rows: max-content minmax(calc(var(--spacing, 0.25rem) * 35), 1fr) auto;
 		grid-template-areas: 'header' 'artwork' 'controls';
 	}
 
 	.player-content-horizontal {
-		grid-template-columns: 1fr minmax(0, --spacing(75)) minmax(0, --spacing(125)) 1fr;
+		grid-template-columns: 1fr minmax(0, calc(var(--spacing, 0.25rem) * 75)) minmax(0, calc(var(--spacing, 0.25rem) * 125)) 1fr;
 		grid-template-rows: max-content 1fr;
 		grid-template-areas:
 			'header header header header'
@@ -292,7 +292,7 @@
 		display: grid;
 		grid-template-rows: minmax(0, 1fr) max-content;
 		align-content: center;
-		gap: --spacing(4);
+		gap: calc(var(--spacing, 0.25rem) * 4);
 	}
 
 	.player-artwork-section > :first-child {
@@ -305,11 +305,11 @@
 	}
 
 	.controls-switcher {
-		min-height: --spacing(38);
+		min-height: calc(var(--spacing, 0.25rem) * 38);
 	}
 
 	.player-controls-footer {
-		margin-top: clamp(--spacing(4), 3dvh, --spacing(6));
+		margin-top: clamp(calc(var(--spacing, 0.25rem) * 4), 3dvh, calc(var(--spacing, 0.25rem) * 6));
 	}
 
 	@keyframes -global-view-player-container-rounded {
@@ -349,7 +349,7 @@
 
 	:global(html:active-view-transition-type(player)) {
 		--vt-pl-card-radius: var(--radius-2xl);
-		@media (width >= --theme(--breakpoint-sm)) {
+		@media (width >= 40rem) {
 			--vt-pl-card-radius: var(--radius-3xl);
 		}
 
