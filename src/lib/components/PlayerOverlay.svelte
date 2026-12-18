@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { resolve } from '$app/paths'
 	import { formatArtists, getItemLanguage } from '#lib/helpers/utils/text.ts'
 	import Button from './Button.svelte'
 	import Icon from './icon/Icon.svelte'
@@ -30,7 +31,7 @@
 			<div class="flex grow items-center">
 				<Button
 					as="a"
-					href="/player"
+					href={resolve('/player')}
 					kind="blank"
 					tooltip={m.playerOpenFullPlayer()}
 					class="max-sm:rounded-r-4 group flex grow items-center rounded-lg pr-2 max-sm:p-2 sm:h-11 sm:max-w-45"

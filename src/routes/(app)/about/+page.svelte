@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { asset, resolve } from '$app/paths'
 	import { ripple } from '#lib/attachments/ripple.ts'
 	import Icon, { type IconType } from '#lib/components/icon/Icon.svelte'
 	import PlainLayout from '#lib/components/PlainLayout.svelte'
@@ -27,7 +28,7 @@
 		},
 		{
 			title: m.aboutHomepage(),
-			href: '/',
+			href: resolve('/'),
 			icon: 'home',
 		},
 	]
@@ -36,7 +37,7 @@
 <PlainLayout title={m.about()}>
 	<section class="m-auto flex w-full flex-col select-text sm:max-w-lg">
 		<div class="mb-10 flex flex-col items-center gap-4 text-center text-headline-md">
-			<img src="/icons/responsive.svg" alt="Logo" class="size-16">
+			<img src={asset('/icons/adi.svg')} alt="Logo" class="size-16">
 			{m.appName()}
 		</div>
 

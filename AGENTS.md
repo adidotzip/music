@@ -2,7 +2,7 @@
 
 ## Project Overview
 
-**Snae Player** is a privacy-first local music PWA that runs entirely in the browser — no data leaves the device.
+**Adi Music** is a privacy-first local music PWA that runs entirely in the browser — no data leaves the device.
 
 - **Client-only SPA** — `adapter-static` with `ssr = false` and `prerender = false` (`src/routes/+layout.ts`); nothing renders on a server
 - Local playback via File System Access API (Files API fallback), metadata in IndexedDB, scanning in a Web Worker

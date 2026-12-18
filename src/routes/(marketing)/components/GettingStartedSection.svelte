@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { resolve } from '$app/paths'
 	import Button from '#lib/components/Button.svelte'
 	import Section from './Section.svelte'
 
@@ -17,7 +18,7 @@
 		{
 			title: 'Add a directory',
 			description:
-				'In Settings, click Add directory and choose the music folder you want Snae Player to scan.',
+				'In Settings, click Add directory and choose the music folder you want Adi Music to scan.',
 		},
 		{
 			title: 'Browse your library',
@@ -61,7 +62,7 @@
 
 		<Button
 			as="a"
-			href="/library/tracks"
+			href={resolve('/library/tracks')}
 			kind="filled"
 			class="marketing-scroll-enter-soft mt-10 w-full sm:w-60"
 			onclick={onOpenPlayerClick}

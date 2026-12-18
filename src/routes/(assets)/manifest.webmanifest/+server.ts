@@ -15,19 +15,19 @@ const manifest = {
 	description: APP_DESCRIPTION_EN,
 	icons: [
 		{
-			src: '/icons/raster-192.png',
-			sizes: '192x192',
+			src: '/icons/adi.png',
+			sizes: '6250x6250',
 			type: 'image/png',
 			purpose: 'any',
 		},
 		{
-			src: '/icons/responsive.svg',
+			src: '/icons/adi.svg',
 			type: 'image/svg+xml',
 			sizes: 'any',
 			purpose: 'any',
 		},
 		{
-			src: '/icons/maskable.svg',
+			src: '/icons/adi.svg',
 			type: 'image/svg+xml',
 			sizes: 'any',
 			purpose: 'maskable',

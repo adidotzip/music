@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { browser } from '$app/env'
+	import { resolve } from '$app/paths'
 	import Button from '#lib/components/Button.svelte'
 	import IconButton from '#lib/components/IconButton.svelte'
 	import Icon from '#lib/components/icon/Icon.svelte'
@@ -275,7 +276,7 @@
 
 	<section class="card settings-max-width mx-auto mt-6 w-full text-body-lg">
 		<SettingsListItem title={m.settingsAbout()}>
-			<IconButton as="a" href="/about" tooltip={m.about()} icon="chevronRight" />
+			<IconButton as="a" href={resolve('/about')} tooltip={m.about()} icon="chevronRight" />
 		</SettingsListItem>
 	</section>
 </PlainLayout>

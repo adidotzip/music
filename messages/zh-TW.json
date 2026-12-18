@@ -10,8 +10,8 @@
 	"album": "專輯",
 	"albums": "專輯",
 
-	"appName": "Snae 播放器",
-	"appNameShort": "Snae",
+	"appName": "Adi Music",
+	"appNameShort": "Adi",
 	"appUpdateAvailable": "應用程式有可用更新",
 
 	"artist": "藝術家",
@@ -166,7 +166,7 @@
 	"settingsGrantDirectoryAccess": "您需要允許應用程式存取該目錄，透過瀏覽器權限，以便它可以掃描其內容",
 	"settingsImportDirectory": "匯入目錄",
 	"settingsInstallAppDesktop": "桌面版",
-	"settingsInstallAppExplanation": "將 Snae 播放器新增到您的 {device} 以獲得更沉浸式的體驗",
+	"settingsInstallAppExplanation": "將 Adi Music 新增到您的 {device} 以獲得更沉浸式的體驗",
 	"settingsInstallAppHomeAction": "安裝",
 	"settingsInstallAppHomeScreen": "主畫面",
 	"settingsLanguage": "語言",

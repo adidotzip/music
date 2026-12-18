@@ -7,7 +7,9 @@ on:
       - main
 
 env:
-  PUBLIC_FALLBACK_PAGE: ${{ vars.PUBLIC_FALLBACK_PAGE }}
+  PUBLIC_FALLBACK_PAGE: /200.html
+  PUBLIC_BASE_PATH: /music
+  PUBLIC_ORIGIN: https://adidotzip.github.io
   PUBLIC_GOAT_COUNTER_URL: ${{ vars.PUBLIC_GOAT_COUNTER_URL }}
 
 jobs:

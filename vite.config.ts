@@ -10,6 +10,7 @@ import { logChunkSizePlugin } from './lib/vite-log-chunk-size.ts'
 const env = loadEnv('production', process.cwd(), 'PUBLIC_')
 
 const goatCounterUrl = env.PUBLIC_GOAT_COUNTER_URL as `https://${string}.${string}` | undefined
+const base = env.PUBLIC_BASE_PATH || ''
 
 type FalsyValue = false | 0 | '' | null | undefined
 const filterFalsy = <const T>(arr: T[]) => arr.filter((x) => x) as Exclude<T, FalsyValue>[]
@@ -44,6 +45,7 @@ export default defineConfig(async ({ command, isPreview }): Promise<UserConfig> 
 	})
 
 	return {
+		base,
 		server: {
 			fs: {
 				allow: ['./.generated'],
@@ -104,7 +106,8 @@ export default defineConfig(async ({ command, isPreview }): Promise<UserConfig> 
 				},
 				paths: {
 					relative: false,
-					origin: 'https://snaeplayer.com',
+					base,
+					origin: env.PUBLIC_ORIGIN || 'https://adidotzip.github.io',
 				},
 				outDir: './.generated/svelte-kit',
 				adapter: adapter({

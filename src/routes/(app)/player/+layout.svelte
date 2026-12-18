@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { goto } from '$app/navigation'
+	import { resolve } from '$app/paths'
 	import { page } from '$app/state'
 	import BackButton from '#lib/components/BackButton.svelte'
 	import Button from '#lib/components/Button.svelte'
@@ -184,7 +185,7 @@
 				</Button>
 
 				{#if layoutMode === 'list'}
-					<Button as="a" href="/player/queue" kind="toned-low" class="col-start-3">
+					<Button as="a" href={resolve('/player/queue')} kind="toned-low" class="col-start-3">
 						{m.playerNextUp()}
 
 						<Icon type="trayFull" />

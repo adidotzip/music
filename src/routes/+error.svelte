@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { page } from '$app/state'
+	import { resolve } from '$app/paths'
 	import Button from '#lib/components/Button.svelte'
 
 	const is404 = $derived(page.status === 404)
@@ -18,5 +19,5 @@
 		<div class="mt-2 text-body-lg">{m.errorPageDoesNotExist()}</div>
 	{/if}
 
-	<Button as="a" href="/library/tracks" class="mt-4 w-full">{m.goHome()}</Button>
+	<Button as="a" href={resolve('/library/tracks')} class="mt-4 w-full">{m.goHome()}</Button>
 </div>

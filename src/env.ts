@@ -16,6 +16,17 @@ const schemaValidator = <Input, Output = Input>(
 	}) as const
 
 export const variables = defineEnvVars({
+	PUBLIC_BASE_PATH: {
+		public: true,
+		static: true,
+		schema: schemaValidator<string | undefined>((value) => {
+			if (typeof value === 'string' || value === undefined) {
+				return { value }
+			}
+
+			return { issues: [{ message: 'Expected string or undefined' }] }
+		}),
+	},
 	PUBLIC_FALLBACK_PAGE: {
 		public: true,
 		static: true,

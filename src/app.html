@@ -9,26 +9,21 @@
 		>
 		%snae.theme-color-meta%
 
-		<link rel="icon" href="/icons/raster-16.png" sizes="16x16" type="image/png">
-		<link rel="icon" href="/icons/raster-32.png" sizes="32x32" type="image/png">
-		<link rel="icon" href="/icons/raster-48.png" sizes="48x48" type="image/png">
-		<link rel="icon" href="/icons/raster-128.png" sizes="128x128" type="image/png">
-		<link rel="icon" href="/icons/raster-192.png" sizes="192x192" type="image/png">
-
-		<link rel="icon" href="/icons/responsive.svg" type="image/svg+xml">
+		<link rel="icon" href="%sveltekit.assets%/icons/adi.svg" type="image/svg+xml">
+		<link rel="icon" href="%sveltekit.assets%/icons/adi.png" type="image/png" sizes="6250x6250">
 
 		<meta name="format-detection" content="telephone=no, date=no, address=no, email=no">
 
 		<link
 			rel="preload"
-			href="/fonts/Heebo.latin.woff2"
+			href="%sveltekit.assets%/fonts/AlloVariable-Round100.woff2"
 			as="font"
 			type="font/woff2"
 			crossorigin="anonymous"
 		>
 		%snae.import-map% %sveltekit.head%
 
-		<link rel="manifest" href="/manifest.webmanifest">
+		<link rel="manifest" href="%sveltekit.assets%/manifest.webmanifest">
 	</head>
 
 	<body>
@@ -49,6 +44,6 @@
 
 		<div id="app">%sveltekit.body%</div>
 
-		<script defer src="/supported-browser-check.js"></script>
+		<script defer src="%sveltekit.assets%/supported-browser-check.js"></script>
 	</body>
 </html>

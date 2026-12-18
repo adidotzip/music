@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { resolve } from '$app/paths'
 	import Button from '#lib/components/Button.svelte'
 	import heroImg from '../assets/hero.avif?as=metadata'
 
@@ -27,7 +28,7 @@
 		>
 			<Button
 				as="a"
-				href="/library/tracks"
+				href={resolve('/library/tracks')}
 				kind="filled"
 				class="w-full"
 				onclick={onOpenPlayerClick}
@@ -46,7 +47,7 @@
 				src={heroImg.src}
 				width={heroImg.width}
 				height={heroImg.height}
-				alt="Snae Player showing the music library and playback controls"
+				alt="Adi Music showing the music library and playback controls"
 				loading="eager"
 				fetchpriority="high"
 			>

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { resolve } from '$app/paths'
 	import Button from '#lib/components/Button.svelte'
 	import Icon from '#lib/components/icon/Icon.svelte'
 
@@ -16,7 +17,7 @@
 	<div class="text-body-lg">{title}</div>
 
 	{#if browseAction}
-		<Button kind="outlined" as="a" class="mt-4" href="/library/tracks">
+		<Button kind="outlined" as="a" class="mt-4" href={resolve('/library/tracks')}>
 			{m.playerQueuePlaySomething()}
 		</Button>
 	{/if}

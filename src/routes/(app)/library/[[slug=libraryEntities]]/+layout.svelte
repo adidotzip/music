@@ -1,5 +1,6 @@
 <script lang="ts" module>
 	import { goto, snapshot } from '$app/navigation'
+	import { resolve } from '$app/paths'
 	import { page } from '$app/state'
 	import type { RouteId } from '$app/types'
 	import AlbumsListContainer from '#lib/components/AlbumsListContainer.svelte'
@@ -78,7 +79,7 @@
 					<div class="my-auto flex flex-col items-center text-center">
 						<div class="mb-1 text-title-lg">{m.libraryEmpty()}</div>
 						{m.libraryStartByAdding()}
-						<Button as="a" href="/settings" class="mt-4">
+						<Button as="a" href={resolve('/settings')} class="mt-4">
 							<Icon type="plus" />
 							{m.libraryImportTracks()}
 						</Button>

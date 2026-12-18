@@ -10,8 +10,8 @@
 	"album": "एल्बम",
 	"albums": "एल्बम",
 
-	"appName": "Snae Player",
-	"appNameShort": "Snae",
+	"appName": "Adi Music",
+	"appNameShort": "Adi",
 	"appUpdateAvailable": "ऐप अपडेट उपलब्ध है",
 
 	"artist": "कलाकार",
@@ -167,7 +167,7 @@
 	"settingsGrantDirectoryAccess": "आपको ब्राउज़र अनुमति के माध्यम से ऐप को निर्देशिका तक पहुँच देनी होगी ताकि वह उसकी सामग्री स्कैन कर सके",
 	"settingsImportDirectory": "निर्देशिका आयात करें",
 	"settingsInstallAppDesktop": "डेस्कटॉप",
-	"settingsInstallAppExplanation": "अधिक इमर्सिव अनुभव के लिए Snae Player को अपने {device} में जोड़ें",
+	"settingsInstallAppExplanation": "अधिक इमर्सिव अनुभव के लिए Adi Music को अपने {device} में जोड़ें",
 	"settingsInstallAppHomeAction": "इंस्टॉल करें",
 	"settingsInstallAppHomeScreen": "होम स्क्रीन",
 	"settingsLanguage": "भाषा",

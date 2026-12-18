@@ -10,8 +10,8 @@
 	"album": "Albumas",
 	"albums": "Albumai",
 
-	"appName": "Snae grotuvas",
-	"appNameShort": "Snae",
+	"appName": "Adi Music",
+	"appNameShort": "Adi",
 	"appUpdateAvailable": "Galimas programos atnaujinimas",
 
 	"artist": "Atlikėjas",
@@ -166,7 +166,7 @@
 	"settingsGrantDirectoryAccess": "Reikia suteikti programai prieigą prie katalogo per naršyklės leidimą, kad ji galėtų nuskaityti jo turinį",
 	"settingsImportDirectory": "Importuoti katalogą",
 	"settingsInstallAppDesktop": "kompiuterį",
-	"settingsInstallAppExplanation": "Pridėkite Snae grotuvą prie savo {device} patogesnei patirčiai",
+	"settingsInstallAppExplanation": "Pridėkite Adi Music prie savo {device} patogesnei patirčiai",
 	"settingsInstallAppHomeAction": "Įdiegti",
 	"settingsInstallAppHomeScreen": "pagrindinis ekranas",
 	"settingsLanguage": "Kalba",

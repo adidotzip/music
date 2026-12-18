@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { page } from '$app/state'
+	import { asset, resolve } from '$app/paths'
 	import { APP_DESCRIPTION_EN, APP_NAME_EN } from '#lib/app-metadata.ts'
 	import Button from '#lib/components/Button.svelte'
 	import IconButton from '#lib/components/IconButton.svelte'
@@ -53,7 +54,7 @@
 	<div
 		class="mr-auto flex items-center gap-2 text-title-sm font-medium text-onSurface xs:text-title-md"
 	>
-		<img src="/icons/responsive.svg" width="24" height="24" alt="Logo" class="size-6">
+		<img src={asset('/icons/adi.svg')} width="24" height="24" alt="Logo" class="size-6">
 		{m.appName()}
 	</div>
 
@@ -69,7 +70,7 @@
 
 	<Button
 		as="a"
-		href="/library/tracks"
+		href={resolve('/library/tracks')}
 		kind="outlined"
 		class="max-sm:hidden"
 		onclick={() => trackOpenPlayerClick('header')}
@@ -93,7 +94,7 @@
 <footer class="w-full border-t border-outlineVariant bg-shadow/7">
 	<div class="mktg-content-width items-center justify-between gap-4 py-8 sm:flex-row">
 		<div class="flex items-center gap-2 text-label-lg font-medium text-onSurfaceVariant">
-			<img src="/icons/responsive.svg" width="24" height="24" alt="Logo" class="size-5 opacity-60">
+			<img src={asset('/icons/adi.svg')} width="24" height="24" alt="Logo" class="size-5 opacity-60">
 			{m.appName()}
 		</div>
 
