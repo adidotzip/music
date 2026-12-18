@@ -8,7 +8,10 @@
 	const player = usePlayer()
 </script>
 
-<div class={['flex items-center gap-2', className]}>
+<div
+	style="--np-color-primary: var(--color-primary); --np-color-on-primary: var(--color-onPrimary); --np-color-primary-container: var(--color-primaryContainer); --np-color-on-primary-container: var(--color-onPrimaryContainer); --np-color-secondary: var(--color-secondary); --np-color-on-secondary: var(--color-onSecondary); --np-color-secondary-container: var(--color-secondaryContainer); --np-color-on-secondary-container: var(--color-onSecondaryContainer);"
+	class={['flex items-center gap-2', className]}
+>
 	<ShuffleButton />
 
 	<ButtonGroup aria-label="Playback">
