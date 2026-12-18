@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { ButtonGroup, IconButton } from 'noph-ui'
-	import MaterialIcon from '#lib/components/icon/MaterialIcon.svelte'
+	import Icon from '#lib/components/icon/Icon.svelte'
 	import RepeatButton from './buttons/RepeatButton.svelte'
 	import ShuffleButton from './buttons/ShuffleButton.svelte'
 
@@ -20,7 +20,7 @@
 			disabled={!player.canPlayPrev}
 			onclick={player.playPrev}
 		>
-			<MaterialIcon name="skip_previous" />
+			<Icon type="skipPrevious" />
 		</IconButton>
 		<IconButton
 			variant="filled"
@@ -30,7 +30,7 @@
 			disabled={!player.canTogglePlay}
 			onclick={() => player.togglePlay()}
 		>
-			<MaterialIcon name={player.playing ? 'pause' : 'play_arrow'} />
+			<Icon type={player.playing ? 'pause' : 'play'} />
 		</IconButton>
 		<IconButton
 			variant="tonal"
@@ -40,7 +40,7 @@
 			disabled={!player.canPlayNext}
 			onclick={player.playNext}
 		>
-			<MaterialIcon name="skip_next" />
+			<Icon type="skipNext" />
 		</IconButton>
 	</ButtonGroup>
 
