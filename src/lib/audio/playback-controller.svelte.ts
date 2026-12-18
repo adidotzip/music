@@ -136,7 +136,10 @@ export class PlaybackController {
 				this.seek(0)
 			}
 
-			void current.engine.play()
+			void current.engine.play().catch(() => {
+				this.playing = false
+				this.#options.onError('error')
+			})
 
 			return
 		}
@@ -335,7 +338,10 @@ export class PlaybackController {
 		this.duration = engine.duration
 
 		if (this.playing) {
-			void engine.play()
+			void engine.play().catch(() => {
+				this.playing = false
+				this.#options.onError('error')
+			})
 		}
 	}
 
