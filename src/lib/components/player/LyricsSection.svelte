@@ -176,8 +176,8 @@
 			<span>{m.libraryNoResults()}</span>
 		</div>
 	{:else if loading || !componentReady}
-		<div class="grid min-h-0 flex-1 place-items-center text-onSecondaryContainer">
-			<Loading size={24} />
+		<div class="flex min-h-0 flex-1 items-center justify-center text-onSecondaryContainer">
+			<Loading size={16} />
 		</div>
 	{:else if error || !lyricsData?.lyrics}
 		<div class="grid min-h-0 flex-1 place-items-center text-body-md text-onSecondaryContainer">
