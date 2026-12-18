@@ -32,9 +32,8 @@
 	const player = usePlayer()
 	const dialogs = useDialogsStore()
 	const activeTrack = $derived(player.activeTrack)
-	let activePanel = $state<'playback' | 'audio' | 'lyrics'>('playback')
-	const isAudioControlsOpen = $derived(activePanel === 'audio')
-	const isLyricsOpen = $derived(activePanel === 'lyrics')
+	let isAudioControlsOpen = $state(false)
+	let isLyricsTabOpen = $state(false)
 
 	const isSelectedTabQueue = $derived(
 		page.route.id === '/(app)/player' || page.route.id === '/(app)/player/queue',
@@ -45,7 +44,7 @@
 	)
 
 	const toggleAudioControls = () => {
-		activePanel = activePanel === 'audio' ? 'playback' : 'audio'
+		isAudioControlsOpen = !isAudioControlsOpen
 	}
 
 	const equalizerPresetLabel = $derived.by(() => {
@@ -91,13 +90,9 @@
 		</div>
 
 		<div class="player-artwork-section relative z-1 h-full w-full px-4 [grid-area:artwork]">
-			{#if isLyricsOpen}
-				<LyricsSection />
-			{:else}
-				<PlayerArtwork
-					class="h-full max-h-90 w-max max-w-full place-self-center rounded-3xl bg-onSecondary active-view-player:view-name-[pl-artwork]"
-				/>
-			{/if}
+			<PlayerArtwork
+				class="h-full max-h-90 w-max max-w-full place-self-center rounded-3xl bg-onSecondary active-view-player:view-name-[pl-artwork]"
+			/>
 
 			<div class="flex min-h-18 w-full shrink-0 items-center">
 				{#if activeTrack}
@@ -179,14 +174,6 @@
 					{/if}
 				</Button>
 
-				<Button
-					kind={isLyricsOpen ? 'toned' : 'toned-low'}
-					class="col-start-2 justify-self-center"
-					onclick={() => (activePanel = isLyricsOpen ? 'playback' : 'lyrics')}
-				>
-					<Icon type="musicNote" />
-					{m.playerLyrics()}
-				</Button>
 
 				{#if layoutMode === 'list'}
 					<Button as="a" href={resolve('/player/queue')} kind="toned-low" class="col-start-3 min-w-0 gap-1 px-3 text-label-md [&_svg]:size-5">
@@ -218,13 +205,17 @@
 		>
 			<div class="absolute inset-0 m-auto size-max">
 				<Tabs
-					selectedIndex={isSelectedTabQueue ? 0 : 1}
+					selectedIndex={isSelectedTabQueue ? 0 : isLyricsTabOpen ? 2 : 1}
 					items={[
 						{ id: 'queue', text: m.queue() },
 						{ id: 'history', text: m.playerHistory() },
+						{ id: 'lyrics', text: m.playerLyrics() },
 					]}
 					onchange={(item) => {
-						void goto(resolve(`player/${item.id}`), { replace: true })
+						isLyricsTabOpen = item.id === 'lyrics'
+						if (item.id !== 'lyrics') {
+							void goto(resolve(`player/${item.id}`), { replace: true })
+						}
 					}}
 				>
 					{#snippet text(item)}
@@ -245,7 +236,11 @@
 
 		<div class="mx-auto flex w-full max-w-(--app-max-content-width) grow flex-col">
 			<div class="flex grow p-4 pb-[calc(calc(var(--spacing, 0.25rem) * 4)+var(--safe-area-max-inset-bottom))]">
-				{#if isSelectedTabQueue}
+				{#if isLyricsTabOpen}
+					<div class="min-h-0 w-full flex-1">
+						<LyricsSection />
+					</div>
+				{:else if isSelectedTabQueue}
 					<QueueList />
 				{:else}
 					<HistoryList items={data.historyTrackIds.value} />
