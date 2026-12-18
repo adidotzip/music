@@ -39,6 +39,31 @@
 
 :root {
 	/* Need these always available, so JS can access them */
+	/* Keep Noph UI components on the app's live dynamic palette. */
+	--np-color-primary: var(--color-primary);
+	--np-color-on-primary: var(--color-onPrimary);
+	--np-color-primary-container: var(--color-primaryContainer);
+	--np-color-on-primary-container: var(--color-onPrimaryContainer);
+	--np-color-secondary: var(--color-secondary);
+	--np-color-on-secondary: var(--color-onSecondary);
+	--np-color-secondary-container: var(--color-secondaryContainer);
+	--np-color-on-secondary-container: var(--color-onSecondaryContainer);
+	--np-color-tertiary: var(--color-tertiary);
+	--np-color-on-tertiary: var(--color-onTertiary);
+	--np-color-tertiary-container: var(--color-tertiaryContainer);
+	--np-color-on-tertiary-container: var(--color-onTertiaryContainer);
+	--np-color-error: var(--color-error);
+	--np-color-on-error: var(--color-onError);
+	--np-color-error-container: var(--color-errorContainer);
+	--np-color-on-error-container: var(--color-onErrorContainer);
+	--np-color-surface: var(--color-surface);
+	--np-color-on-surface: var(--color-onSurface);
+	--np-color-surface-variant: var(--color-surfaceVariant);
+	--np-color-on-surface-variant: var(--color-onSurfaceVariant);
+	--np-color-outline: var(--color-outline);
+	--np-color-outline-variant: var(--color-outlineVariant);
+	--np-color-background: var(--color-surface);
+	--np-color-on-background: var(--color-onSurface);
 	--e-standard: cubic-bezier(0.2, 0, 0, 1);
 	--e-outgoing40: cubic-bezier(0.4, 0, 1, 1);
 	--e-incoming80: cubic-bezier(0, 0, 0.2, 1);
