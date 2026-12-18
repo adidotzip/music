@@ -98,6 +98,8 @@
 	"play": "Reproducir",
 
 	"player": "Reproductor",
+	"playerLyrics": "Letras",
+	"playerLyricsLoading": "Cargando letras…",
 	"playerAddToQueue": "Añadir a la cola",
 	"playerAudio": "Audio",
 	"playerAudioErrorLoadError": "No se pudo cargar el audio de \"{name}\"",
