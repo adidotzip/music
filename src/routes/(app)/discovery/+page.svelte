@@ -5,7 +5,6 @@
 	import Icon from '#lib/components/icon/Icon.svelte'
 	import LibraryNavigation from '#lib/components/LibraryNavigation.svelte'
 	import { saveDiscoveryTrack } from '#lib/discovery/save-track.ts'
-import { prepareYouTubeAPI } from '#lib/audio/engine-youtube.svelte.ts'
 
 	type Song = {
 		trackId: number
@@ -78,29 +77,6 @@ import { prepareYouTubeAPI } from '#lib/audio/engine-youtube.svelte.ts'
 		}))
 	}
 
-	const findYouTubeVideo = async (song: Song): Promise<YouTubeVideo> => {
-		const params = new URLSearchParams({ q: song.title + ' ' + song.artist + ' official audio', type: 'video', page: '1', sort: 'relevance' })
-		const expectedTitle = normalize(song.title)
-		const expectedArtist = normalize(song.artist)
-		let lastError: unknown
-		for (const instance of YOUTUBE_INSTANCES) {
-			try {
-				const response = await fetch(`${instance}/api/v1/search?${params}`, { headers: { Accept: 'application/json' }, signal: AbortSignal.timeout(9000) })
-				if (!response.ok) throw new Error(`YouTube search returned ${response.status}`)
-				const results = await response.json() as YouTubeVideo[]
-				const match = results.find((video) => {
-					if (video.type !== 'video' || !video.videoId || !video.title || !video.author) return false
-					const title = normalize(video.title)
-					const author = normalize(video.author)
-					return title.includes(expectedTitle) && (title.includes(expectedArtist) || author.includes(expectedArtist))
-				})
-				if (match) return match
-			} catch (cause) { lastError = cause }
-		}
-		if (lastError instanceof Error) throw new Error(`YouTube search failed: ${lastError.message}`)
-		throw new Error(`No matching YouTube video was found for “${song.title}”.`)
-	}
-	
 	const findPlayableYouTubeAudio = async (song: Song) => {
 		const params = new URLSearchParams({
 			q: `${song.title} ${song.artist} official audio`,
@@ -221,8 +197,8 @@ import { prepareYouTubeAPI } from '#lib/audio/engine-youtube.svelte.ts'
 		resolvingVideo = true
 		error = ''
 		try {
-			const video = await findYouTubeVideo(song)
-			player.playExternalTrack({ name: song.title, artist: song.artist, album: song.album, artwork: song.artwork, duration: video.lengthSeconds || song.duration / 1000, genre: song.genre, videoId: video.videoId })
+			const audio = await findPlayableYouTubeAudio(song)
+			player.playExternalTrack({ name: song.title, artist: song.artist, album: song.album, artwork: song.artwork, duration: audio.video.lengthSeconds || song.duration / 1000, genre: song.genre, streamUrl: audio.url })
 		} catch (cause) {
 			error = cause instanceof Error ? cause.message : 'Could not play this song from YouTube.'
 		} finally {
@@ -237,7 +213,6 @@ import { prepareYouTubeAPI } from '#lib/audio/engine-youtube.svelte.ts'
 		} catch {
 			addedTrackIds = []
 		}
-		void prepareYouTubeAPI().catch(() => {})
 		void loadTrending()
 	})
 </script>
@@ -351,6 +326,6 @@ import { prepareYouTubeAPI } from '#lib/audio/engine-youtube.svelte.ts'
 	</section>
 
 	<p class="mt-8 border-t border-outlineVariant/40 pt-4 text-body-sm text-onSurfaceVariant">
-		iTunes supplies song metadata and artwork. YouTube plays in its embedded player while the existing controls and lyrics stay in sync. Use Save to library only when you want an offline copy.
+		iTunes supplies song metadata and artwork. YouTube audio streams through the existing full-screen player. Use Save to library only when you want an offline copy.
 	</p>
 </main>
