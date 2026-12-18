@@ -318,12 +318,25 @@
 				<Carousel variant="uncontained" label="Trending tracks">
 					{#each trending as track (track.id)}
 						<CarouselItem
-							type="button"
 							label={`${track.name} · ${track.artist}`}
 							image={track.artwork}
 							aspectRatio={1}
-							onclick={() => void playTrack(track)}
-						/>
+						>
+							<div class="flex gap-1">
+								<Button kind="toned" onclick={() => void playTrack(track)}>
+									<Icon type="play" class="size-4" />
+									Play
+								</Button>
+								<Button
+									kind="filled"
+									disabled={isSaved(track) || savingIds.has(discoveryTrackUuid(track))}
+									onclick={() => void saveTrack(track)}
+								>
+									<Icon type={isSaved(track) ? 'check' : 'plus'} class="size-4" />
+									{isSaved(track) ? 'Saved' : 'Save'}
+								</Button>
+							</div>
+						</CarouselItem>
 					{/each}
 				</Carousel>
 			</div>
