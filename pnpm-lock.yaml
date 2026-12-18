@@ -96,8 +96,6 @@ packages:
 
 snapshots:
 
-  noph-ui@0.53.1: {}
-
   '@pnpm/exe.android-arm64@12.10.1':
     optional: true
 
@@ -181,10 +179,12 @@ importers:
       mediabunny:
         specifier: 1.61.3
         version: 1.61.3
+      music-metadata:
+        specifier: ^12.0.0
+        version: 12.0.0
       noph-ui:
         specifier: ^0.53.1
         version: 0.53.1
-      music-metadata:
         specifier: ^12.0.0
         version: 12.0.0
       tiny-invariant:
