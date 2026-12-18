@@ -14,6 +14,7 @@
 	import SnackbarRenderer from '#lib/components/snackbar/SnackbarRenderer.svelte'
 	import { isElementTextInput } from '#lib/helpers/input.ts'
 	import { isMobile } from '#lib/helpers/utils/ua.ts'
+	import { importLegacyFiles } from '#lib/library/scan-actions/directories.ts'
 	import { DialogsStore } from '#lib/stores/dialogs/store.svelte.ts'
 	import { setDialogsStoreContext } from '#lib/stores/dialogs/use-store.ts'
 	import { PlayerStore } from '#lib/stores/player/player.svelte.ts'
@@ -49,7 +50,47 @@
 	const { children } = $props()
 
 	let footerHeight = $state(0)
+	let isDraggingAudio = $state(false)
+	let dragDepth = 0
 	const isHandHeldDevice = isMobile()
+
+	const supportedAudioExtensions = new Set(['aac', 'mp3', 'ogg', 'wav', 'flac', 'm4a', 'opus', 'webm'])
+
+	const getAudioFiles = (transfer: DataTransfer): File[] =>
+		Array.from(transfer.files).filter((file) => {
+			const extension = file.name.split('.').pop()?.toLowerCase()
+			return Boolean(extension && supportedAudioExtensions.has(extension))
+		})
+
+	const handleFileDragEnter = (event: DragEvent) => {
+		if (!Array.from(event.dataTransfer?.types ?? []).includes('Files')) return
+		event.preventDefault()
+		dragDepth += 1
+		isDraggingAudio = true
+	}
+
+	const handleFileDragOver = (event: DragEvent) => {
+		if (!Array.from(event.dataTransfer?.types ?? []).includes('Files')) return
+		event.preventDefault()
+		if (event.dataTransfer) event.dataTransfer.dropEffect = 'copy'
+	}
+
+	const handleFileDragLeave = (event: DragEvent) => {
+		if (!Array.from(event.dataTransfer?.types ?? []).includes('Files')) return
+		event.preventDefault()
+		dragDepth = Math.max(0, dragDepth - 1)
+		if (dragDepth === 0) isDraggingAudio = false
+	}
+
+	const handleFileDrop = (event: DragEvent) => {
+		if (!Array.from(event.dataTransfer?.types ?? []).includes('Files')) return
+		event.preventDefault()
+		dragDepth = 0
+		isDraggingAudio = false
+		const files = event.dataTransfer ? getAudioFiles(event.dataTransfer) : []
+		if (files.length > 0) void importLegacyFiles(files)
+		else snackbar('No supported audio files found.')
+	}
 
 	const isBottomNavShown = $derived(
 		isHandHeldDevice && page.route.id?.startsWith('/(app)/library/[[slug=libraryEntities]]'),
@@ -122,6 +163,10 @@
 {/snippet}
 
 <svelte:window
+	ondragenter={handleFileDragEnter}
+	ondragover={handleFileDragOver}
+	ondragleave={handleFileDragLeave}
+	ondrop={handleFileDrop}
 	onkeydown={(e) => {
 		if (e.key === ' ' && !isElementTextInput(e.target)) {
 			e.preventDefault()
@@ -142,6 +187,16 @@
 {/if}
 
 {@render children()}
+
+{#if isDraggingAudio}
+	<div class="pointer-events-none fixed inset-0 z-50 grid place-items-center bg-surface/75 p-6 backdrop-blur-sm">
+		<div class="flex w-full max-w-md flex-col items-center gap-3 rounded-3xl border-2 border-dashed border-primary bg-surfaceContainerHigh px-8 py-12 text-center shadow-xl">
+			<Icon type="upload" class="size-12 text-primary" />
+			<div class="text-title-lg">Drop to add to your library</div>
+			<div class="text-body-md text-onSurfaceVariant">Audio files will be imported and saved in your local library.</div>
+		</div>
+	</div>
+{/if}
 
 <div
 	class="page-overlay-container safe-area-x pointer-events-none fixed inset-x-0 grid gap-y-2 overflow-hidden"
