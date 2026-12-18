@@ -2,9 +2,6 @@ import { prefersReducedMotion } from 'svelte/motion'
 import { MediaQuery } from 'svelte/reactivity'
 import { getPersistedValue, persist } from '#lib/helpers/persist.svelte.ts'
 
-export type AppTheme = 'light' | 'dark'
-export type AppThemeOption = AppTheme | 'auto'
-
 export type AppMotion = 'normal' | 'reduced'
 export type AppMotionOption = AppMotion | 'auto'
 
@@ -13,18 +10,6 @@ export const getPersistedLibrarySplitLayoutEnabled = (): boolean =>
 
 /** @public */
 export class MainStore {
-	theme: AppThemeOption = $state('auto')
-
-	#deviceThemeDark = new MediaQuery('(prefers-color-scheme: dark)')
-
-	get isThemeDark(): boolean {
-		if (this.theme === 'auto') {
-			return this.#deviceThemeDark.current
-		}
-
-		return this.theme === 'dark'
-	}
-
 	motion: AppMotionOption = $state('auto')
 
 	get isReducedMotion(): boolean {
@@ -43,8 +28,7 @@ export class MainStore {
 
 	constructor() {
 		persist('main', this, [
-			'theme',
-			'motion',
+				'motion',
 			'pickColorFromArtwork',
 			'customThemePaletteHex',
 			'librarySplitLayoutEnabled',
