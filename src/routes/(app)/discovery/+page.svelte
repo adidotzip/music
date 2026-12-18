@@ -6,16 +6,6 @@
 	import LibraryNavigation from '#lib/components/LibraryNavigation.svelte'
 	import { saveDiscoveryTrack } from '#lib/discovery/save-track.ts'
 
-	type Video = {
-		type?: string
-		videoId: string
-		title: string
-		author: string
-		lengthSeconds?: number
-		viewCountText?: string
-		publishedText?: string
-		videoThumbnails?: { quality?: string; url: string; width?: number; height?: number }[]
-	}
 	type Song = {
 		trackId: number
 		title: string
@@ -26,15 +16,8 @@
 		genre: string
 		year: string
 		trackUrl?: string
-		videoId?: string
 	}
 
-	const INSTANCES = [
-		'https://inv.nadeko.net',
-		'https://invidious.nerdvpn.de',
-		'https://yt.chocolatemoo53.com',
-		'https://invidious.tiekoetter.com',
-	]
 	const GENRES = ['Afrobeats', 'R&B', 'Hip-hop', 'Pop', 'Indie', 'Electronic', 'Jazz', 'Lo-fi']
 	const SAVED_KEY = 'adi-music-discovery-saved-v1'
 
@@ -42,11 +25,12 @@
 	let expanded = $state(false)
 	let songs = $state<Song[]>([])
 	let saved = $state<Song[]>([])
-	let activeVideo = $state<(Song & { videoId: string }) | null>(null)
+	let activeSong = $state<Song | null>(null)
 	let loading = $state(false)
 	let loadingTrending = $state(true)
 	let error = $state('')
-	let source = $state('')
+	let addingTrackIds = $state<number[]>([])
+	let addedTrackIds = $state<number[]>([])
 	let addingTrackIds = $state<number[]>([])
 	let addedTrackIds = $state<number[]>([])
 	let requestId = 0
@@ -57,44 +41,9 @@
 		return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, '0')}`
 	}
 
-	const fetchFromYoutube = async (term: string) => {
-		const params = new URLSearchParams({ q: term, type: 'video', page: '1', sort: 'relevance' })
-		let lastError: unknown
-		for (const instance of INSTANCES) {
-			try {
-				const response = await fetch(`${instance}/api/v1/search?${params}`, {
-					headers: { Accept: 'application/json' },
-					signal: AbortSignal.timeout(9000),
-				})
-				if (!response.ok) throw new Error(`Search returned ${response.status}`)
-				const data = (await response.json()) as Video[]
-				const tracks = Array.isArray(data)
-					? data.filter((item) => item.type === 'video' && Boolean(item.videoId && item.title))
-					: []
-				if (tracks.length) {
-					source = new URL(instance).hostname
-					return tracks.slice(0, 30)
-				}
-			} catch (cause) {
-				lastError = cause
-			}
-		}
-		throw lastError instanceof Error ? lastError : new Error('YouTube search is unavailable right now.')
-	}
+const normalize = (value: string) => value.toLowerCase().replace(/\(.*?\)|\[.*?\]/g, '').replace(/[^a-z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim()
 
-	const normalize = (value: string) =>
-		value.toLowerCase().replace(/\(.*?\)|\[.*?\]/g, '').replace(/[^a-z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim()
-
-	const matchVideo = (song: Song, videos: Video[]) => {
-		const title = normalize(song.title)
-		const artist = normalize(song.artist)
-		return videos.find((video) => {
-			const candidate = normalize(video.title)
-			return candidate.includes(title) && (candidate.includes(artist) || normalize(video.author).includes(artist))
-		}) || videos.find((video) => normalize(video.title).includes(title))
-	}
-
-	const fetchSongs = async (term: string) => {
+		const fetchSongs = async (term: string) => {
 		const params = new URLSearchParams({ term, entity: 'song', limit: '30', country: 'US' })
 		const response = await fetch(`https://itunes.apple.com/search?${params}`, {
 			headers: { Accept: 'application/json' },
@@ -126,12 +75,9 @@
 		error = ''
 		songs = []
 		try {
-			const [tracks, videos] = await Promise.all([
-				fetchSongs(clean),
-				fetchFromYoutube(clean).catch(() => [] as Video[]),
-			])
+			const tracks = await fetchSongs(clean)
 			if (current !== requestId) return
-			songs = tracks.map((song) => ({ ...song, videoId: matchVideo(song, videos)?.videoId }))
+			songs = tracks
 			if (!tracks.length) error = 'No songs found. Try another search.'
 		} catch (cause) {
 			if (current !== requestId) return
@@ -145,18 +91,13 @@
 		loadingTrending = true
 		error = ''
 		try {
-			const [tracks, videos] = await Promise.all([
-				fetchSongs('top hits'),
-				fetchFromYoutube('top hits official music video').catch(() => [] as Video[]),
-			])
-			songs = tracks.map((song) => ({ ...song, videoId: matchVideo(song, videos)?.videoId }))
+			songs = await fetchSongs('top hits')
 		} catch (cause) {
 			error = cause instanceof Error ? cause.message : 'Could not load music.'
 		} finally {
 			loadingTrending = false
 		}
 	}
-
 	const isSaved = (song: Song) => saved.some((item) => item.trackId === song.trackId)
 
 	const toggleSaved = (song: Song) => {
@@ -167,46 +108,29 @@
 	}
 
 	const addToLibrary = async (song: Song) => {
-		if (!song.previewUrl || addingTrackIds.includes(song.trackId) || addedTrackIds.includes(song.trackId)) return
+		if (addingTrackIds.includes(song.trackId) || addedTrackIds.includes(song.trackId)) return
 		addingTrackIds = [...addingTrackIds, song.trackId]
 		error = ''
 		try {
-			await saveDiscoveryTrack({
-				id: String(song.trackId),
-				source: 'apple',
-				name: song.title,
-				artist: song.artist,
-				album: song.album,
-				genre: song.genre,
-				duration: song.duration,
-				artwork: song.artwork,
-				downloadUrl: song.previewUrl,
-				extension: 'm4a',
-				previewOnly: true,
-			})
+			const params = new URLSearchParams({ query: song.title + ' ' + song.artist, limit: '20', only_downloadable: 'true', sort_method: 'relevant' })
+			const response = await fetch('https://api.audius.co/v1/tracks/search?' + params, { headers: { Accept: 'application/json' }, signal: AbortSignal.timeout(12000) })
+			if (!response.ok) throw new Error('Could not find a downloadable version right now.')
+			const result = await response.json()
+			const candidates = Array.isArray(result.data) ? result.data : []
+			const title = normalize(song.title)
+			const artist = normalize(song.artist)
+			const match = candidates.find((track: any) => track.is_downloadable === true && normalize(track.title || '') === title && normalize(track.user?.name || '') === artist)
+			if (!match) throw new Error('No exact downloadable match is available on Audius for this song.')
+			await saveDiscoveryTrack({ id: String(match.id), source: 'audius', name: song.title, artist: song.artist, album: song.album, genre: song.genre, duration: Math.round((match.duration || 0) * 1000), artwork: song.artwork, downloadUrl: 'https://api.audius.co/v1/tracks/' + encodeURIComponent(match.id) + '/download', extension: 'mp3' })
 			addedTrackIds = [...addedTrackIds, song.trackId]
 		} catch (cause) {
-			error = cause instanceof Error ? cause.message : 'Could not add this preview to your library.'
+			error = cause instanceof Error ? cause.message : 'Could not add this song to your offline library.'
 		} finally {
 			addingTrackIds = addingTrackIds.filter((id) => id !== song.trackId)
 		}
 	}
 
-	const play = async (song: Song) => {
-		if (song.videoId) {
-			activeVideo = song as Song & { videoId: string }
-			return
-		}
-		try {
-			const videos = await fetchFromYoutube(`${song.title} ${song.artist} official audio`)
-			const match = matchVideo(song, videos) || videos[0]
-			if (match) activeVideo = { ...song, videoId: match.videoId }
-			else error = 'Could not find a playable YouTube version of this song.'
-		} catch {
-			error = 'Could not find a playable YouTube version of this song right now.'
-		}
-	}
-
+	const play = (song: Song) => { activeSong = song }
 	onMount(() => {
 		try {
 			const stored = localStorage.getItem(SAVED_KEY)
