@@ -30,7 +30,7 @@
 			disabled={!player.canTogglePlay}
 			onclick={() => player.togglePlay()}
 		>
-			<Icon></Icon>
+			<Icon type={player.playing ? 'pause' : 'play'} />
 		</IconButton>
 		<IconButton
 			variant="tonal"
