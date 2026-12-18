@@ -151,7 +151,10 @@
 						tabindex="-1"
 						bind:value={
 							() => mainStore.customThemePaletteHex ?? '#000000',
-							(value) => updateMainColor(value)
+							(value) => {
+							mainStore.pickColorFromArtwork = false
+							mainStore.customThemePaletteHex = value
+						}
 						}
 						class="pointer-events-none! absolute inset-0 size-full appearance-none opacity-0"
 					>
