@@ -8,7 +8,7 @@ import {
 	supportsBufferEngine,
 } from './engine-buffer.svelte.ts'
 import { createHTMLAudioEngine, type HTMLAudioEngine } from './engine-html.svelte.ts'
-import { createYouTubeEngine, type YouTubeEngine } from './engine-youtube.ts'
+import { createYouTubeEngine, type YouTubeEngine } from './engine-youtube.svelte.ts'
 
 type AudioEngine = AudioBufferEngine | HTMLAudioEngine | YouTubeEngine
 
@@ -285,7 +285,11 @@ export class PlaybackController {
 			const result = await this.#options.trackLoader(trackId, options.reason)
 			signal.throwIfAborted()
 
-			if (result.status !== 'loaded' && result.status !== 'stream' && result.status !== 'youtube') {
+			if (
+				result.status !== 'loaded' &&
+				result.status !== 'stream' &&
+				result.status !== 'youtube'
+			) {
 				return { status: 'failed', reason: result.status }
 			}
 
