@@ -13,6 +13,7 @@ type AudioEngine = AudioBufferEngine | HTMLAudioEngine
 
 type TrackLoaderResult =
 	| { status: 'loaded'; file: File; codec: string; duration: number }
+	| { status: 'stream'; url: string; codec: string; duration: number }
 	| { status: FileLoadFailReason }
 
 type TrackLoadReason = 'load' | 'preload'
@@ -281,12 +282,10 @@ export class PlaybackController {
 				return { status: 'failed', reason: result.status }
 			}
 
-			const canUseBufferEngine = await this.#canUseBufferEngine(result.codec)
-			signal.throwIfAborted()
-
 			const engineOptions: AudioEngineOptions = {
 				audioGraph: this.#graph,
-				blob: result.file,
+				blob: result.status === 'loaded' ? result.file : undefined,
+				src: result.status === 'stream' ? result.url : undefined,
 				signal,
 				playbackRate: this.#playbackRate,
 				preservePitch: this.#preservePitch,
@@ -295,7 +294,9 @@ export class PlaybackController {
 			}
 
 			let engine: AudioEngine
-			if (canUseBufferEngine) {
+			if (result.status === 'stream') {
+				engine = await createHTMLAudioEngine(engineOptions)
+			} else if (await this.#canUseBufferEngine(result.codec)) {
 				engine = await createAudioBufferEngine(engineOptions)
 			} else if (mustBeGapless) {
 				return { status: 'failed', reason: 'error' }
