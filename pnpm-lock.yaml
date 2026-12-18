@@ -96,8 +96,6 @@ packages:
 
 snapshots:
 
-  noph-ui@0.53.1: {}
-
   '@pnpm/exe.android-arm64@12.10.1':
     optional: true
 
@@ -2469,9 +2467,6 @@ snapshots:
       - supports-color
 
   nanoid@3.3.20: {}
-
-  noph-ui@0.53.1:
-    resolution: {tarball: https://registry.npmjs.org/noph-ui/-/noph-ui-0.53.1.tgz}
 
   obug@2.2.1: {}
 
