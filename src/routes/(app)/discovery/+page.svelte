@@ -193,7 +193,7 @@
 		<div class="mb-3 flex items-center justify-between gap-3">
 			<div>
 				<h2 id="music-heading" class="text-title-lg font-semibold text-onSurface">{query ? `Results for “${query}”` : 'Popular songs'}</h2>
-				<p class="mt-0.5 text-body-sm text-onSurfaceVariant">{source ? `Song details by Apple · song preview (${source})` : 'Song details and artwork from Apple'}</p>
+				<p class="mt-0.5 text-body-sm text-onSurfaceVariant">'Song details and artwork from Apple'</p>
 			</div>
 			{#if query}
 				<button class="text-label-md text-primary" onclick={() => { query = ''; void loadTrending() }}>Clear</button>
@@ -216,7 +216,7 @@
 			<div class="grid gap-x-5 gap-y-3 sm:grid-cols-2 xl:grid-cols-3">
 				{#each songs as song (song.trackId)}
 					<article class="group flex min-w-0 items-center gap-3 rounded-2xl p-2 transition-colors hover:bg-surfaceContainerLow">
-						<button class="relative size-20 shrink-0 overflow-hidden rounded-xl bg-surfaceContainerHigh text-left" aria-label={`Play ${song.title}`} onclick={() => play(song)}>
+						<button class="relative size-20 shrink-0 overflow-hidden rounded-xl bg-surfaceContainerHigh text-left" aria-label={`Play preview of ${song.title}`} disabled={!song.previewUrl} onclick={() => play(song)}>
 							<img src={song.artwork} alt="" loading="lazy" class="h-full w-full object-cover" />
 							<span class="absolute inset-0 grid place-items-center bg-black/0 text-white opacity-0 transition group-hover:bg-black/35 group-hover:opacity-100"><Icon type="play" class="size-7" /></span>
 							<span class="absolute bottom-1 right-1 rounded bg-black/75 px-1.5 py-0.5 text-[10px] font-medium text-white">{duration(song.duration)}</span>
@@ -247,6 +247,9 @@
 					</article>
 				{/each}
 			</div>
+			{#if error}
+				<p class="mt-3 rounded-xl bg-surfaceContainerLow px-4 py-3 text-body-sm text-onSurfaceVariant">{error}</p>
+			{/if}
 		{:else if error}
 			<div class="rounded-2xl bg-surfaceContainerLow px-5 py-6">
 				<p class="text-body-md text-onSurface">{error}</p>
