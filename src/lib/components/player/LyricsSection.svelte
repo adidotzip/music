@@ -198,9 +198,9 @@
 				autoscroll
 				interpolate
 			></am-lyrics>
-			{#if lyricsData.sources?.length}
+			{#if lyricsData.lyrics.provider || lyricsData.sources?.length}
 				<div class="pointer-events-none absolute bottom-2 right-3 z-10 text-label-sm text-onSurface/60">
-					{lyricsData.sources.join(' · ')}
+					{lyricsData.lyrics.provider || lyricsData.sources?.filter(source => !['local', 'cache', 'cached'].includes(source.toLowerCase())).join(' · ')}
 				</div>
 			{/if}
 		</div>
