@@ -125,24 +125,6 @@
 		return () => { cancelled = true }
 	})
 
-	$effect(() => {
-		const element = lyricsElement
-		const root = element?.shadowRoot
-		if (!root) return
-
-		const hideAttribution = () => {
-			if (root.querySelector('[data-player-lyrics-cleanup]')) return
-			const style = document.createElement('style')
-			style.dataset.playerLyricsCleanup = 'true'
-			style.textContent = '.lyrics-footer { display: none !important; }'
-			root.append(style)
-		}
-
-		hideAttribution()
-		const observer = new MutationObserver(hideAttribution)
-		observer.observe(root, { childList: true, subtree: true })
-		return () => observer.disconnect()
-	})
 
 	$effect(() => {
 		const element = lyricsElement
