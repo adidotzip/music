@@ -186,7 +186,7 @@
 			<span>{m.playerLyrics()}</span>
 		</div>
 
-		{#if status === 'loading' || !componentReady}
+		{#if status === 'loading' || (status === 'ready' && !componentReady)}
 			<div class="grid min-h-0 flex-1 place-items-center text-body-md text-onSecondaryContainer">
 				<span>{m.playerLyricsLoading()}</span>
 			</div>
