@@ -5,7 +5,7 @@
 		class?: string
 	}
 
-	let { size = 40, center = false, class: className = '' }: Props = $props()
+	let { size = 32, center = false, class: className = '' }: Props = $props()
 </script>
 
 <svg
@@ -47,11 +47,7 @@
 	svg.container { display: block; }
 	svg.loading-svg {
 		display: block;
-		width: auto;
-		height: auto;
-		max-width: 100%;
-		max-height: 100%;
-		object-fit: contain;
+		flex: 0 0 auto;
 	}
 	svg.center { margin-inline: auto; }
 </style>
