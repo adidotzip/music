@@ -23,12 +23,14 @@
 			if (disposed) return
 
 			instance = new Kawarp(canvas, {
-				warpIntensity: 0.58,
-				blurPasses: 10,
-				animationSpeed: 0.7,
-				saturation: 1.2,
-				tintIntensity: 0.22,
-				scale: 1.15,
+				warpIntensity: 1.0,
+				blurPasses: 8,
+				animationSpeed: 1.0,
+				transitionDuration: 1000,
+				saturation: 1.5,
+				tintIntensity: 0.15,
+				dithering: 0.008,
+				scale: 1.0,
 			})
 			renderer = instance
 			instance.start()
