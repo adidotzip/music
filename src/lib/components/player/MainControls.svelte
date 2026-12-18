@@ -9,12 +9,11 @@
 </script>
 
 <div class={['flex items-center gap-2', className]}>
-	<ShuffleButton class="bg-[var(--color-secondaryContainer)] text-[var(--color-onSecondaryContainer)]" />
+	<ShuffleButton />
 
 	<ButtonGroup aria-label="Playback">
 		<IconButton
 			variant="tonal"
-			class="!bg-[var(--color-secondaryContainer)] !text-[var(--color-onSecondaryContainer)]"
 			width="narrow"
 			size="m"
 			title={m.playerPlayPreviousTrack()}
@@ -25,7 +24,6 @@
 		</IconButton>
 		<IconButton
 			variant="filled"
-			class="!bg-[var(--color-primary)] !text-[var(--color-onPrimary)]"
 			width="wide"
 			size="m"
 			title={player.playing ? m.playerPause() : m.playerPlay()}
@@ -46,5 +44,5 @@
 		</IconButton>
 	</ButtonGroup>
 
-	<RepeatButton class="bg-[var(--color-secondaryContainer)] text-[var(--color-onSecondaryContainer)]" />
+	<RepeatButton />
 </div>
