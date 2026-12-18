@@ -33,7 +33,7 @@
 
 <div
 	class={[
-		'flex aspect-square overflow-hidden ring-1 ring-surfaceContainerHigh contain-strict',
+		'relative flex aspect-square overflow-hidden ring-1 ring-surfaceContainerHigh contain-strict',
 		!noFallbackBg && 'bg-surfaceContainerHighest',
 		className,
 	]}
