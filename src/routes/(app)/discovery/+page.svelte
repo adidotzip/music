@@ -4,6 +4,7 @@
 	import Button from '#lib/components/Button.svelte'
 	import Icon from '#lib/components/icon/Icon.svelte'
 	import LibraryNavigation from '#lib/components/LibraryNavigation.svelte'
+	import { saveDiscoveryTrack } from '#lib/discovery/save-track.ts'
 
 	type Video = {
 		type?: string
@@ -46,6 +47,8 @@
 	let loadingTrending = $state(true)
 	let error = $state('')
 	let source = $state('')
+	let addingTrackIds = $state<number[]>([])
+	let addedTrackIds = $state<number[]>([])
 	let requestId = 0
 
 	const duration = (milliseconds = 0) => {
@@ -109,6 +112,7 @@
 			genre: item.primaryGenreName || 'Music',
 			year: item.releaseDate ? String(item.releaseDate).slice(0, 4) : '',
 			trackUrl: item.trackViewUrl,
+			previewUrl: item.previewUrl,
 		}))
 	}
 
@@ -160,6 +164,32 @@
 			? saved.filter((item) => item.trackId !== song.trackId)
 			: [song, ...saved]
 		localStorage.setItem(SAVED_KEY, JSON.stringify(saved))
+	}
+
+	const addToLibrary = async (song: Song) => {
+		if (!song.previewUrl || addingTrackIds.includes(song.trackId) || addedTrackIds.includes(song.trackId)) return
+		addingTrackIds = [...addingTrackIds, song.trackId]
+		error = ''
+		try {
+			await saveDiscoveryTrack({
+				id: String(song.trackId),
+				source: 'apple',
+				name: song.title,
+				artist: song.artist,
+				album: song.album,
+				genre: song.genre,
+				duration: song.duration,
+				artwork: song.artwork,
+				downloadUrl: song.previewUrl,
+				extension: 'm4a',
+				previewOnly: true,
+			})
+			addedTrackIds = [...addedTrackIds, song.trackId]
+		} catch (cause) {
+			error = cause instanceof Error ? cause.message : 'Could not add this preview to your library.'
+		} finally {
+			addingTrackIds = addingTrackIds.filter((id) => id !== song.trackId)
+		}
 	}
 
 	const play = async (song: Song) => {
@@ -281,9 +311,24 @@
 							<p class="mt-1 truncate text-body-sm text-onSurfaceVariant">{song.artist}</p>
 							<p class="mt-1 text-label-sm text-onSurfaceVariant">{[song.album, song.year].filter(Boolean).join(' · ')}</p>
 						</div>
-						<button class="grid size-9 shrink-0 place-items-center rounded-full text-onSurfaceVariant hover:bg-surfaceContainerHigh hover:text-onSurface" aria-label={isSaved(song) ? 'Remove saved song' : 'Save song'} onclick={() => toggleSaved(song)}>
-							<Icon type={isSaved(song) ? 'favorite' : 'favoriteOutline'} class="size-5" />
-						</button>
+						<div class="flex shrink-0 items-center gap-1">
+							<button
+								class="grid size-9 place-items-center rounded-full text-onSurfaceVariant hover:bg-surfaceContainerHigh hover:text-onSurface disabled:opacity-40"
+								aria-label={addedTrackIds.includes(song.trackId) ? 'Added to library' : 'Add preview to library'}
+								title={addedTrackIds.includes(song.trackId) ? 'Added to library' : song.previewUrl ? 'Add 30-second preview to library' : 'Preview unavailable'}
+								disabled={!song.previewUrl || addingTrackIds.includes(song.trackId) || addedTrackIds.includes(song.trackId)}
+								onclick={() => void addToLibrary(song)}
+							>
+								{#if addingTrackIds.includes(song.trackId)}
+									<Icon type="progress_activity" class="size-5 animate-spin" />
+								{:else}
+									<Icon type={addedTrackIds.includes(song.trackId) ? 'check' : 'libraryAdd'} class="size-5" />
+								{/if}
+							</button>
+							<button class="grid size-9 place-items-center rounded-full text-onSurfaceVariant hover:bg-surfaceContainerHigh hover:text-onSurface" aria-label={isSaved(song) ? 'Remove saved song' : 'Save song'} onclick={() => toggleSaved(song)}>
+								<Icon type={isSaved(song) ? 'favorite' : 'favoriteOutline'} class="size-5" />
+							</button>
+						</div>
 					</article>
 				{/each}
 			</div>
@@ -319,6 +364,6 @@
 	{/if}
 
 	<p class="mt-8 border-t border-outlineVariant/40 pt-4 text-body-sm text-onSurfaceVariant">
-		Song titles, artists, albums and cover art come from the iTunes catalog. Playback opens the matching YouTube video. Saved songs are bookmarks on this device.
+		Discovery lists songs from the iTunes catalog only. Playback uses a matching YouTube audio/video player. Add to Library imports the 30-second iTunes preview when one is available; it does not add the full track.
 	</p>
 </main>
