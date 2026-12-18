@@ -25,15 +25,22 @@ declare global {
 let apiPromise: Promise<YouTubeNamespace> | undefined
 
 const loadYouTubeAPI = (): Promise<YouTubeNamespace> => {
-	if (window.YT?.Player) return Promise.resolve(window.YT)
-	if (apiPromise) return apiPromise
+	if (window.YT?.Player) {
+		return Promise.resolve(window.YT)
+	}
+	if (apiPromise) {
+		return apiPromise
+	}
 
 	apiPromise = new Promise((resolve, reject) => {
 		const previousReady = window.onYouTubeIframeAPIReady
 		window.onYouTubeIframeAPIReady = () => {
 			previousReady?.()
-			if (window.YT?.Player) resolve(window.YT)
-			else reject(new Error('YouTube player API did not initialize.'))
+			if (window.YT?.Player) {
+				resolve(window.YT)
+			} else {
+				reject(new Error('YouTube player API did not initialize.'))
+			}
 		}
 		const existing = document.querySelector<HTMLScriptElement>('script[src="https://www.youtube.com/iframe_api"]')
 		if (existing) {
@@ -79,7 +86,9 @@ export class YouTubeEngine implements AudioEngineImpl {
 		this.#signal = signal
 		this.#fallbackDuration = duration
 		this.#timer = setInterval(() => {
-			if (this.#signal.aborted) return
+			if (this.#signal.aborted) {
+				return
+			}
 			this.#currentTime = this.#player.getCurrentTime() || 0
 		}, 250)
 		this.#signal.addEventListener('abort', () => this.#dispose(), { once: true })
