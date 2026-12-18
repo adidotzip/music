@@ -27,11 +27,6 @@
 		lengthSeconds?: number
 	}
 
-	type YouTubeMatch = {
-		video: YouTubeVideo
-		instance: string
-	}
-
 	const YOUTUBE_INSTANCES = [
 		'https://inv.nadeko.net',
 		'https://invidious.nerdvpn.de',
@@ -50,10 +45,8 @@
 	let loading = $state(false)
 	let loadingTrending = $state(true)
 	let error = $state('')
-	let addingTrackIds = $state<number[]>([])
 	let addedTrackIds = $state<number[]>([])
 	let requestId = 0
-	let playbackRequestId = 0
 
 	const duration = (milliseconds = 0) => {
 		if (!milliseconds) return '—'
@@ -173,24 +166,6 @@
 			loadingTrending = false
 		}
 	}
-	const resolveYouTubeAudio = async (match: YouTubeMatch) => {
-		const response = await fetch(`${match.instance}/api/v1/videos/${encodeURIComponent(match.video.videoId)}`, {
-			headers: { Accept: 'application/json' },
-			signal: AbortSignal.timeout(12000),
-		})
-		if (!response.ok) throw new Error('YouTube audio is unavailable for this song.')
-		const details = await response.json()
-		const formats = Array.isArray(details.adaptiveFormats) ? details.adaptiveFormats : []
-		const audioFormats = formats.filter((format: any) => typeof format.url === 'string' && String(format.type || '').toLowerCase().startsWith('audio/'))
-		const format = audioFormats.find((item: any) => String(item.type).toLowerCase().includes('audio/mp4'))
-			|| audioFormats.find((item: any) => String(item.type).toLowerCase().includes('audio/webm'))
-		if (!format) throw new Error('No playable YouTube audio stream was found for this song.')
-		return {
-			url: format.url as string,
-			extension: String(format.type).toLowerCase().includes('audio/webm') ? 'webm' as const : 'm4a' as const,
-		}
-	}
-
 	const addToLibrary = async (song: Song): Promise<number> => {
 		if (savingTrackIds.includes(song.trackId)) throw new Error('This song is already being saved.')
 		savingTrackIds = [...savingTrackIds, song.trackId]
