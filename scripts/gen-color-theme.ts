@@ -1,7 +1,7 @@
 import { writeFileSync } from 'node:fs'
 import { argbFromHex, getThemePaletteRgbEntries } from '../src/lib/theme.ts'
 
-const defaultColorSeed = '#cc9724'
+const defaultColorSeed = '#af281a'
 const outputFile = `${import.meta.dirname}/../src/theme-colors.css`
 
 const argb = argbFromHex(defaultColorSeed)
