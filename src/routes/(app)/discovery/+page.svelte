@@ -141,7 +141,12 @@
 		const data = (await response.json()) as { results?: AppleTrack[] }
 		return (Array.isArray(data.results) ? data.results : [])
 			.filter(
-				(track): track is AppleTrack & { trackId: number; trackName: string; artistName: string; previewUrl: string } =>
+				(track): track is AppleTrack & {
+					trackId: number
+					trackName: string
+					artistName: string
+					previewUrl: string
+				} =>
 					Boolean(track.trackId && track.previewUrl && track.trackName && track.artistName),
 			)
 			.map((track): DiscoveryTrack => ({
@@ -224,7 +229,9 @@
 				resultSource = 'Audius'
 			} else {
 				tracks = await searchApple(cleanTerm)
-				if (version !== requestVersion) return
+				if (version !== requestVersion) {
+					return
+				}
 				resultSource = 'Apple Music previews'
 			}
 			results = tracks
@@ -232,7 +239,9 @@
 				errorMessage = 'No tracks found. Try another artist, song or genre.'
 			}
 		} catch (error) {
-			if (version !== requestVersion) return
+			if (version !== requestVersion) {
+				return
+			}
 			errorMessage = error instanceof Error ? error.message : 'Something went wrong while searching.'
 		} finally {
 			if (version === requestVersion) {
@@ -432,7 +441,9 @@
 								imageAlt={`Artwork for ${track.name}`}
 								headline={track.name}
 								subhead={track.artist}
-								supportingText={`${formatTime(track.duration)} · ${track.previewOnly ? '30-second preview' : track.genre || 'Audius'}`}
+								supportingText={
+									`${formatTime(track.duration)} · ${track.previewOnly ? '30-second preview' : track.genre || 'Audius'}`
+								}
 							/>
 							<div class="flex flex-wrap gap-2 px-1">
 								<Button kind="outlined" onclick={() => void playTrack(track)}>
@@ -446,12 +457,12 @@
 								>
 									<Icon
 									type={
-										isSaved(track)
-											? 'check'
-											: savingIds.has(discoveryTrackUuid(track))
-												? 'cached'
-												: 'plus'
-									}
+									isSaved(track)
+										? 'check'
+										: savingIds.has(discoveryTrackUuid(track))
+											? 'cached'
+											: 'plus'
+								}
 									class="size-4"
 								/>
 									{
@@ -470,8 +481,8 @@
 				</div>
 			{:else if errorMessage}
 				<div class="rounded-3xl border border-outlineVariant/50 bg-surfaceContainerLow px-5 py-6 text-body-md text-onSurfaceVariant">
-				{errorMessage}
-			</div>
+					{errorMessage}
+				</div>
 			{/if}
 		</section>
 	{/if}
