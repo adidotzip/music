@@ -113,6 +113,7 @@
 					})()
 				const candidates = results.filter((video) => {
 					if (video.type !== 'video' || !video.videoId || !video.title || !video.author) return false
+					if (song.youtubeVideoId) return video.videoId === song.youtubeVideoId
 					const title = normalize(video.title)
 					const author = normalize(video.author)
 					return title.includes(expectedTitle)
