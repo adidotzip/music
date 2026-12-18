@@ -8,13 +8,11 @@
 		createManagedArtwork,
 		getAlbumManagedArtworkSource,
 	} from '#lib/helpers/create-managed-artwork.svelte.ts'
-	import { formatNameOrUnknown } from '#lib/helpers/utils/text.ts'
 	import { dbGetAlbumTracksIdsByName, dbGetArtistTracksIdsByName } from '#lib/library/get/ids.ts'
 	import type { AlbumData, ArtistData } from '#lib/library/get/value.ts'
 	import { createLibraryValueQuery } from '#lib/library/get/value-queries.ts'
 	import Artwork from '../Artwork.svelte'
 	import AnimatedArtwork from '../AnimatedArtwork.svelte'
-	import PlayPauseIcon from '../animated-icons/PlayPauseIcon.svelte'
 
 	export type LibraryGridItemType = 'albums' | 'artists'
 
@@ -138,24 +136,6 @@
 			},
 		]
 	}
-
-	const playItem = async () => {
-		try {
-			invariant(item)
-
-			const tracksIds = await dbGetAlbumOrArtistTrackIdsByName(item.name)
-			if (tracksIds.length === 0) {
-				return
-			}
-
-			player.playFrom(0, tracksIds, {
-				type: type === 'albums' ? 'album' : 'artist',
-				name: formatNameOrUnknown(item.name),
-			})
-		} catch (error) {
-			snackbar.unexpectedError(error)
-		}
-	}
 </script>
 
 <div
@@ -208,39 +188,4 @@
 			{/if}
 		</div>
 	</a>
-
-	<div
-		{@attach ripple()}
-		role="button"
-		tabindex={0}
-		aria-label={m.playerPlay()}
-		class="play-overlay-button interactable pointer-events-auto absolute top-2 right-2 z-1 flex size-10 items-center justify-center rounded-lg bg-surfaceContainerHigh text-onSurface"
-		onpointerdown={(e) => {
-			e.stopPropagation()
-		}}
-		onclick={async (e) => {
-			e.preventDefault()
-			e.stopPropagation()
-			await playItem()
-		}}
-		onkeydown={async (e) => {
-			if (e.key !== 'Enter' && e.key !== ' ') {
-				return
-			}
-
-			e.preventDefault()
-			e.stopPropagation()
-			await playItem()
-		}}
-	>
-		<PlayPauseIcon playing={false} />
-	</div>
 </div>
-
-<style>
-	.library-grid-item:has(.play-overlay-button:is(:hover, :focus-visible, :active))
-		.library-grid-link {
-		--animation-scale: 1;
-		--overlay-bg: transparent;
-	}
-</style>
