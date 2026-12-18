@@ -32,13 +32,9 @@ export const setupTheme = (): void => {
 	const player = usePlayer()
 	const mainStore = useMainStore()
 
-	$effect.pre(() => {
-		document.documentElement.classList.toggle('dark', mainStore.isThemeDark)
-	})
-
 	let initial = true
 	$effect.pre(() => {
-		const isDark = mainStore.isThemeDark
+		const isDark = true
 		const artworkArgb = mainStore.pickColorFromArtwork
 			? player.activeTrack?.primaryColor
 			: undefined
