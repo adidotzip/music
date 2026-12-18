@@ -1,5 +1,6 @@
 import adapter from '@sveltejs/adapter-static'
 import { sveltekit } from '@sveltejs/kit/vite'
+import { functionsMixins } from 'vite-plugin-functions-mixins'
 import tailwindcss from '@tailwindcss/vite'
 import AutoImport from 'unplugin-auto-import/vite'
 import { defineConfig, loadEnv, type UserConfig } from 'vite'
@@ -89,6 +90,7 @@ export default defineConfig(async ({ command, isPreview }): Promise<UserConfig> 
 			plugins: () => [getAutoImportPlugin()],
 		},
 		plugins: [
+			functionsMixins({ deps: ['m3-svelte'] }),
 			i18n.vitePlugin,
 			imageMetadataPlugin(),
 			tailwindcss(),
