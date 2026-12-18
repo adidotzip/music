@@ -101,6 +101,7 @@ const PALETTE_TOKENS_GENERATION_MAP = {
 	onPrimary: ['a1', 20],
 	primaryContainer: ['a1', 30],
 	onPrimaryContainer: ['a1', 90],
+	onOnPrimary: ['a1', 90],
 	secondary: ['a2', 80],
 	onSecondary: ['a2', 20],
 	secondaryContainer: ['a2', 30],
