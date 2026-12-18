@@ -135,12 +135,6 @@
 
 <Seo />
 
-{#if player.youtubeVideoId}
-	<div class="fixed top-4 right-4 z-30 size-[200px] bg-black shadow-xl" aria-label="YouTube playback">
-		<div id="youtube-player-host" class="size-full"></div>
-	</div>
-{/if}
-
 {#snippet directoriesPermissionSnackbar({ dirs, dismiss }: DirectoriesPermissionPromptSnackbarArg)}
 	<div class="flex w-full flex-col gap-1 pt-2 pb-1">
 		<div>
