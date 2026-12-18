@@ -161,7 +161,7 @@
 		if (!response.ok) throw new Error('YouTube audio is unavailable for this song.')
 		const details = await response.json()
 		const formats = Array.isArray(details.adaptiveFormats) ? details.adaptiveFormats : []
-		const audioFormats = formats.filter((format: any) => typeof format.url === 'string' && /^audio\\//i.test(format.type || ''))
+		const audioFormats = formats.filter((format: any) => typeof format.url === 'string' && String(format.type || '').toLowerCase().startsWith('audio/'))
 		const format = audioFormats.find((item: any) => String(item.type).toLowerCase().includes('audio/mp4'))
 			|| audioFormats.find((item: any) => String(item.type).toLowerCase().includes('audio/webm'))
 		if (!format) throw new Error('No playable YouTube audio stream was found for this song.')
@@ -218,7 +218,7 @@
 			const downloaded = localStorage.getItem('adi-music-discovery-library-v1')
 			if (downloaded) addedTrackIds = JSON.parse(downloaded) as number[]
 		} catch {
-			saved = []
+			addedTrackIds = []
 		}
 		void loadTrending()
 	})
