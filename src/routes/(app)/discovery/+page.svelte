@@ -84,7 +84,7 @@
 		}))
 	}
 
-	const findYouTubeMatch = async (song: Song): Promise<YouTubeMatch | null> => {
+	const findPlayableYouTubeAudio = async (song: Song) => {
 		const params = new URLSearchParams({
 			q: `${song.title} ${song.artist} official audio`,
 			type: 'video',
@@ -97,28 +97,47 @@
 
 		for (const instance of YOUTUBE_INSTANCES) {
 			try {
-				const response = await fetch(`${instance}/api/v1/search?${params}`, {
+				const searchResponse = await fetch(`${instance}/api/v1/search?${params}`, {
 					headers: { Accept: 'application/json' },
 					signal: AbortSignal.timeout(9000),
 				})
-				if (!response.ok) throw new Error(`YouTube search returned ${response.status}`)
-				const results = await response.json() as YouTubeVideo[]
-				const match = results.find((video) => {
+				if (!searchResponse.ok) throw new Error(`YouTube search returned ${searchResponse.status}`)
+				const results = await searchResponse.json() as YouTubeVideo[]
+				const candidates = results.filter((video) => {
 					if (video.type !== 'video' || !video.videoId || !video.title || !video.author) return false
 					const title = normalize(video.title)
 					const author = normalize(video.author)
-					const hasTitle = title.includes(expectedTitle)
-					const hasArtist = title.includes(expectedArtist) || author.includes(expectedArtist)
-					return hasTitle && hasArtist
+					return title.includes(expectedTitle)
+						&& (title.includes(expectedArtist) || author.includes(expectedArtist))
 				})
-				if (match) return { video: match, instance }
+				for (const video of candidates.slice(0, 3)) {
+					const detailsResponse = await fetch(`${instance}/api/v1/videos/${encodeURIComponent(video.videoId)}`, {
+						headers: { Accept: 'application/json' },
+						signal: AbortSignal.timeout(12000),
+					})
+					if (!detailsResponse.ok) throw new Error(`Audio source returned ${detailsResponse.status}`)
+					const details = await detailsResponse.json()
+					const formats = Array.isArray(details.adaptiveFormats) ? details.adaptiveFormats : []
+					const audioFormats = formats.filter((format: any) =>
+						typeof format.url === 'string'
+							&& String(format.type || '').toLowerCase().startsWith('audio/'),
+					)
+					const format = audioFormats.find((item: any) => String(item.type).toLowerCase().includes('audio/mp4'))
+						|| audioFormats.find((item: any) => String(item.type).toLowerCase().includes('audio/webm'))
+					if (!format) continue
+					return {
+						video,
+						url: format.url as string,
+						extension: String(format.type).toLowerCase().includes('audio/webm') ? 'webm' as const : 'm4a' as const,
+					}
+				}
 			} catch (cause) {
 				lastError = cause
 			}
 		}
 
-		if (lastError && !YOUTUBE_INSTANCES.length) throw lastError
-		return null
+		if (lastError instanceof Error) throw new Error(`YouTube audio couldn't be resolved: ${lastError.message}`)
+		throw new Error(`No playable YouTube audio stream was found for “${song.title}”.`)
 	}
 
 	const search = async (term: string) => {
@@ -177,17 +196,15 @@
 		savingTrackIds = [...savingTrackIds, song.trackId]
 		error = ''
 		try {
-			const match = await findYouTubeMatch(song)
-			if (!match) throw new Error(`Couldn't find an exact YouTube match for “${song.title}” by ${song.artist}.`)
-			const audio = await resolveYouTubeAudio(match)
+			const audio = await findPlayableYouTubeAudio(song)
 			const trackId = await saveDiscoveryTrack({
-				id: match.video.videoId,
+				id: audio.video.videoId,
 				source: 'youtube',
 				name: song.title,
 				artist: song.artist,
 				album: song.album,
 				genre: song.genre,
-				duration: Math.round((match.video.lengthSeconds || song.duration / 1000) * 1000),
+				duration: Math.round((audio.video.lengthSeconds || song.duration / 1000) * 1000),
 				artwork: song.artwork,
 				downloadUrl: audio.url,
 				extension: audio.extension,
@@ -205,10 +222,8 @@
 		resolvingVideo = true
 		error = ''
 		try {
-			const match = await findYouTubeMatch(song)
-			if (!match) throw new Error(`Couldn't find an exact YouTube match for “${song.title}” by ${song.artist}.`)
-			const audio = await resolveYouTubeAudio(match)
-			player.playExternalTrack({ name: song.title, artist: song.artist, album: song.album, artwork: song.artwork, duration: match.video.lengthSeconds || song.duration / 1000, genre: song.genre, streamUrl: audio.url })
+			const audio = await findPlayableYouTubeAudio(song)
+			player.playExternalTrack({ name: song.title, artist: song.artist, album: song.album, artwork: song.artwork, duration: audio.video.lengthSeconds || song.duration / 1000, genre: song.genre, streamUrl: audio.url })
 		} catch (cause) {
 			error = cause instanceof Error ? cause.message : 'Could not play this song from YouTube.'
 		} finally {
