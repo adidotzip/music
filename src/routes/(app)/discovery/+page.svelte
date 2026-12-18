@@ -69,12 +69,30 @@
 	}
 
 	const normalizeAudiusTrack = (track: AudiusTrack): DiscoveryTrack | null => {
-		const downloadable = track.is_downloadable === true || track.isDownloadable === true || track.downloadable === true
-		if (!track.id || !downloadable || track.is_streamable === false || track.is_download_gated === true || track.access?.stream === false || track.access?.download === false) return null
+		const downloadable =
+			track.is_downloadable === true ||
+			track.isDownloadable === true ||
+			track.downloadable === true
+		if (
+			!track.id ||
+			!downloadable ||
+			track.is_streamable === false ||
+			track.is_download_gated === true ||
+			track.access?.stream === false ||
+			track.access?.download === false
+		) {
+			return null
+		}
 		const name = String(track.title || '').trim()
 		const artist = String(track.user?.name || '').trim()
 		if (!name || !artist) return null
-		const artwork = track.artwork?.['_1000x1000'] || track.artwork?.['1000x1000'] || track.artwork?.['_480x480'] || track.artwork?.['480x480'] || track.artwork?.['_150x150'] || track.artwork?.['150x150']
+		const artwork =
+			track.artwork?.['_1000x1000'] ||
+			track.artwork?.['1000x1000'] ||
+			track.artwork?.['_480x480'] ||
+			track.artwork?.['480x480'] ||
+			track.artwork?.['_150x150'] ||
+			track.artwork?.['150x150']
 		return {
 			id: String(track.id),
 			source: 'audius',
@@ -91,7 +109,11 @@
 	}
 
 	const searchAudius = async (term: string): Promise<DiscoveryTrack[]> => {
-		const params = new URLSearchParams({ query: term, limit: '24', only_downloadable: 'true' })
+		const params = new URLSearchParams({
+			query: term,
+			limit: '24',
+			only_downloadable: 'true',
+		})
 		const response = await fetch(`${API}/tracks/search?${params}`)
 		if (!response.ok) throw new Error('Audius search is temporarily unavailable.')
 		const data = (await response.json()) as { data?: AudiusTrack[] }
@@ -235,7 +257,7 @@
 				const db = await getDatabase()
 				const saved = await db.getFromIndex('tracks', 'uuid', discoveryTrackUuid(track))
 				if (saved) player.playFrom(0, [saved.id])
-			} catch (error) {
+			} catch {
 				errorMessage = 'Could not open this track from your library.'
 			}
 			return
@@ -251,20 +273,29 @@
 
 <svelte:head>
 	<title>Discover • Adi Music</title>
-	<meta name="description" content="Discover music from independent artists, explore trending tracks and save music for offline listening." />
+	<meta
+		name="description"
+		content="Discover music from independent artists, explore trending tracks and save music for offline listening."
+	/>
 </svelte:head>
 
 <LibraryNavigation variant="rail" activeSlug="discovery" layoutMode="list" isWideLayout={false} />
 
-<main class="mx-auto flex w-full max-w-(--app-max-content-width) grow flex-col px-4 pt-(--safe-area-inset-top) pb-[calc(var(--bottom-overlay-height)+2rem)] sm:pl-24 sm:pr-8">
+<main
+	class="mx-auto flex w-full max-w-(--app-max-content-width) grow flex-col px-4 pt-(--safe-area-inset-top) pb-[calc(var(--bottom-overlay-height)+2rem)] sm:pl-24 sm:pr-8"
+>
 	<header class="mb-8 flex flex-col gap-6 pt-4 sm:pt-8">
 		<div class="max-w-3xl">
 			<div class="mb-3 flex items-center gap-2 text-label-md font-semibold uppercase tracking-[0.18em] text-primary">
 				<Icon type="compass" class="size-4" />
 				<span>Adi Music / Discovery</span>
 			</div>
-			<h1 class="text-display-small font-semibold tracking-tight text-onSurface sm:text-display-medium">Discover something new.</h1>
-			<p class="mt-3 max-w-2xl text-body-lg text-onSurfaceVariant">Fresh sounds, independent artists and tracks worth keeping. Find your next repeat.</p>
+			<h1 class="text-display-small font-semibold tracking-tight text-onSurface sm:text-display-medium">
+				Discover something new.
+			</h1>
+			<p class="mt-3 max-w-2xl text-body-lg text-onSurfaceVariant">
+				Fresh sounds, independent artists and tracks worth keeping. Find your next repeat.
+			</p>
 		</div>
 
 		<div class="w-full max-w-2xl">
@@ -392,7 +423,9 @@
 					{/each}
 				</div>
 			{:else if errorMessage}
-				<div class="rounded-3xl border border-outlineVariant/50 bg-surfaceContainerLow px-5 py-6 text-body-md text-onSurfaceVariant">{errorMessage}</div>
+				<div class="rounded-3xl border border-outlineVariant/50 bg-surfaceContainerLow px-5 py-6 text-body-md text-onSurfaceVariant">
+				{errorMessage}
+			</div>
 			{/if}
 		</section>
 	{/if}
