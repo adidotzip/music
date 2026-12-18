@@ -55,7 +55,7 @@ export class PlayerStore {
 
 	readonly #controller: PlaybackController
 	#removeDatabaseListener: (() => void) | undefined
-	#externalTrack: (Track & { streamUrl: string; artworkUrl: string }) | null = null
+	#externalTrack: (Track & { youtubeVideoId: string; artworkUrl: string }) | null = null
 
 	repeat: PlayerRepeat = $state('none')
 	muted = $state(false)
@@ -76,6 +76,9 @@ export class PlayerStore {
 	}
 	get loading() {
 		return this.#controller.loading
+	}
+	get youtubeVideoId(): string | null {
+		return this.#externalTrack?.id === this.#queue.current?.trackId ? this.#externalTrack.youtubeVideoId : null
 	}
 	get canTogglePlay(): boolean {
 		return this.playing || this.#queue.current !== null || this.#queue.peekNext(false) !== null
@@ -206,7 +209,7 @@ export class PlayerStore {
 	#createPlaybackController() {
 		const trackLoader: TrackLoader = async (trackId, reason) => {
 			if (this.#externalTrack?.id === trackId) {
-				return { status: 'stream', url: this.#externalTrack.streamUrl, codec: 'mp4a', duration: this.#externalTrack.duration / 1000 }
+				return { status: 'youtube', videoId: this.#externalTrack.youtubeVideoId, duration: this.#externalTrack.duration / 1000 }
 			}
 			const track = await getLibraryValue('tracks', trackId)
 
@@ -377,16 +380,16 @@ export class PlayerStore {
 		this.#beginEntryPlayback(this.#queue.playTrackId(id))
 	}
 
-	playExternalTrack = (track: { name: string; artist: string; album: string; artwork: string; duration: number; genre: string; streamUrl: string }): void => {
+	playExternalTrack = (track: { name: string; artist: string; album: string; artwork: string; duration: number; genre: string; videoId: string }): void => {
 		const id = -Date.now()
 		const external = {
 			id, name: track.name, album: track.album, artists: [track.artist], year: '',
 			duration: Math.max(0, track.duration * 1000), genre: [track.genre],
 			trackNo: 0, trackOf: 0, discNo: 0, discOf: 0, uuid: `stream:${id}`,
-			file: new File([], `${track.name}.m4a`), scannedAt: Date.now(),
-			fileName: `${track.name}.m4a`, directory: LEGACY_NO_NATIVE_DIRECTORY,
-			format: { codec: 'M4A' }, metadataVersion: 2,
-			streamUrl: track.streamUrl, artworkUrl: track.artwork,
+			file: new File([], `${track.name}.mp4`), scannedAt: Date.now(),
+			fileName: `${track.name}.mp4`, directory: LEGACY_NO_NATIVE_DIRECTORY,
+			format: { codec: 'MP4' }, metadataVersion: 2,
+			youtubeVideoId: track.videoId, artworkUrl: track.artwork,
 		} as unknown as Track & { streamUrl: string; artworkUrl: string }
 		this.#externalTrack = external
 		this.#beginEntryPlayback(this.#queue.setSource([id], 0))
