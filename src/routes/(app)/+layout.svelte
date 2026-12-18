@@ -191,7 +191,7 @@
 {#if isDraggingAudio}
 	<div class="pointer-events-none fixed inset-0 z-50 grid place-items-center bg-surface/75 p-6 backdrop-blur-sm">
 		<div class="flex w-full max-w-md flex-col items-center gap-3 rounded-3xl border-2 border-dashed border-primary bg-surfaceContainerHigh px-8 py-12 text-center shadow-xl">
-			<Icon type="upload" class="size-12 text-primary" />
+			<Icon type="folder" class="size-12 text-primary" />
 			<div class="text-title-lg">Drop to add to your library</div>
 			<div class="text-body-md text-onSurfaceVariant">Audio files will be imported and saved in your local library.</div>
 		</div>
