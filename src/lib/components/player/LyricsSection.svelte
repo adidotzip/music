@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { onMount } from 'svelte'
 	import Icon from '#lib/components/icon/Icon.svelte'
+	import PlayerBackground from '#lib/components/player/PlayerBackground.svelte'
 	import { formatArtists } from '#lib/helpers/utils/text.ts'
 
 	const player = usePlayer()
@@ -179,7 +180,9 @@
 	})
 </script>
 
-<section class="flex h-full min-h-0 w-full flex-col overflow-hidden rounded-3xl">
+<section class="relative isolate flex h-full min-h-0 w-full flex-col overflow-hidden rounded-3xl">
+	<PlayerBackground class="z-0 opacity-90" />
+	<div class="relative z-1 flex h-full min-h-0 flex-col">
 	<div class="flex shrink-0 items-center gap-2 px-1 pb-3 text-title-md">
 		<Icon type="musicNote" class="size-5 text-primary" />
 		<span>{m.playerLyrics()}</span>
@@ -211,6 +214,7 @@
 			interpolate
 		></am-lyrics>
 	{/if}
+	</div>
 </section>
 
 <style lang="postcss">
