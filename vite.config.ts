@@ -120,7 +120,7 @@ export default defineConfig(async ({ command, isPreview }): Promise<UserConfig> 
 						'script-src': ['self', 'https://cdn.jsdelivr.net', ...i18n.importMapLoader.cspHashes],
 						'worker-src': ['self', 'blob:'],
 						'style-src': ['self', 'unsafe-inline'],
-						'img-src': ['self', 'blob:', 'https://artwork.m8tec.top', 'https://*.audius.co'],
+						'img-src': ['self', 'blob:', 'https://artwork.m8tec.top', 'https://*.audius.co', 'https://*.mzstatic.com', 'https://*.apple.com'],
 						'media-src': ['self', 'blob:', 'https://artwork.m8tec.top', 'https://*.mzstatic.com', 'https://mvod.itunes.apple.com', 'https://*.itunes.apple.com', 'https://*.apple.com', 'https://*.audius.co'],
 						'font-src': ['self'],
 						'connect-src': ['self', 'https://lyrics.adi.rest', 'https://artwork.m8tec.top', 'https://*.mzstatic.com', 'https://mvod.itunes.apple.com', 'https://*.itunes.apple.com', 'https://*.apple.com', 'https://cdn.jsdelivr.net', 'https://*.audius.co'],
