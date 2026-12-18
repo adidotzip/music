@@ -13,6 +13,7 @@
 	import type { AlbumData, ArtistData } from '#lib/library/get/value.ts'
 	import { createLibraryValueQuery } from '#lib/library/get/value-queries.ts'
 	import Artwork from '../Artwork.svelte'
+	import AnimatedArtwork from '../AnimatedArtwork.svelte'
 	import PlayPauseIcon from '../animated-icons/PlayPauseIcon.svelte'
 
 	export type LibraryGridItemType = 'albums' | 'artists'
@@ -176,11 +177,22 @@
 		data-sveltekit-replacestate={linkProps?.shouldReplace}
 	>
 		<div class="relative aspect-square w-full">
-			<Artwork
-				src={artworkSrc()}
-				fallbackIcon={type === 'albums' ? 'album' : 'person'}
-				class="absolute inset-0 w-full rounded-[inherit]"
-			/>
+			{#if type === 'albums' && item}
+				<AnimatedArtwork
+					artist={(item as AlbumData).artists.join(', ')}
+					album={(item as AlbumData).name}
+					src={artworkSrc()}
+					alt={(item as AlbumData).name}
+					fallbackIcon="album"
+					class="absolute inset-0 w-full rounded-[inherit]"
+				/>
+			{:else}
+				<Artwork
+					src={artworkSrc()}
+					fallbackIcon="person"
+					class="absolute inset-0 w-full rounded-[inherit]"
+				/>
+			{/if}
 		</div>
 
 		<div
