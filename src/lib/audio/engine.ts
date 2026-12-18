@@ -4,7 +4,7 @@ export const CURRENT_TIME_UPDATE_TIMEOUT_MS = 250
 
 export interface AudioEngineOptions {
 	audioGraph: AudioGraph
-	blob?: Blob
+	blob: Blob
 	src?: string
 	signal: AbortSignal
 	scheduleAt?: number
