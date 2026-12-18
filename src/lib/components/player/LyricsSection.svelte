@@ -2,8 +2,7 @@
 	import { onMount } from 'svelte'
 	import Icon from '#lib/components/icon/Icon.svelte'
 	import { formatArtists } from '#lib/helpers/utils/text.ts'
-	import type { Track } from '#lib/library/types.ts'
-
+	
 	const player = usePlayer()
 	const track = $derived(player.activeTrack)
 
@@ -65,7 +64,7 @@
 
 		const paragraphs = entries.map((entry, index) => {
 			const next = entries[index + 1]?.time
-			const end = Math.max(entry.time + 250, next ?? duration * 1000 || entry.time + 5000)
+			const end = Math.max(entry.time + 250, next ?? (duration * 1000 || entry.time + 5000))
 			return `<p begin="${(entry.time / 1000).toFixed(3)}s" end="${(end / 1000).toFixed(3)}s">${escapeXml(entry.text)}</p>`
 		})
 
@@ -185,7 +184,7 @@
 
 	{#if status === 'loading'}
 		<div class="grid min-h-0 flex-1 place-items-center text-body-md text-onSecondaryContainer">
-			<span>{m.settingsPreparingForScan()}</span>
+			<span>{m.playerLyricsLoading()}</span>
 		</div>
 	{:else if status === 'error'}
 		<div class="grid min-h-0 flex-1 place-items-center text-body-md text-onSecondaryContainer">
