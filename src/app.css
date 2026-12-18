@@ -62,7 +62,7 @@ html {
 	color: var(--color-onSurface);
 	font-family: var(--font-sans);
 	font-optical-sizing: auto;
-	color-scheme: light;
+	color-scheme: dark;
 	width: 100%;
 	overflow-y: scroll;
 	overflow-x: hidden;
@@ -80,10 +80,6 @@ html {
 	--app-header-height: calc(--spacing(16) + var(--safe-area-inset-top));
 	--app-max-content-width: --spacing(400);
 	--mktg-content-max-width: --spacing(300);
-}
-
-html.dark {
-	color-scheme: dark;
 }
 
 html,
