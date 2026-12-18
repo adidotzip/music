@@ -93,14 +93,16 @@
 	const search = async (term: string) => {
 		const clean = term.trim()
 		if (!clean) return
+		const searchTerm = clean.toLowerCase() === 'r&b' ? 'rhythm and blues' : clean
 		const current = ++requestId
 		query = clean
 		expanded = false
+		loadingTrending = false
 		loading = true
 		error = ''
 		videos = []
 		try {
-			const found = await fetchFromYoutube(clean)
+			const found = await fetchFromYoutube(searchTerm)
 			if (current !== requestId) return
 			videos = found
 			if (!found.length) error = 'No matching music videos found. Try a song title or artist.'
@@ -254,9 +256,6 @@
 								onclick={() => toggleSaved(video)}
 							>
 								<Icon type={isSaved(video) ? 'check' : 'libraryAdd'} class="size-5" />
-							</button>
-							<button class="grid size-9 place-items-center rounded-full text-onSurfaceVariant hover:bg-surfaceContainerHigh hover:text-onSurface" aria-label={isSaved(video) ? 'Remove saved song' : 'Save song'} onclick={() => toggleSaved(video)}>
-								<Icon type={isSaved(video) ? 'favorite' : 'favoriteOutline'} class="size-5" />
 							</button>
 						</div>
 					</article>
