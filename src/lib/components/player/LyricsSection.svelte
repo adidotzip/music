@@ -178,13 +178,10 @@
 	})
 </script>
 
-<section class="relative isolate flex h-full min-h-0 w-full flex-col overflow-hidden rounded-3xl">
-	<PlayerBackground class="z-0 opacity-90" />
+<section class="lyrics-panel relative isolate flex h-full min-h-0 w-full flex-col overflow-hidden rounded-3xl">
+	<PlayerBackground class="z-0 opacity-100" />
+	<div class="lyrics-scrim pointer-events-none absolute inset-0 z-0"></div>
 	<div class="relative z-1 flex h-full min-h-0 flex-col">
-		<div class="flex shrink-0 items-center gap-2 px-1 pb-3 text-title-md">
-			<Icon type="musicNote" class="size-5 text-primary" />
-			<span>{m.playerLyrics()}</span>
-		</div>
 
 		{#if status === 'loading' || (status === 'ready' && !componentReady)}
 			<div class="grid min-h-0 flex-1 place-items-center text-body-md text-onSecondaryContainer">
@@ -199,7 +196,7 @@
 				<span>{m.libraryNoResults()}</span>
 			</div>
 		{:else if plainLyrics}
-			<div class="min-h-0 flex-1 overflow-y-auto px-1 pb-4 text-headline-sm leading-relaxed whitespace-pre-line">
+			<div class="min-h-0 flex-1 overflow-y-auto px-2 pb-4 text-headline-sm leading-relaxed whitespace-pre-line">
 				{plainLyrics}
 			</div>
 		{:else if lyricsTtml}
@@ -218,12 +215,45 @@
 <style lang="postcss">
 	@reference '../../../app.css';
 
+	 .lyrics-panel {
+		background: color-mix(in srgb, var(--color-secondaryContainer) 34%, transparent);
+	}
+
+	.lyrics-scrim {
+		background: linear-gradient(
+			90deg,
+			color-mix(in srgb, var(--color-surface) 14%, transparent),
+			color-mix(in srgb, var(--color-surface) 38%, transparent)
+		);
+		backdrop-filter: blur(1px);
+	}
+
 	am-lyrics {
 		display: block;
 		width: 100%;
 		height: 100%;
 		min-height: 0;
 		color: var(--color-onSurface);
-		font-family: var(--font-sans);
+		font-family: 'Allo', var(--font-sans);
+		--am-lyrics-highlight-color: var(--color-onSurface);
+		--highlight-color: var(--color-onSurface);
+		--am-lyrics-highlight-surface: transparent;
+		--am-lyrics-highlight-radius: 0px;
+		--am-lyrics-inline-padding: 0px;
+		--lyplus-font-size-base: clamp(30px, 2.35vw, 48px);
+		--am-lyrics-wide-font-size: clamp(30px, 2.35vw, 48px);
+		--am-lyrics-line-height: 1.35;
+		--am-lyrics-line-spacing: clamp(18px, 1.6vw, 32px);
+		--am-lyrics-wide-line-spacing: clamp(18px, 1.6vw, 32px);
+		--am-lyrics-wide-selected-position: 20%;
+		--lyrics-scroll-padding-top: 20%;
+	}
+
+	@media (max-width: 900px) {
+		am-lyrics {
+			--lyplus-font-size-base: clamp(24px, 4vw, 32px);
+			--am-lyrics-compact-font-size: clamp(24px, 4vw, 32px);
+			--am-lyrics-compact-line-spacing: 20px;
+		}
 	}
 </style>
