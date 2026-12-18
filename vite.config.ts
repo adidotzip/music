@@ -118,7 +118,7 @@ export default defineConfig(async ({ command, isPreview }): Promise<UserConfig> 
 						'img-src': ['self', 'blob:'],
 						'media-src': ['self', 'blob:'],
 						'font-src': ['self'],
-						'connect-src': ['self', 'https://lrc.red'],
+						'connect-src': ['self', 'https://lyrics.adi.rest'],
 						'form-action': ['none'],
 						'manifest-src': ['self'],
 						'base-uri': ['none'],
