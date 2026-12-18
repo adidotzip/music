@@ -67,11 +67,14 @@
 		// Partial matches are what allowed unrelated videos into the results.
 		if (!tokens.every((token) => searchable.has(token))) return false
 
-		// For multi-word searches, require the result to identify both a title and an artist.
+		// Artist-only and title-only searches are valid. Combined searches must match both.
 		if (tokens.length > 1) {
-			const titleMatches = tokens.filter((token) => titleWords.has(token)).length
-			const artistMatches = tokens.filter((token) => new Set(author.split(' ')).has(token)).length
-			if (titleMatches === 0 || artistMatches === 0) return false
+			const authorWords = new Set(author.split(' '))
+			const allInTitle = tokens.every((token) => titleWords.has(token))
+			const allInAuthor = tokens.every((token) => authorWords.has(token))
+			const splitAcrossBoth = tokens.some((token) => titleWords.has(token)) &&
+				tokens.some((token) => authorWords.has(token))
+			if (!allInTitle && !allInAuthor && !splitAcrossBoth) return false
 		}
 		return true
 	}
