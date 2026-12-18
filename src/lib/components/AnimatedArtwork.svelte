@@ -1,0 +1,117 @@
+<script lang="ts">
+	import { getAnimatedArtwork } from '#lib/helpers/animated-artwork.ts'
+	import Artwork from './Artwork.svelte'
+	import type { IconType } from './icon/Icon.svelte'
+
+	interface Props {
+		artist?: string
+		album?: string
+		title?: string
+		src?: string
+		alt?: string
+		fallbackIcon?: IconType | false
+		class?: ClassValue
+		children?: Snippet
+	}
+
+	interface HlsInstance {
+		loadSource(source: string): void
+		attachMedia(media: HTMLVideoElement): void
+		destroy(): void
+	}
+
+	interface HlsConstructor {
+		new (): HlsInstance
+		isSupported(): boolean
+	}
+
+	interface WindowWithHls extends Window {
+		Hls?: HlsConstructor
+	}
+
+	const { artist, album, title, src, alt, fallbackIcon, class: className, children }: Props = $props()
+	let videoElement: HTMLVideoElement
+	let animatedArtwork = $state(false)
+	let hlsInstance: HlsInstance | undefined
+	let hlsLoader: Promise<HlsConstructor | undefined> | undefined
+
+	const loadHls = async (): Promise<HlsConstructor | undefined> => {
+		const target = window as WindowWithHls
+		if (target.Hls) return target.Hls
+
+		hlsLoader ??= new Promise((resolve) => {
+			const script = document.createElement('script')
+			script.src = 'https://cdn.jsdelivr.net/npm/hls.js@1.6.15/dist/hls.min.js'
+			script.async = true
+			script.onload = () => resolve(target.Hls)
+			script.onerror = () => resolve(undefined)
+			document.head.append(script)
+		})
+		return hlsLoader
+	}
+
+	$effect(() => {
+		const currentArtist = artist?.trim()
+		const currentAlbum = album?.trim()
+		const currentTitle = title?.trim()
+		let cancelled = false
+
+		animatedArtwork = false
+		videoElement?.pause()
+		videoElement?.removeAttribute('src')
+		videoElement?.load()
+		hlsInstance?.destroy()
+		hlsInstance = undefined
+
+		if (!currentArtist || !currentAlbum || currentAlbum.startsWith('~')) return
+
+		void (async () => {
+			try {
+				const result = await getAnimatedArtwork(currentArtist, currentAlbum, currentTitle)
+				if (cancelled || !result || !videoElement) return
+
+				const video = videoElement
+				if (video.canPlayType('application/vnd.apple.mpegurl')) {
+					video.src = result.url
+				} else {
+					const Hls = await loadHls()
+					if (cancelled || !Hls?.isSupported()) return
+					const instance = new Hls()
+					instance.loadSource(result.url)
+					instance.attachMedia(video)
+					hlsInstance = instance
+				}
+
+				if (cancelled) return
+				await video.play()
+				if (!cancelled) animatedArtwork = true
+			} catch {
+				if (!cancelled) animatedArtwork = false
+			}
+		})()
+
+		return () => {
+			cancelled = true
+			hlsInstance?.destroy()
+			hlsInstance = undefined
+			videoElement?.pause()
+		}
+	})
+</script>
+
+<div class={['relative overflow-hidden', className]}>
+	<Artwork {src} {alt} {fallbackIcon} class="size-full">
+		<video
+			bind:this={videoElement}
+			class={['absolute inset-0 size-full object-cover transition-opacity duration-300', animatedArtwork ? 'opacity-100' : 'opacity-0']}
+			muted
+			loop
+			playsinline
+			preload="none"
+			aria-hidden="true"
+		/>
+		{#if children}
+			{@render children()}
+		{/if}
+	</Artwork>
+</div>
