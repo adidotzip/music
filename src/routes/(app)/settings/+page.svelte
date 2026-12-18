@@ -34,7 +34,6 @@
 
 	const directories = $derived(data.directoriesQuery.value)
 
-
 	const motionOptions: { name: string; value: AppMotionOption }[] = [
 		{
 			name: m.settingsMotionAuto(),
@@ -61,7 +60,6 @@
 		{ name: 'ZH-CN 简体中文', value: 'zh-CN' },
 		{ name: 'ZH-TW 繁體中文', value: 'zh-TW' },
 	]
-
 
 	// We debounce state updates, because some DB operations can be very fast.
 	// This prevents UI from flickering
@@ -152,9 +150,9 @@
 						bind:value={
 							() => mainStore.customThemePaletteHex ?? '#000000',
 							(value) => {
-							mainStore.pickColorFromArtwork = false
-							mainStore.customThemePaletteHex = value
-						}
+				mainStore.pickColorFromArtwork = false
+				mainStore.customThemePaletteHex = value
+			}
 						}
 						class="pointer-events-none! absolute inset-0 size-full appearance-none opacity-0"
 					>
