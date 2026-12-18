@@ -144,7 +144,7 @@ const normalize = (value: string) => value.toLowerCase().replace(/\(.*?\)|\[.*?\
 
 <svelte:head>
 	<title>Discover • Adi Music</title>
-	<meta name="description" content="Find your next favourite song on YouTube." />
+	<meta name="description" content="Discover songs from the iTunes catalog." />
 </svelte:head>
 
 <LibraryNavigation variant="rail" activeSlug="discovery" layoutMode="list" isWideLayout={false} />
@@ -169,13 +169,13 @@ const normalize = (value: string) => value.toLowerCase().replace(/\(.*?\)|\[.*?\
 		</div>
 	</header>
 
-	{#if activeVideo}
+	{#if activeSong}
 		<section class="mb-8 overflow-hidden rounded-3xl bg-surfaceContainerLow" aria-label="Now playing">
-			<div class="aspect-video w-full bg-black">
+			<div class="flex min-h-20 items-center bg-surfaceContainerHigh px-4">
 				<iframe
 					class="h-full w-full"
-					src={`https://www.youtube-nocookie.com/embed/${encodeURIComponent(activeVideo.videoId)}?autoplay=1&rel=0&playsinline=1`}
-					title={activeVideo.title}
+					src={`${encodeURIComponent(activeSong.previewUrl)}?autoplay=1&rel=0&playsinline=1`}
+					title={activeSong.title}
 					allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
 					referrerpolicy="strict-origin-when-cross-origin"
 					allowfullscreen
@@ -183,16 +183,16 @@ const normalize = (value: string) => value.toLowerCase().replace(/\(.*?\)|\[.*?\
 			</div>
 			<div class="flex flex-wrap items-center justify-between gap-3 p-4 sm:p-5">
 				<div class="min-w-0">
-					<p class="truncate text-title-md font-semibold text-onSurface">{activeVideo.title}</p>
-					<p class="mt-1 truncate text-body-sm text-onSurfaceVariant">{activeVideo.artist}</p>
+					<p class="truncate text-title-md font-semibold text-onSurface">{activeSong.title}</p>
+					<p class="mt-1 truncate text-body-sm text-onSurfaceVariant">{activeSong.artist}</p>
 				</div>
 				<div class="flex items-center gap-2">
-					<Button kind="outlined" onclick={() => toggleSaved(activeVideo!)}>
-						<Icon type={isSaved(activeVideo) ? 'check' : 'favoriteOutline'} class="size-4" />
-						{isSaved(activeVideo) ? 'Saved' : 'Save'}
+					<Button kind="outlined" onclick={() => toggleSaved(activeSong!)}>
+						<Icon type={isSaved(activeSong) ? 'check' : 'favoriteOutline'} class="size-4" />
+						{isSaved(activeSong) ? 'Saved' : 'Save'}
 					</Button>
-					<a class="rounded-full px-4 py-2 text-label-md text-onSurfaceVariant hover:bg-surfaceContainerHigh" href={`https://www.youtube.com/watch?v=${activeVideo.videoId}`} target="_blank" rel="noreferrer">YouTube <Icon type="openInNew" class="inline size-3.5" /></a>
-					<Button kind="toned" onclick={() => (activeVideo = null)}><Icon type="close" class="size-4" /></Button>
+					<a class="rounded-full px-4 py-2 text-label-md text-onSurfaceVariant hover:bg-surfaceContainerHigh" href={`${activeSong.previewUrl}`} target="_blank" rel="noreferrer"></a>
+					<Button kind="toned" onclick={() => (activeSong = null)}><Icon type="close" class="size-4" /></Button>
 				</div>
 			</div>
 		</section>
@@ -202,7 +202,7 @@ const normalize = (value: string) => value.toLowerCase().replace(/\(.*?\)|\[.*?\
 		<div class="mb-3 flex items-center justify-between gap-3">
 			<div>
 				<h2 id="music-heading" class="text-title-lg font-semibold text-onSurface">{query ? `Results for “${query}”` : 'Popular songs'}</h2>
-				<p class="mt-0.5 text-body-sm text-onSurfaceVariant">{source ? `Song details by Apple · playback via YouTube (${source})` : 'Song details and artwork from Apple'}</p>
+				<p class="mt-0.5 text-body-sm text-onSurfaceVariant">{source ? `Song details by Apple · song preview (${source})` : 'Song details and artwork from Apple'}</p>
 			</div>
 			{#if query}
 				<button class="text-label-md text-primary" onclick={() => { query = ''; void loadTrending() }}>Clear</button>
@@ -225,22 +225,22 @@ const normalize = (value: string) => value.toLowerCase().replace(/\(.*?\)|\[.*?\
 			<div class="grid gap-x-5 gap-y-3 sm:grid-cols-2 xl:grid-cols-3">
 				{#each songs as song (song.trackId)}
 					<article class="group flex min-w-0 items-center gap-3 rounded-2xl p-2 transition-colors hover:bg-surfaceContainerLow">
-						<button class="relative size-20 shrink-0 overflow-hidden rounded-xl bg-surfaceContainerHigh text-left" aria-label={`Play ${song.title}`} onclick={() => void play(song)}>
+						<button class="relative size-20 shrink-0 overflow-hidden rounded-xl bg-surfaceContainerHigh text-left" aria-label={`Play ${song.title}`} onclick={() => play(song)}>
 							<img src={song.artwork} alt="" loading="lazy" class="h-full w-full object-cover" />
 							<span class="absolute inset-0 grid place-items-center bg-black/0 text-white opacity-0 transition group-hover:bg-black/35 group-hover:opacity-100"><Icon type="play" class="size-7" /></span>
 							<span class="absolute bottom-1 right-1 rounded bg-black/75 px-1.5 py-0.5 text-[10px] font-medium text-white">{duration(song.duration)}</span>
 						</button>
 						<div class="min-w-0 flex-1">
-							<button class="block max-w-full text-left text-body-md font-medium leading-snug text-onSurface hover:underline" onclick={() => void play(song)}>{song.title}</button>
+							<button class="block max-w-full text-left text-body-md font-medium leading-snug text-onSurface hover:underline" onclick={() => play(song)}>{song.title}</button>
 							<p class="mt-1 truncate text-body-sm text-onSurfaceVariant">{song.artist}</p>
 							<p class="mt-1 text-label-sm text-onSurfaceVariant">{[song.album, song.year].filter(Boolean).join(' · ')}</p>
 						</div>
 						<div class="flex shrink-0 items-center gap-1">
 							<button
 								class="grid size-9 place-items-center rounded-full text-onSurfaceVariant hover:bg-surfaceContainerHigh hover:text-onSurface disabled:opacity-40"
-								aria-label={addedTrackIds.includes(song.trackId) ? 'Added to library' : 'Add preview to library'}
-								title={addedTrackIds.includes(song.trackId) ? 'Added to library' : song.previewUrl ? 'Add 30-second preview to library' : 'Preview unavailable'}
-								disabled={!song.previewUrl || addingTrackIds.includes(song.trackId) || addedTrackIds.includes(song.trackId)}
+								aria-label={addedTrackIds.includes(song.trackId) ? 'Available offline in library' : 'Download to library for offline listening'}
+								title={addedTrackIds.includes(song.trackId) ? 'Available offline in your library' : 'Download full track for offline listening'}
+								disabled={addingTrackIds.includes(song.trackId) || addedTrackIds.includes(song.trackId)}
 								onclick={() => void addToLibrary(song)}
 							>
 								{#if addingTrackIds.includes(song.trackId)}
@@ -259,7 +259,7 @@ const normalize = (value: string) => value.toLowerCase().replace(/\(.*?\)|\[.*?\
 		{:else if error}
 			<div class="rounded-2xl bg-surfaceContainerLow px-5 py-6">
 				<p class="text-body-md text-onSurface">{error}</p>
-				<p class="mt-1 text-body-sm text-onSurfaceVariant">Public YouTube search mirrors can occasionally be unavailable. Try again in a moment.</p>
+				<p class="mt-1 text-body-sm text-onSurfaceVariant">Try again in a moment.</p>
 			</div>
 		{/if}
 	</section>
@@ -273,7 +273,7 @@ const normalize = (value: string) => value.toLowerCase().replace(/\(.*?\)|\[.*?\
 			<div class="grid gap-x-5 gap-y-3 sm:grid-cols-2 xl:grid-cols-3">
 				{#each saved as song (song.trackId)}
 					<article class="flex min-w-0 items-center gap-3 rounded-2xl p-2">
-						<button class="size-16 shrink-0 overflow-hidden rounded-xl bg-surfaceContainerHigh" onclick={() => void play(song)} aria-label={`Play ${song.title}`}>
+						<button class="size-16 shrink-0 overflow-hidden rounded-xl bg-surfaceContainerHigh" onclick={() => play(song)} aria-label={`Play ${song.title}`}>
 							<img src={song.artwork} alt="" loading="lazy" class="h-full w-full object-cover" />
 						</button>
 						<div class="min-w-0 flex-1">
@@ -288,6 +288,6 @@ const normalize = (value: string) => value.toLowerCase().replace(/\(.*?\)|\[.*?\
 	{/if}
 
 	<p class="mt-8 border-t border-outlineVariant/40 pt-4 text-body-sm text-onSurfaceVariant">
-		Discovery lists songs from the iTunes catalog only. Playback uses a matching YouTube audio/video player. Add to Library imports the 30-second iTunes preview when one is available; it does not add the full track.
+		Discovery shows song metadata and artwork from iTunes. Offline downloads are matched against downloadable Audius tracks. Only exact title and artist matches are accepted.
 	</p>
 </main>
