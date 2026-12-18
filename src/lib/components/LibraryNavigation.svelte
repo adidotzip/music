@@ -45,24 +45,19 @@
 			href={resolve(`library/${item.slug}`)}
 			kind="blank"
 			tooltip={item.title}
-			class={['flex shrink-0 items-center justify-center', className]}
+			aria-current={item.slug === props.activeSlug ? 'page' : undefined}
+			class={['flex size-12 shrink-0 items-center justify-center rounded-full', className]}
 		>
 			<div
 				class={[
-					'flex items-center justify-center rounded-full px-4 py-1',
-					item.slug === props.activeSlug && 'bg-secondaryContainer text-onSecondaryContainer',
+					'flex size-10 items-center justify-center rounded-full transition-colors',
+					item.slug === props.activeSlug
+						? 'bg-secondaryContainer text-onSecondaryContainer'
+						: 'text-onSurfaceVariant',
 				]}
 			>
 				<Icon type={item.icon} />
 			</div>
-			<span
-				class={[
-					'text-label-sm leading-4',
-					item.slug === props.activeSlug ? 'text-onSurface' : 'text-onSurfaceVariant',
-				]}
-			>
-				{item.title}
-			</span>
 		</Button>
 	{/each}
 {/snippet}
@@ -72,11 +67,11 @@
 		<nav
 			aria-label="Library navigation"
 			class={[
-				'pointer-events-auto flex w-full items-stretch justify-around border-t border-onSurface/10 bg-surfaceContainer pb-(--safe-area-max-inset-bottom) sm:hidden active-view-regular:view-name-[bottom-bar]',
+				'pointer-events-auto mx-auto flex w-fit max-w-[calc(100vw-2rem)] items-center justify-center gap-1 rounded-full border border-outlineVariant/40 bg-surfaceContainer/95 p-1.5 shadow-lg backdrop-blur-xl sm:hidden active-view-regular:view-name-[bottom-bar]',
 				props.class,
 			]}
 		>
-			{@render items('h-16 min-w-0 flex-1 flex-col gap-1')}
+			{@render items('')}
 		</nav>
 	{/if}
 {:else if props.layoutMode !== 'details'}
