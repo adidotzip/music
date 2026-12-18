@@ -97,6 +97,8 @@
 	"play": "播放",
 
 	"player": "播放器",
+	"playerLyrics": "歌詞",
+	"playerLyricsLoading": "正在載入歌詞…",
 	"playerAddToQueue": "新增到佇列",
 	"playerAudio": "音訊",
 	"playerAudioErrorLoadError": "無法載入\"{name}\"的音訊",
