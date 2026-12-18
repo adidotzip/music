@@ -2,12 +2,13 @@
 	import { resolve } from '$app/paths'
 	import { isMobile } from '#lib/helpers/utils/ua.ts'
 	import type { LibraryStoreName } from '#lib/library/types.ts'
-	type NavigationSlug = LibraryStoreName | 'discovery'
 	import Button from './Button.svelte'
 	import IconButton from './IconButton.svelte'
 	import type { IconType } from './icon/Icon.svelte'
 	import Icon from './icon/Icon.svelte'
 	import type { LayoutMode } from './ListDetailsLayout.svelte'
+
+	type NavigationSlug = LibraryStoreName | 'discovery'
 
 	type Props = {
 		class?: ClassValue
