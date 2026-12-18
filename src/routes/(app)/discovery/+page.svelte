@@ -41,7 +41,7 @@
 		previewOnly: boolean
 	}
 
-	const API = 'https://discoveryprovider.audius.co/v1'
+	const API = 'https://api.audius.co/v1'
 	const suggestions = ['Afrobeats', 'Electronic', 'Indie pop', 'Hip-hop', 'Jazz', 'Ambient']
 	const genres = ['Afrobeats', 'Electronic', 'Hip-hop', 'Indie', 'House', 'Jazz', 'R&B', 'Ambient']
 	const player = usePlayer()
