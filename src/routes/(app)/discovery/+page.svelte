@@ -112,15 +112,18 @@
 		if (!response.ok) throw new Error('Search is temporarily unavailable.')
 		const data = (await response.json()) as { results?: AppleTrack[] }
 		return (Array.isArray(data.results) ? data.results : [])
-			.filter((track: AppleTrack) => track.previewUrl && track.trackName && track.artistName)
-			.map((track: AppleTrack): DiscoveryTrack => ({
+			.filter(
+				(track): track is AppleTrack & { trackId: number; trackName: string; artistName: string; previewUrl: string } =>
+					Boolean(track.trackId && track.previewUrl && track.trackName && track.artistName),
+			)
+			.map((track): DiscoveryTrack => ({
 				id: String(track.trackId),
 				source: 'apple',
 				name: track.trackName,
 				artist: track.artistName,
 				album: track.collectionName || '',
 				genre: track.primaryGenreName || '',
-				duration: Math.round((Number(track.trackTimeMillis) || 0) / 1000),
+				duration: 30,
 				artwork: String(track.artworkUrl100 || '').replace('100x100', '600x600'),
 				downloadUrl: track.previewUrl,
 				extension: 'm4a',
@@ -141,10 +144,10 @@
 	const loadTrending = async () => {
 		loadingTrending = true
 		try {
-			const params = new URLSearchParams({ time: 'week', limit: '18' })
+			const params = new URLSearchParams({ time: 'week', limit: '18', only_downloadable: 'true' })
 			const response = await fetch(`${API}/tracks/trending?${params}`)
 			if (!response.ok) throw new Error('Trending tracks are unavailable.')
-			const data = await response.json()
+			const data = (await response.json()) as { data?: AudiusTrack[] }
 			trending = (Array.isArray(data.data) ? data.data : [])
 				.map(normalizeAudiusTrack)
 				.filter((track: DiscoveryTrack | null): track is DiscoveryTrack => track !== null)
