@@ -105,13 +105,8 @@
 			const params = new URLSearchParams({
 				track: activeTrack.name,
 				artist: formatArtists(activeTrack.artists),
-				duration: String(Math.round(activeTrack.duration)),
 				prefer: 'word',
 			})
-			if (activeTrack.album && !activeTrack.album.startsWith('~')) {
-				params.set('album', activeTrack.album)
-			}
-
 			const response = await fetch(`https://lyrics.adi.rest/api/lyrics?${params}`, {
 				signal: controller.signal,
 			})
