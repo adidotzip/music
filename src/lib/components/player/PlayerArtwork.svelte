@@ -102,7 +102,6 @@
 <div class={['relative overflow-hidden', props.class]}>
 	<Artwork
 		src={player.artworkSrc}
-		fallbackIcon={fallbackIcon ?? (player.activeTrack ? undefined : false)}
 		alt={player.activeTrack?.name}
 		fallbackIcon={player.activeTrack ? undefined : false}
 		noFallbackBg
