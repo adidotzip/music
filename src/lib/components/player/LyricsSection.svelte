@@ -12,56 +12,147 @@
 		songTitle: string
 		songArtist: string
 		songAlbum?: string
-		songDuration?: number
-		query: string
+		songDurationMs?: number
+		ttml: string
+	}
+
+	type LyricsResponse = {
+		found?: boolean
+		lyrics?: {
+			track?: string
+			artist?: string
+			plainLyrics?: string | null
+			syncedLyrics?: string | null
+			ttml?: string | null
+			provider?: string
+			syncLevel?: string
+		} | null
+		sources?: string[]
+		providerStatuses?: Array<{ provider: string; status?: string; ok?: boolean }>
 	}
 
 	let lyricsElement = $state<LyricsElement | null>(null)
 	let componentReady = $state(false)
+	let lyricsData = $state<LyricsResponse | null>(null)
+	let loading = $state(false)
+	let error = $state(false)
 
 	onMount(() => {
 		let active = true
 		void import('@uimaxbai/am-lyrics/am-lyrics.js').then(() => {
 			if (active) componentReady = true
-		}).catch((error: unknown) => {
-			console.error('The bundled lyrics renderer could not be loaded:', error)
+		}).catch((cause: unknown) => {
+			console.error('The bundled lyrics renderer could not be loaded:', cause)
+			error = true
 		})
+		return () => { active = false }
+	})
 
-		return () => {
-			active = false
+	function escapeXml(value: string) {
+		return value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+			.replace(/"/g, '&quot;').replace(/'/g, '&apos;')
+	}
+
+	function timeToTtml(milliseconds: number) {
+		const ms = Math.max(0, Math.floor(milliseconds))
+		const hours = Math.floor(ms / 3600000)
+		const minutes = Math.floor((ms % 3600000) / 60000)
+		const seconds = ((ms % 60000) / 1000).toFixed(3).padStart(6, '0')
+		return `${String(hours).padStart(2, '0')}:${String(minutes).padStart(2, '0')}:${seconds}`
+	}
+
+	function toTtml(lyrics: NonNullable<LyricsResponse['lyrics']>, durationMs: number) {
+		if (lyrics.ttml) return lyrics.ttml
+		const lrc = lyrics.syncedLyrics
+		if (lrc) {
+			const lines = [...lrc.matchAll(/^\s*\[(\d{1,2}):(\d{2})(?:[.:](\d{1,3}))?\]\s*(.*)$/gm)]
+				.map(match => ({
+					time: (Number(match[1]) * 60 + Number(match[2])) * 1000 +
+						Number((match[3] || '0').padEnd(3, '0').slice(0, 3)),
+					text: match[4].trim()
+				})).filter(line => line.text)
+			if (lines.length) return `<tt xmlns="http://www.w3.org/ns/ttml"><body><div>${lines.map((line, index) =>
+				`<p begin="${timeToTtml(line.time)}" end="${timeToTtml(lines[index + 1]?.time ?? durationMs)}">${escapeXml(line.text)}</p>`
+				).join('')}</div></body></tt>`
 		}
+		const plain = lyrics.plainLyrics?.trim()
+		if (!plain) return ''
+		const lines = plain.split(/\r?\n/).map(line => line.trim()).filter(Boolean)
+		const interval = Math.max(2500, durationMs / Math.max(lines.length, 1))
+		return `<tt xmlns="http://www.w3.org/ns/ttml"><body><div>${lines.map((line, index) =>
+			`<p begin="${timeToTtml(index * interval)}" end="${timeToTtml((index + 1) * interval)}">${escapeXml(line)}</p>`
+		).join('')}</div></body></tt>`
+	}
+
+	$effect(() => {
+		const activeTrack = track
+		if (!activeTrack) {
+			lyricsData = null
+			return
+		}
+
+		let cancelled = false
+		const params = new URLSearchParams({
+			track: activeTrack.name,
+			artist: formatArtists(activeTrack.artists),
+			prefer: 'word'
+		})
+		if (activeTrack.album && !activeTrack.album.startsWith('~')) params.set('album', activeTrack.album)
+		if (activeTrack.duration > 0) params.set('duration', String(Math.round(activeTrack.duration)))
+
+		loading = true
+		error = false
+		lyricsData = null
+		fetch(`https://lyrics.adi.rest/api/lyrics?${params.toString()}`)
+			.then(async response => {
+				if (!response.ok) throw new Error(`Lyrics API returned ${response.status}`)
+				return await response.json() as LyricsResponse
+			})
+			.then(data => {
+				if (!cancelled) {
+					lyricsData = data
+					if (!data.found || !data.lyrics) error = true
+				}
+			})
+			.catch((cause: unknown) => {
+				if (!cancelled) {
+					console.error('Lyrics provider search failed:', cause)
+					error = true
+				}
+			})
+			.finally(() => { if (!cancelled) loading = false })
+
+		return () => { cancelled = true }
 	})
 
 	$effect(() => {
 		const element = lyricsElement
 		const activeTrack = track
+		const data = lyricsData?.lyrics
 		const currentTime = player.currentTime
 		const playing = player.playing
+		if (!element || !activeTrack || !data) return
 
-		if (!element || !activeTrack) return
-
-		const artist = formatArtists(activeTrack.artists)
+		const ttml = toTtml(data, activeTrack.duration * 1000)
 		element.songTitle = activeTrack.name
-		element.songArtist = artist
+		element.songArtist = formatArtists(activeTrack.artists)
 		element.songAlbum = activeTrack.album
-		element.songDuration = activeTrack.duration * 1000
-		element.query = `${activeTrack.name} ${artist}`
+		element.songDurationMs = activeTrack.duration * 1000
 		element.duration = activeTrack.duration * 1000
 		element.currentTime = currentTime * 1000
 		element.paused = !playing
+		element.ttml = ttml
 	})
 
 	$effect(() => {
 		const element = lyricsElement
 		if (!element) return
-
 		const handleLineClick = (event: Event) => {
 			const timestamp = (event as CustomEvent<{ timestamp?: number }>).detail?.timestamp
 			if (typeof timestamp !== 'number' || !Number.isFinite(timestamp)) return
 			player.seek(timestamp / 1000)
 			if (!player.playing) player.play()
 		}
-
 		element.addEventListener('line-click', handleLineClick)
 		return () => element.removeEventListener('line-click', handleLineClick)
 	})
@@ -72,26 +163,36 @@
 		<div class="grid min-h-0 flex-1 place-items-center text-body-md text-onSecondaryContainer">
 			<span>{m.libraryNoResults()}</span>
 		</div>
-	{:else if !componentReady}
+	{:else if loading || !componentReady}
 		<div class="grid min-h-0 flex-1 place-items-center text-body-md text-onSecondaryContainer">
 			<span>{m.playerLyricsLoading()}</span>
 		</div>
+	{:else if error || !lyricsData?.lyrics}
+		<div class="grid min-h-0 flex-1 place-items-center text-body-md text-onSecondaryContainer">
+			<span>{m.playerLyricsNotFound()}</span>
+		</div>
 	{:else}
-		<am-lyrics
-			bind:this={lyricsElement}
-			class="block min-h-0 flex-1 overflow-hidden"
-			song-title={track.name}
-			song-artist={formatArtists(track.artists)}
-			song-album={track.album}
-			song-duration={track.duration * 1000}
-			query={`${track.name} ${formatArtists(track.artists)}`}
-			current-time={player.currentTime * 1000}
-			duration={track.duration * 1000}
-			highlight-color="var(--color-primary)"
-			font-family="var(--font-sans)"
-			autoscroll
-			interpolate
-		></am-lyrics>
+		<div class="relative min-h-0 flex-1">
+			<am-lyrics
+				bind:this={lyricsElement}
+				class="block size-full overflow-hidden"
+				ttml={toTtml(lyricsData.lyrics, track.duration * 1000)}
+				song-title={track.name}
+				song-artist={formatArtists(track.artists)}
+				current-time={player.currentTime * 1000}
+				duration={track.duration * 1000}
+				paused={!player.playing}
+				highlight-color="var(--color-primary)"
+				font-family="var(--font-sans)"
+				autoscroll
+				interpolate
+			></am-lyrics>
+			{#if lyricsData.sources?.length}
+				<div class="pointer-events-none absolute bottom-2 right-3 z-10 text-label-sm text-onSurface/60">
+					{lyricsData.sources.join(' · ')}
+				</div>
+			{/if}
+		</div>
 	{/if}
 </section>
 
