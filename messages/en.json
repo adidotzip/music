@@ -98,6 +98,8 @@
 	"play": "Play",
 
 	"player": "Player",
+	"playerLyrics": "Lyrics",
+	"playerLyricsLoading": "Loading lyrics…",
 	"playerAddToQueue": "Add to queue",
 	"playerAudio": "Audio",
 	"playerAudioErrorLoadError": "Failed to load audio for \"{name}\"",
