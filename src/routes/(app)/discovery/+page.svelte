@@ -16,6 +16,7 @@
 		genre: string
 		year: string
 		trackUrl?: string
+		previewUrl?: string
 	}
 
 	const GENRES = ['Afrobeats', 'R&B', 'Hip-hop', 'Pop', 'Indie', 'Electronic', 'Jazz', 'Lo-fi']
@@ -31,8 +32,6 @@
 	let error = $state('')
 	let addingTrackIds = $state<number[]>([])
 	let addedTrackIds = $state<number[]>([])
-	let addingTrackIds = $state<number[]>([])
-	let addedTrackIds = $state<number[]>([])
 	let requestId = 0
 
 	const duration = (milliseconds = 0) => {
@@ -41,9 +40,9 @@
 		return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, '0')}`
 	}
 
-const normalize = (value: string) => value.toLowerCase().replace(/\(.*?\)|\[.*?\]/g, '').replace(/[^a-z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim()
+	const normalize = (value: string) => value.toLowerCase().replace(/\(.*?\)|\[.*?\]/g, '').replace(/[^a-z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim()
 
-		const fetchSongs = async (term: string) => {
+	const fetchSongs = async (term: string) => {
 		const params = new URLSearchParams({ term, entity: 'song', limit: '30', country: 'US' })
 		const response = await fetch(`https://itunes.apple.com/search?${params}`, {
 			headers: { Accept: 'application/json' },
@@ -172,14 +171,7 @@ const normalize = (value: string) => value.toLowerCase().replace(/\(.*?\)|\[.*?\
 	{#if activeSong}
 		<section class="mb-8 overflow-hidden rounded-3xl bg-surfaceContainerLow" aria-label="Now playing">
 			<div class="flex min-h-20 items-center bg-surfaceContainerHigh px-4">
-				<iframe
-					class="h-full w-full"
-					src={`${encodeURIComponent(activeSong.previewUrl)}?autoplay=1&rel=0&playsinline=1`}
-					title={activeSong.title}
-					allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
-					referrerpolicy="strict-origin-when-cross-origin"
-					allowfullscreen
-				></iframe>
+				<audio class="w-full" src={activeSong.previewUrl} controls autoplay></audio>
 			</div>
 			<div class="flex flex-wrap items-center justify-between gap-3 p-4 sm:p-5">
 				<div class="min-w-0">
@@ -191,7 +183,6 @@ const normalize = (value: string) => value.toLowerCase().replace(/\(.*?\)|\[.*?\
 						<Icon type={isSaved(activeSong) ? 'check' : 'favoriteOutline'} class="size-4" />
 						{isSaved(activeSong) ? 'Saved' : 'Save'}
 					</Button>
-					<a class="rounded-full px-4 py-2 text-label-md text-onSurfaceVariant hover:bg-surfaceContainerHigh" href={`${activeSong.previewUrl}`} target="_blank" rel="noreferrer"></a>
 					<Button kind="toned" onclick={() => (activeSong = null)}><Icon type="close" class="size-4" /></Button>
 				</div>
 			</div>
