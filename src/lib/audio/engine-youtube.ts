@@ -2,14 +2,14 @@ import { tick } from 'svelte'
 import type { AudioEngineImpl, AudioEngineOptions } from './engine.ts'
 
 interface YouTubePlayer {
-	playVideo(): void
-	pauseVideo(): void
-	seekTo(seconds: number, allowSeekAhead: boolean): void
-	getCurrentTime(): number
-	getDuration(): number
-	getPlayerState(): number
-	setPlaybackRate(rate: number): void
-	destroy(): void
+	playVideo: () => void
+	pauseVideo: () => void
+	seekTo: (seconds: number, allowSeekAhead: boolean) => void
+	getCurrentTime: () => number
+	getDuration: () => number
+	getPlayerState: () => number
+	setPlaybackRate: (rate: number) => void
+	destroy: () => void
 }
 interface YouTubeNamespace {
 	Player: new (element: HTMLElement, options: Record<string, unknown>) => YouTubePlayer
