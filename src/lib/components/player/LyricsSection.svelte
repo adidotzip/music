@@ -127,6 +127,16 @@
 
 
 	$effect(() => {
+		const root = lyricsElement?.shadowRoot
+		if (!root || root.querySelector('[data-player-lyrics-branding]')) return
+
+		const style = document.createElement('style')
+		style.dataset.playerLyricsBranding = 'true'
+		style.textContent = '.version-info { display: none !important; }'
+		root.append(style)
+	})
+
+	$effect(() => {
 		const element = lyricsElement
 		const activeTrack = track
 		const data = lyricsData?.lyrics
