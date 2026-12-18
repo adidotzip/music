@@ -103,25 +103,30 @@
 					return title.includes(expectedTitle)
 						&& (title.includes(expectedArtist) || author.includes(expectedArtist))
 				})
-				for (const video of candidates.slice(0, 3)) {
-					const detailsResponse = await fetch(`${instance}/api/v1/videos/${encodeURIComponent(video.videoId)}`, {
-						headers: { Accept: 'application/json' },
-						signal: AbortSignal.timeout(12000),
-					})
-					if (!detailsResponse.ok) throw new Error(`Audio source returned ${detailsResponse.status}`)
-					const details = await detailsResponse.json()
-					const formats = Array.isArray(details.adaptiveFormats) ? details.adaptiveFormats : []
-					const audioFormats = formats.filter((format: any) =>
-						typeof format.url === 'string'
-							&& String(format.type || '').toLowerCase().startsWith('audio/'),
-					)
-					const format = audioFormats.find((item: any) => String(item.type).toLowerCase().includes('audio/mp4'))
-						|| audioFormats.find((item: any) => String(item.type).toLowerCase().includes('audio/webm'))
-					if (!format) continue
-					return {
-						video,
-						url: format.url as string,
-						extension: String(format.type).toLowerCase().includes('audio/webm') ? 'webm' as const : 'm4a' as const,
+				for (const video of candidates.slice(0, 5)) {
+					try {
+						const detailsResponse = await fetch(`${instance}/api/v1/videos/${encodeURIComponent(video.videoId)}`, {
+							headers: { Accept: 'application/json' },
+							signal: AbortSignal.timeout(12000),
+						})
+						if (!detailsResponse.ok) throw new Error(`Audio source returned ${detailsResponse.status}`)
+						const details = await detailsResponse.json()
+						const formats = Array.isArray(details.adaptiveFormats) ? details.adaptiveFormats : []
+						const audioFormats = formats.filter((format: any) => {
+							const mimeType = String(format.type || format.mimeType || '').toLowerCase()
+							return typeof format.url === 'string' && mimeType.startsWith('audio/')
+						})
+						const format = audioFormats.find((item: any) => String(item.type || item.mimeType).toLowerCase().includes('audio/mp4'))
+							|| audioFormats.find((item: any) => String(item.type || item.mimeType).toLowerCase().includes('audio/webm'))
+						if (!format) continue
+						const mimeType = String(format.type || format.mimeType).toLowerCase()
+						return {
+							video,
+							url: format.url as string,
+							extension: mimeType.includes('audio/webm') ? 'webm' as const : 'm4a' as const,
+						}
+					} catch (cause) {
+						lastError = cause
 					}
 				}
 			} catch (cause) {
