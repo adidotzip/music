@@ -6,6 +6,7 @@ import {
 	CURRENT_METADATA_VERSION,
 	LEGACY_NO_NATIVE_DIRECTORY,
 	UNKNOWN_ITEM,
+	type ImageRecord,
 	type UnknownTrack,
 } from '#lib/library/types.ts'
 
@@ -20,6 +21,7 @@ export interface DiscoveryDownload {
 	artwork?: string
 	downloadUrl: string
 	extension: 'mp3' | 'm4a'
+	previewOnly?: boolean
 }
 
 const safeFilePart = (value: string): string =>
@@ -56,7 +58,7 @@ export const saveDiscoveryTrack = async (item: DiscoveryDownload): Promise<numbe
 		{ type: mimeType, lastModified: Date.now() },
 	)
 
-	let imageRecord
+	let imageRecord: ImageRecord | undefined
 	if (item.artwork) {
 		try {
 			const imageResponse = await fetch(item.artwork)
@@ -82,7 +84,7 @@ export const saveDiscoveryTrack = async (item: DiscoveryDownload): Promise<numbe
 		album: item.album || UNKNOWN_ITEM,
 		artists: artists.length > 0 ? artists : [UNKNOWN_ITEM],
 		year: UNKNOWN_ITEM,
-		duration: item.duration || 0,
+		duration: item.previewOnly ? 30 : item.duration || 0,
 		genre: item.genre ? [item.genre] : [],
 		trackNo: 0,
 		trackOf: 0,
