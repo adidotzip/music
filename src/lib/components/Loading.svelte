@@ -8,12 +8,10 @@
   width={size}
   height={size}
   viewBox="0 0 48 48"
-  class:container
-  class:center
-  role="progressbar"
-  class:container
+  class="loading-svg {className}"
   class:center={center}
-  class={className}
+  role="progressbar"
+  aria-label="Loading"
 >
   <path fill="currentColor">
     <animate
