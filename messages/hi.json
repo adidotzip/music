@@ -98,6 +98,8 @@
 	"play": "चलाएँ",
 
 	"player": "प्लेयर",
+	"playerLyrics": "गीत के बोल",
+	"playerLyricsLoading": "गीत के बोल लोड हो रहे हैं…",
 	"playerAddToQueue": "कतार में जोड़ें",
 	"playerAudio": "ऑडियो",
 	"playerAudioErrorLoadError": "\"{name}\" के लिए ऑडियो लोड करने में विफल",
