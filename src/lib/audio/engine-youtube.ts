@@ -120,7 +120,9 @@ export class YouTubeEngine implements AudioEngineImpl {
 
 	setState(state: number, states: YouTubeNamespace['PlayerState']): void {
 		this.#buffering = state === states.BUFFERING
-		if (state === states.PLAYING) this.#buffering = false
+		if (state === states.PLAYING) {
+			this.#buffering = false
+		}
 		if (state === states.ENDED) {
 			this.#ended = true
 			this.onEnded?.()
@@ -140,7 +142,9 @@ export class YouTubeEngine implements AudioEngineImpl {
 export const createYouTubeEngine = async (options: AudioEngineOptions & { videoId: string }) => {
 	await tick()
 	const host = document.getElementById('youtube-player-host')
-	if (!host) throw new Error('The YouTube player surface is not available.')
+	if (!host) {
+		throw new Error('The YouTube player surface is not available.')
+	}
 	const YT = await loadYouTubeAPI()
 	options.signal.throwIfAborted()
 
@@ -175,12 +179,17 @@ export const createYouTubeEngine = async (options: AudioEngineOptions & { videoI
 				resolve(engine)
 			},
 			onStateChange: (event: { data: number }) => {
-				if (!engine || !window.YT) return
+				if (!(engine && window.YT)) {
+					return
+				}
 				engine.setState(event.data, window.YT.PlayerState)
 			},
 			onError: () => {
-				if (engine) engine.fail()
-				else reject(new Error('YouTube could not play this video.'))
+				if (engine) {
+					engine.fail()
+				} else {
+					reject(new Error('YouTube could not play this video.'))
+				}
 			},
 		},
 	})
