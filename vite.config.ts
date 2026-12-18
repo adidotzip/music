@@ -116,7 +116,7 @@ export default defineConfig(async ({ command, isPreview }): Promise<UserConfig> 
 						'script-src': ['self', 'https://cdn.jsdelivr.net', ...i18n.importMapLoader.cspHashes],
 						'style-src': ['self', 'unsafe-inline'],
 						'img-src': ['self', 'blob:', 'https://artwork.m8tec.top'],
-						'media-src': ['self', 'blob:', 'https://*.mzstatic.com'],
+						'media-src': ['self', 'blob:', 'https://artwork.m8tec.top', 'https://*.mzstatic.com'],
 						'font-src': ['self'],
 						'connect-src': ['self', 'https://lyrics.adi.rest', 'https://artwork.m8tec.top', 'https://*.mzstatic.com', 'https://cdn.jsdelivr.net'],
 						'form-action': ['none'],
