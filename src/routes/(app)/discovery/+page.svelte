@@ -4,64 +4,90 @@
 	import Button from '#lib/components/Button.svelte'
 	import Icon from '#lib/components/icon/Icon.svelte'
 	import LibraryNavigation from '#lib/components/LibraryNavigation.svelte'
-	import { saveDiscoveryTrack } from '#lib/discovery/save-track.ts'
 
-	type Song = {
-		trackId: number
+	type Video = {
+		type?: string
+		videoId: string
 		title: string
-		artist: string
-		album: string
-		artwork: string
-		duration: number
-		genre: string
-		year: string
-		trackUrl?: string
-		previewUrl?: string
+		author: string
+		lengthSeconds?: number
+		viewCountText?: string
+		publishedText?: string
+		videoThumbnails?: { quality?: string; url: string; width?: number; height?: number }[]
 	}
 
+	const INSTANCES = [
+		'https://inv.nadeko.net',
+		'https://invidious.nerdvpn.de',
+		'https://yt.chocolatemoo53.com',
+		'https://invidious.tiekoetter.com',
+	]
 	const GENRES = ['Afrobeats', 'R&B', 'Hip-hop', 'Pop', 'Indie', 'Electronic', 'Jazz', 'Lo-fi']
 	const SAVED_KEY = 'adi-music-discovery-saved-v1'
+	const STOP_WORDS = new Set(['a', 'an', 'and', 'by', 'for', 'from', 'in', 'is', 'live', 'music', 'of', 'official', 'on', 'the', 'to', 'video', 'with', 'song', 'songs'])
 
 	let query = $state('')
 	let expanded = $state(false)
-	let songs = $state<Song[]>([])
-	let saved = $state<Song[]>([])
-	let activeSong = $state<Song | null>(null)
+	let videos = $state<Video[]>([])
+	let saved = $state<Video[]>([])
+	let activeVideo = $state<Video | null>(null)
 	let loading = $state(false)
 	let loadingTrending = $state(true)
 	let error = $state('')
-	let addingTrackIds = $state<number[]>([])
-	let addedTrackIds = $state<number[]>([])
+	let source = $state('')
 	let requestId = 0
 
-	const duration = (milliseconds = 0) => {
-		if (!milliseconds) return '—'
-		const total = Math.floor(milliseconds / 1000)
-		return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, '0')}`
+	const normalize = (value: string) =>
+		value.toLowerCase().replace(/[^a-z0-9 ]/g, ' ').replace(/\\s+/g, ' ').trim()
+
+	const thumbnail = (video: Video) =>
+		video.videoThumbnails?.find((item) => item.quality === 'maxres')?.url ||
+		video.videoThumbnails?.find((item) => item.quality === 'high')?.url ||
+		`https://i.ytimg.com/vi/${video.videoId}/hqdefault.jpg`
+
+	const duration = (seconds = 0) => {
+		if (!seconds) return '—'
+		const minutes = Math.floor(seconds / 60)
+		return `${minutes}:${String(seconds % 60).padStart(2, '0')}`
 	}
 
-	const normalize = (value: string) => value.toLowerCase().replace(/\(.*?\)|\[.*?\]/g, '').replace(/[^a-z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim()
+	const matchesSearch = (video: Video, term: string) => {
+		const tokens = normalize(term).split(' ').filter((token) => token.length > 1 && !STOP_WORDS.has(token))
+		if (!tokens.length) return true
+		const haystack = normalize(`${video.title} ${video.author}`)
+		const matches = tokens.filter((token) => haystack.includes(token)).length
+		const required = tokens.length === 1 ? 1 : Math.ceil(tokens.length * 0.6)
+		return matches >= required
+	}
 
-	const fetchSongs = async (term: string) => {
-		const params = new URLSearchParams({ term, entity: 'song', limit: '30', country: 'US' })
-		const response = await fetch(`https://itunes.apple.com/search?${params}`, {
-			headers: { Accept: 'application/json' },
-			signal: AbortSignal.timeout(10000),
-		})
-		if (!response.ok) throw new Error('Apple Music search is unavailable right now.')
-		const data = await response.json()
-		return (data.results || []).filter((item: any) => item.trackId && item.trackName && item.artistName).map((item: any): Song => ({
-			trackId: item.trackId,
-			title: item.trackName,
-			artist: item.artistName,
-			album: item.collectionName || 'Single',
-			artwork: (item.artworkUrl100 || '').replace('100x100bb', '600x600bb'),
-			duration: item.trackTimeMillis || 0,
-			genre: item.primaryGenreName || 'Music',
-			year: item.releaseDate ? String(item.releaseDate).slice(0, 4) : '',
-			trackUrl: item.trackViewUrl,
-			previewUrl: item.previewUrl,
-		}))
+	const fetchFromYoutube = async (term: string) => {
+		const params = new URLSearchParams({ q: term, type: 'video', page: '1', sort: 'relevance' })
+		let lastError: unknown
+		for (const instance of INSTANCES) {
+			try {
+				const response = await fetch(`${instance}/api/v1/search?${params}`, {
+					headers: { Accept: 'application/json' },
+					signal: AbortSignal.timeout(9000),
+				})
+				if (!response.ok) throw new Error(`Search returned ${response.status}`)
+				const data = (await response.json()) as Video[]
+				const tracks = Array.isArray(data)
+					? data.filter((item) =>
+							item.type === 'video' &&
+							Boolean(item.videoId && item.title && item.author) &&
+							matchesSearch(item, term),
+						)
+					: []
+				if (tracks.length) {
+					source = new URL(instance).hostname
+					return tracks.slice(0, 24)
+				}
+			} catch (cause) {
+				lastError = cause
+			}
+		}
+		if (lastError instanceof Error) throw lastError
+		return []
 	}
 
 	const search = async (term: string) => {
@@ -72,68 +98,54 @@
 		expanded = false
 		loading = true
 		error = ''
-		songs = []
+		videos = []
 		try {
-			const tracks = await fetchSongs(clean)
+			const found = await fetchFromYoutube(clean)
 			if (current !== requestId) return
-			songs = tracks
-			if (!tracks.length) error = 'No songs found. Try another search.'
+			videos = found
+			if (!found.length) error = 'No matching music videos found. Try a song title or artist.'
 		} catch (cause) {
 			if (current !== requestId) return
-			error = cause instanceof Error ? cause.message : 'Could not search music.'
+			error = cause instanceof Error ? cause.message : 'Could not search YouTube.'
 		} finally {
 			if (current === requestId) loading = false
 		}
 	}
 
 	const loadTrending = async () => {
+		const current = ++requestId
 		loadingTrending = true
 		error = ''
 		try {
-			songs = await fetchSongs('top hits')
+			const found = await fetchFromYoutube('top songs 2026')
+			if (current !== requestId) return
+			videos = found
+			if (!found.length) error = 'No popular songs found right now. Try searching for an artist or song.'
 		} catch (cause) {
+			if (current !== requestId) return
 			error = cause instanceof Error ? cause.message : 'Could not load music.'
 		} finally {
-			loadingTrending = false
+			if (current === requestId) loadingTrending = false
 		}
 	}
-	const isSaved = (song: Song) => saved.some((item) => item.trackId === song.trackId)
 
-	const toggleSaved = (song: Song) => {
-		saved = isSaved(song)
-			? saved.filter((item) => item.trackId !== song.trackId)
-			: [song, ...saved]
+	const isSaved = (video: Video) => saved.some((item) => item.videoId === video.videoId)
+
+	const toggleSaved = (video: Video) => {
+		saved = isSaved(video)
+			? saved.filter((item) => item.videoId !== video.videoId)
+			: [video, ...saved]
 		localStorage.setItem(SAVED_KEY, JSON.stringify(saved))
 	}
 
-	const addToLibrary = async (song: Song) => {
-		if (addingTrackIds.includes(song.trackId) || addedTrackIds.includes(song.trackId)) return
-		addingTrackIds = [...addingTrackIds, song.trackId]
-		error = ''
-		try {
-			const params = new URLSearchParams({ query: song.title + ' ' + song.artist, limit: '20', only_downloadable: 'true', sort_method: 'relevant' })
-			const response = await fetch('https://api.audius.co/v1/tracks/search?' + params, { headers: { Accept: 'application/json' }, signal: AbortSignal.timeout(12000) })
-			if (!response.ok) throw new Error('Could not find a downloadable version right now.')
-			const result = await response.json()
-			const candidates = Array.isArray(result.data) ? result.data : []
-			const title = normalize(song.title)
-			const artist = normalize(song.artist)
-			const match = candidates.find((track: any) => track.is_downloadable === true && normalize(track.title || '') === title && normalize(track.user?.name || '') === artist)
-			if (!match) throw new Error('No exact downloadable match is available on Audius for this song.')
-			await saveDiscoveryTrack({ id: String(match.id), source: 'audius', name: song.title, artist: song.artist, album: song.album, genre: song.genre, duration: Math.round((match.duration || 0) * 1000), artwork: song.artwork, downloadUrl: 'https://api.audius.co/v1/tracks/' + encodeURIComponent(match.id) + '/download', extension: 'mp3' })
-			addedTrackIds = [...addedTrackIds, song.trackId]
-		} catch (cause) {
-			error = cause instanceof Error ? cause.message : 'Could not add this song to your offline library.'
-		} finally {
-			addingTrackIds = addingTrackIds.filter((id) => id !== song.trackId)
-		}
+	const play = (video: Video) => {
+		activeVideo = video
 	}
 
-	const play = (song: Song) => { activeSong = song }
 	onMount(() => {
 		try {
 			const stored = localStorage.getItem(SAVED_KEY)
-			if (stored) saved = JSON.parse(stored) as Song[]
+			if (stored) saved = JSON.parse(stored) as Video[]
 		} catch {
 			saved = []
 		}
@@ -143,7 +155,7 @@
 
 <svelte:head>
 	<title>Discover • Adi Music</title>
-	<meta name="description" content="Discover songs from the iTunes catalog." />
+	<meta name="description" content="Find your next favourite song on YouTube." />
 </svelte:head>
 
 <LibraryNavigation variant="rail" activeSlug="discovery" layoutMode="list" isWideLayout={false} />
@@ -156,7 +168,7 @@
 		</div>
 		<div>
 			<h1 class="text-display-small font-semibold tracking-tight text-onSurface">Find your next favourite.</h1>
-			<p class="mt-2 text-body-md text-onSurfaceVariant">Explore songs with artwork and details from the iTunes catalog.</p>
+			<p class="mt-2 text-body-md text-onSurfaceVariant">Explore music from across YouTube.</p>
 		</div>
 		<div class="w-full max-w-2xl">
 			<Search bind:value={query} bind:expanded placeholder="Search songs, artists and mixes" onsearch={(term) => void search(term)} />
@@ -168,22 +180,30 @@
 		</div>
 	</header>
 
-	{#if activeSong}
+	{#if activeVideo}
 		<section class="mb-8 overflow-hidden rounded-3xl bg-surfaceContainerLow" aria-label="Now playing">
-			<div class="flex min-h-20 items-center bg-surfaceContainerHigh px-4">
-				<audio class="w-full" src={activeSong.previewUrl} controls autoplay></audio>
+			<div class="aspect-video w-full bg-black">
+				<iframe
+					class="h-full w-full"
+					src={`https://www.youtube-nocookie.com/embed/${encodeURIComponent(activeVideo.videoId)}?autoplay=1&rel=0&playsinline=1`}
+					title={activeVideo.title}
+					allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+					referrerpolicy="strict-origin-when-cross-origin"
+					allowfullscreen
+				></iframe>
 			</div>
 			<div class="flex flex-wrap items-center justify-between gap-3 p-4 sm:p-5">
 				<div class="min-w-0">
-					<p class="truncate text-title-md font-semibold text-onSurface">{activeSong.title}</p>
-					<p class="mt-1 truncate text-body-sm text-onSurfaceVariant">{activeSong.artist}</p>
+					<p class="truncate text-title-md font-semibold text-onSurface">{activeVideo.title}</p>
+					<p class="mt-1 truncate text-body-sm text-onSurfaceVariant">{activeVideo.author}</p>
 				</div>
 				<div class="flex items-center gap-2">
-					<Button kind="outlined" onclick={() => toggleSaved(activeSong!)}>
-						<Icon type={isSaved(activeSong) ? 'check' : 'favoriteOutline'} class="size-4" />
-						{isSaved(activeSong) ? 'Saved' : 'Save'}
+					<Button kind="outlined" onclick={() => toggleSaved(activeVideo!)}>
+						<Icon type={isSaved(activeVideo) ? 'check' : 'libraryAdd'} class="size-4" />
+						{isSaved(activeVideo) ? 'In library' : 'Add to library'}
 					</Button>
-					<Button kind="toned" onclick={() => (activeSong = null)}><Icon type="close" class="size-4" /></Button>
+					<a class="rounded-full px-4 py-2 text-label-md text-onSurfaceVariant hover:bg-surfaceContainerHigh" href={`https://www.youtube.com/watch?v=${activeVideo.videoId}`} target="_blank" rel="noreferrer">YouTube <Icon type="openInNew" class="inline size-3.5" /></a>
+					<Button kind="toned" onclick={() => (activeVideo = null)}><Icon type="close" class="size-4" /></Button>
 				</div>
 			</div>
 		</section>
@@ -193,7 +213,7 @@
 		<div class="mb-3 flex items-center justify-between gap-3">
 			<div>
 				<h2 id="music-heading" class="text-title-lg font-semibold text-onSurface">{query ? `Results for “${query}”` : 'Popular songs'}</h2>
-				<p class="mt-0.5 text-body-sm text-onSurfaceVariant">'Song details and artwork from Apple'</p>
+				<p class="mt-0.5 text-body-sm text-onSurfaceVariant">{source ? `YouTube · via ${source}` : 'Music videos and songs from YouTube'}</p>
 			</div>
 			{#if query}
 				<button class="text-label-md text-primary" onclick={() => { query = ''; void loadTrending() }}>Clear</button>
@@ -212,36 +232,31 @@
 					</div>
 				{/each}
 			</div>
-		{:else if songs.length}
+		{:else if videos.length}
 			<div class="grid gap-x-5 gap-y-3 sm:grid-cols-2 xl:grid-cols-3">
-				{#each songs as song (song.trackId)}
+				{#each videos as video (video.videoId)}
 					<article class="group flex min-w-0 items-center gap-3 rounded-2xl p-2 transition-colors hover:bg-surfaceContainerLow">
-						<button class="relative size-20 shrink-0 overflow-hidden rounded-xl bg-surfaceContainerHigh text-left" aria-label={`Play preview of ${song.title}`} disabled={!song.previewUrl} onclick={() => play(song)}>
-							<img src={song.artwork} alt="" loading="lazy" class="h-full w-full object-cover" />
+						<button class="relative size-20 shrink-0 overflow-hidden rounded-xl bg-surfaceContainerHigh text-left" aria-label={`Play ${video.title}`} onclick={() => play(video)}>
+							<img src={thumbnail(video)} alt="" loading="lazy" class="h-full w-full object-cover" />
 							<span class="absolute inset-0 grid place-items-center bg-black/0 text-white opacity-0 transition group-hover:bg-black/35 group-hover:opacity-100"><Icon type="play" class="size-7" /></span>
-							<span class="absolute bottom-1 right-1 rounded bg-black/75 px-1.5 py-0.5 text-[10px] font-medium text-white">{duration(song.duration)}</span>
+							<span class="absolute bottom-1 right-1 rounded bg-black/75 px-1.5 py-0.5 text-[10px] font-medium text-white">{duration(video.lengthSeconds)}</span>
 						</button>
 						<div class="min-w-0 flex-1">
-							<button class="block max-w-full text-left text-body-md font-medium leading-snug text-onSurface hover:underline" onclick={() => play(song)}>{song.title}</button>
-							<p class="mt-1 truncate text-body-sm text-onSurfaceVariant">{song.artist}</p>
-							<p class="mt-1 text-label-sm text-onSurfaceVariant">{[song.album, song.year].filter(Boolean).join(' · ')}</p>
+							<button class="block max-w-full text-left text-body-md font-medium leading-snug text-onSurface hover:underline" onclick={() => play(video)}>{video.title}</button>
+							<p class="mt-1 truncate text-body-sm text-onSurfaceVariant">{video.author}</p>
+							<p class="mt-1 text-label-sm text-onSurfaceVariant">{video.viewCountText || video.publishedText || 'YouTube'}</p>
 						</div>
 						<div class="flex shrink-0 items-center gap-1">
 							<button
-								class="grid size-9 place-items-center rounded-full text-onSurfaceVariant hover:bg-surfaceContainerHigh hover:text-onSurface disabled:opacity-40"
-								aria-label={addedTrackIds.includes(song.trackId) ? 'Available offline in library' : 'Download to library for offline listening'}
-								title={addedTrackIds.includes(song.trackId) ? 'Available offline in your library' : 'Download full track for offline listening'}
-								disabled={addingTrackIds.includes(song.trackId) || addedTrackIds.includes(song.trackId)}
-								onclick={() => void addToLibrary(song)}
+								class="grid size-9 place-items-center rounded-full text-onSurfaceVariant hover:bg-surfaceContainerHigh hover:text-onSurface"
+								aria-label={isSaved(video) ? 'Remove from library' : 'Add to library'}
+								title={isSaved(video) ? 'Saved in your library' : 'Add to library'}
+								onclick={() => toggleSaved(video)}
 							>
-								{#if addingTrackIds.includes(song.trackId)}
-									<Icon type="progress_activity" class="size-5 animate-spin" />
-								{:else}
-									<Icon type={addedTrackIds.includes(song.trackId) ? 'check' : 'libraryAdd'} class="size-5" />
-								{/if}
+								<Icon type={isSaved(video) ? 'check' : 'libraryAdd'} class="size-5" />
 							</button>
-							<button class="grid size-9 place-items-center rounded-full text-onSurfaceVariant hover:bg-surfaceContainerHigh hover:text-onSurface" aria-label={isSaved(song) ? 'Remove saved song' : 'Save song'} onclick={() => toggleSaved(song)}>
-								<Icon type={isSaved(song) ? 'favorite' : 'favoriteOutline'} class="size-5" />
+							<button class="grid size-9 place-items-center rounded-full text-onSurfaceVariant hover:bg-surfaceContainerHigh hover:text-onSurface" aria-label={isSaved(video) ? 'Remove saved song' : 'Save song'} onclick={() => toggleSaved(video)}>
+								<Icon type={isSaved(video) ? 'favorite' : 'favoriteOutline'} class="size-5" />
 							</button>
 						</div>
 					</article>
@@ -253,7 +268,7 @@
 		{:else if error}
 			<div class="rounded-2xl bg-surfaceContainerLow px-5 py-6">
 				<p class="text-body-md text-onSurface">{error}</p>
-				<p class="mt-1 text-body-sm text-onSurfaceVariant">Try again in a moment.</p>
+				<p class="mt-1 text-body-sm text-onSurfaceVariant">Try another song or artist.</p>
 			</div>
 		{/if}
 	</section>
@@ -261,20 +276,20 @@
 	{#if saved.length}
 		<section class="mt-10 border-t border-outlineVariant/40 pt-7" aria-labelledby="saved-heading">
 			<div class="mb-3">
-				<h2 id="saved-heading" class="text-title-lg font-semibold text-onSurface">Saved for later</h2>
-				<p class="mt-1 text-body-sm text-onSurfaceVariant">Your saved picks on this device.</p>
+				<h2 id="saved-heading" class="text-title-lg font-semibold text-onSurface">Your library</h2>
+				<p class="mt-1 text-body-sm text-onSurfaceVariant">Saved YouTube tracks, ready to play online.</p>
 			</div>
 			<div class="grid gap-x-5 gap-y-3 sm:grid-cols-2 xl:grid-cols-3">
-				{#each saved as song (song.trackId)}
+				{#each saved as video (video.videoId)}
 					<article class="flex min-w-0 items-center gap-3 rounded-2xl p-2">
-						<button class="size-16 shrink-0 overflow-hidden rounded-xl bg-surfaceContainerHigh" onclick={() => play(song)} aria-label={`Play ${song.title}`}>
-							<img src={song.artwork} alt="" loading="lazy" class="h-full w-full object-cover" />
+						<button class="size-16 shrink-0 overflow-hidden rounded-xl bg-surfaceContainerHigh" onclick={() => play(video)} aria-label={`Play ${video.title}`}>
+							<img src={thumbnail(video)} alt="" loading="lazy" class="h-full w-full object-cover" />
 						</button>
 						<div class="min-w-0 flex-1">
-							<p class="truncate text-body-md font-medium text-onSurface">{song.title}</p>
-							<p class="truncate text-body-sm text-onSurfaceVariant">{song.artist}</p>
+							<button class="block max-w-full truncate text-left text-body-md font-medium text-onSurface" onclick={() => play(video)}>{video.title}</button>
+							<p class="truncate text-body-sm text-onSurfaceVariant">{video.author}</p>
 						</div>
-						<button class="grid size-9 place-items-center rounded-full text-onSurfaceVariant hover:bg-surfaceContainerHigh" onclick={() => toggleSaved(song)} aria-label="Remove saved song"><Icon type="close" class="size-4" /></button>
+						<button class="grid size-9 place-items-center rounded-full text-onSurfaceVariant hover:bg-surfaceContainerHigh" onclick={() => toggleSaved(video)} aria-label="Remove from library"><Icon type="close" class="size-4" /></button>
 					</article>
 				{/each}
 			</div>
@@ -282,6 +297,6 @@
 	{/if}
 
 	<p class="mt-8 border-t border-outlineVariant/40 pt-4 text-body-sm text-onSurfaceVariant">
-		Discovery shows song metadata and artwork from iTunes. Offline downloads are matched against downloadable Audius tracks. Only exact title and artist matches are accepted.
+		YouTube tracks are saved to this device's library as online bookmarks. Playback uses the YouTube player and requires an internet connection.
 	</p>
 </main>
