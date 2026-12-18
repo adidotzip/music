@@ -9,11 +9,7 @@
 	import Icon from '#lib/components/icon/Icon.svelte'
 	import ListDetailsLayout from '#lib/components/ListDetailsLayout.svelte'
 	import PlayerFavoriteButton from '#lib/components/player/buttons/PlayerFavoriteButton.svelte'
-	import PlayNextButton from '#lib/components/player/buttons/PlayNextButton.svelte'
-	import PlayPrevButton from '#lib/components/player/buttons/PlayPrevButton.svelte'
-	import PlayTogglePillButton from '#lib/components/player/buttons/PlayTogglePillButton.svelte'
-	import RepeatButton from '#lib/components/player/buttons/RepeatButton.svelte'
-	import ShuffleButton from '#lib/components/player/buttons/ShuffleButton.svelte'
+	import MainControls from '#lib/components/player/MainControls.svelte'
 	import PlayerArtwork from '#lib/components/player/PlayerArtwork.svelte'
 	import Timeline from '#lib/components/player/Timeline.svelte'
 	import ScrollContainer from '#lib/components/ScrollContainer.svelte'
@@ -154,17 +150,7 @@
 					<div class="flex flex-col gap-6 px-4 py-5">
 						<Timeline class="w-full" />
 
-						<div class="player-control-buttons grid grid-cols-5 place-items-center gap-1">
-							<ShuffleButton />
-
-							<PlayPrevButton />
-
-							<PlayTogglePillButton />
-
-							<PlayNextButton />
-
-							<RepeatButton />
-						</div>
+						<MainControls class="w-full justify-between" />
 					</div>
 				{/if}
 			</div>
@@ -306,26 +292,6 @@
 
 	.controls-switcher {
 		min-height: calc(var(--spacing, 0.25rem) * 38);
-	}
-
-	.player-control-buttons :global(button) {
-		width: 2.5rem;
-		height: 2.5rem;
-		padding: 0;
-	}
-
-	.player-control-buttons :global(svg) {
-		width: 1.25rem;
-		height: 1.25rem;
-	}
-
-	.player-control-buttons :global(.play-icon) {
-		width: 1.25rem;
-		height: 1.25rem;
-	}
-
-	.player-control-buttons :global(button:nth-child(3)) {
-		width: 4rem;
 	}
 
 	.player-controls-footer {
