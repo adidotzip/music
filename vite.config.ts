@@ -117,14 +117,10 @@ export default defineConfig(async ({ command, isPreview }): Promise<UserConfig> 
 					mode: 'hash',
 					directives: {
 						'default-src': ['none'],
-						'frame-src': [
-							'https://www.youtube-nocookie.com',
-							'https://www.youtube.com',
-						],
+						'frame-src': ['https://www.youtube-nocookie.com', 'https://www.youtube.com'],
 						'script-src': [
 							'self',
 							'https://cdn.jsdelivr.net',
-							'https://www.youtube.com',
 							...i18n.importMapLoader.cspHashes,
 						],
 						'worker-src': ['self', 'blob:'],
@@ -164,8 +160,6 @@ export default defineConfig(async ({ command, isPreview }): Promise<UserConfig> 
 							'https://*.itunes.apple.com',
 							'https://*.apple.com',
 							'https://cdn.jsdelivr.net',
-							'https://www.youtube.com',
-							'https://*.googlevideo.com',
 							'https://*.audius.co',
 							'https://inv.nadeko.net',
 							'https://invidious.nerdvpn.de',
