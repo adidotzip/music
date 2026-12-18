@@ -53,9 +53,9 @@
 
 	const matchesSearch = (video: Video, term: string) => {
 		const tokens = normalize(term).split(' ').filter((token) => token.length > 1 && !STOP_WORDS.has(token))
-		if (!tokens.length) return true
-		const haystack = normalize(`${video.title} ${video.author}`)
-		const matches = tokens.filter((token) => haystack.includes(token)).length
+		if (!tokens.length) return false
+		const words = new Set(normalize(`${video.title} ${video.author}`).split(' '))
+		const matches = tokens.filter((token) => words.has(token)).length
 		const required = tokens.length === 1 ? 1 : Math.ceil(tokens.length * 0.6)
 		return matches >= required
 	}
