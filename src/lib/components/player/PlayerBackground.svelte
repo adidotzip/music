@@ -57,6 +57,5 @@
 </script>
 
 <div class={['pointer-events-none absolute inset-0 overflow-hidden', className]} aria-hidden="true">
-	<canvas bind:this={canvas} class="size-full opacity-55"></canvas>
-	<div class="absolute inset-0 bg-secondaryContainerVariant/70"></div>
+	<canvas bind:this={canvas} class="size-full opacity-100"></canvas>
 </div>
