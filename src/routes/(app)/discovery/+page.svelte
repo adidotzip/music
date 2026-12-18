@@ -151,9 +151,9 @@
 		<div class="w-full max-w-2xl">
 			<Search bind:value={query} bind:expanded placeholder="Search songs, artists and mixes" onsearch={(term) => void search(term)} />
 		</div>
-		<div class="flex flex-wrap gap-2">
+		<div class="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
 			{#each GENRES as genre (genre)}
-				<button class="rounded-full border border-outlineVariant px-4 py-2 text-label-md text-onSurfaceVariant transition-colors hover:bg-surfaceContainerHigh hover:text-onSurface" onclick={() => void search(genre)}>{genre}</button>
+				<button class="shrink-0 rounded-full border border-outlineVariant/70 bg-surfaceContainerLow px-4 py-2 text-label-md text-onSurfaceVariant transition-colors hover:bg-surfaceContainerHigh hover:text-onSurface" onclick={() => void search(genre)}>{genre}</button>
 			{/each}
 		</div>
 	</header>
@@ -188,10 +188,10 @@
 	{/if}
 
 	<section aria-labelledby="music-heading">
-		<div class="mb-4 flex items-end justify-between gap-3">
+		<div class="mb-3 flex items-center justify-between gap-3">
 			<div>
-				<h2 id="music-heading" class="text-title-large font-semibold text-onSurface">{query ? `Results for “${query}”` : 'Music to get into'}</h2>
-				<p class="mt-1 text-body-sm text-onSurfaceVariant">{source ? `YouTube · via ${source}` : 'Music videos and songs from YouTube'}</p>
+				<h2 id="music-heading" class="text-title-lg font-semibold text-onSurface">{query ? `Results for “${query}”` : 'Music to get into'}</h2>
+				<p class="mt-0.5 text-body-sm text-onSurfaceVariant">{source ? `YouTube · via ${source}` : 'Music videos and songs from YouTube'}</p>
 			</div>
 			{#if query}
 				<button class="text-label-md text-primary" onclick={() => { query = ''; void loadTrending() }}>Clear</button>
@@ -242,7 +242,7 @@
 		<section class="mt-10 border-t border-outlineVariant/40 pt-7" aria-labelledby="saved-heading">
 			<div class="mb-3">
 				<h2 id="saved-heading" class="text-title-large font-semibold text-onSurface">Saved for later</h2>
-				<p class="mt-1 text-body-sm text-onSurfaceVariant">Your saved YouTube picks on this device.</p>
+				<p class="mt-1 text-body-sm text-onSurfaceVariant">Your saved picks on this device.</p>
 			</div>
 			<div class="grid gap-x-5 gap-y-3 sm:grid-cols-2 xl:grid-cols-3">
 				{#each saved as video (video.videoId)}
