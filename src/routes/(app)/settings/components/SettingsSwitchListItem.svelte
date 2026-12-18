@@ -11,5 +11,5 @@
 </script>
 
 <SettingsListItem {...props}>
-	<Switch bind:checked {disabled} />
+	<Switch bind:checked {disabled} label={props.title} />
 </SettingsListItem>
