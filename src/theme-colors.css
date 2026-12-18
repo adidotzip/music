@@ -7,6 +7,7 @@
 	--color-onPrimary: light-dark(#ffffff, #5f1009);
 	--color-primaryContainer: light-dark(#ff7763, #8b1d11);
 	--color-onPrimaryContainer: light-dark(#410900, #ffdad4);
+	--color-onOnPrimary: light-dark(#410900, #ffdad4);
 	--color-secondary: light-dark(#a03646, #fe7e8c);
 	--color-onSecondary: light-dark(#ffffff, #600d20);
 	--color-secondaryContainer: light-dark(#ffc2c6, #842132);
