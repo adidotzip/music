@@ -242,6 +242,9 @@ export class PlayerStore {
 			}
 
 			const muted = this.muted
+			const rawVolume = this.volume
+
+			untrack(() => this.#controller.setVolume(rawVolume, muted))
 
 			// Humans perceive volume logarithmically, so match that perception.
 			const k = 0.5
