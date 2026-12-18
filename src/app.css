@@ -38,6 +38,7 @@
 }
 
 :root {
+	--m3c-on-on-primary: var(--m3c-on-primary-container);
 	/* Need these always available, so JS can access them */
 	/* Keep Noph UI components on the app's live dynamic palette. */
 	--np-color-primary: var(--color-primary);
