@@ -56,8 +56,6 @@ type ThemePalette = Record<PaletteToken, string>
 const toPalette = (entries: ReturnType<typeof getThemePaletteRgbEntries>): ThemePalette =>
 	Object.fromEntries(entries) as ThemePalette
 
-const SNAPSHOT_TOKENS = PALETTE_TOKENS_KEYS.filter((token) => token !== 'onOnPrimary')
-
 const PALETTES = SNAPSHOT_SEEDS.map((seed) => {
 	const argb = argbFromHex(seed)
 
@@ -86,13 +84,9 @@ function contrast(first: string, second: string): number {
 }
 
 describe('theme palette generation', () => {
-	it.each(PALETTES)('provides the switch foreground role for $seed', ({ light, dark }) => {
-		expect(light.onOnPrimary).toBe(light.onPrimaryContainer)
-		expect(dark.onOnPrimary).toBe(dark.onPrimaryContainer)
-	})
 
 	it.each(PALETTES)('generates a stable palette for $seed', ({ light, dark }) => {
-		const tokenEntries = SNAPSHOT_TOKENS.map((token) => {
+		const tokenEntries = PALETTE_TOKENS_KEYS.map((token) => {
 			const entry = [light[token], dark[token]]
 
 			return [token, entry]
