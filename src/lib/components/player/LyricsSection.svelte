@@ -76,12 +76,10 @@
 
 	onMount(() => {
 		let active = true
-		void import(
-			/* @vite-ignore */ 'https://cdn.jsdelivr.net/npm/@uimaxbai/am-lyrics@latest/dist/src/am-lyrics.min.js'
-		).then(() => {
+		void import('@uimaxbai/am-lyrics/am-lyrics.js').then(() => {
 			if (active) componentReady = true
 		}).catch((error: unknown) => {
-			console.warn('Lyrics renderer could not be loaded:', error)
+			console.error('The bundled lyrics renderer could not be loaded:', error)
 			if (active) status = 'error'
 		})
 
@@ -125,7 +123,7 @@
 				lyrics?: LyricsResult | null
 				best?: LyricsResult | null
 			}
-			const result = payload.found ? payload.lyrics ?? payload.best : null
+			const result = payload.found === false ? null : payload.lyrics ?? payload.best
 			if (!result) {
 				status = 'empty'
 				return
@@ -138,7 +136,7 @@
 			status = lyricsTtml || plainLyrics ? 'ready' : 'empty'
 		})().catch((error: unknown) => {
 			if (controller.signal.aborted) return
-			console.warn('Lyrics could not be loaded:', error)
+			console.error('Lyrics API request failed:', error)
 			status = 'error'
 		})
 
@@ -187,8 +185,8 @@
 			<Icon type="musicNote" class="size-5 text-primary" />
 			<span>{m.playerLyrics()}</span>
 		</div>
-	
-		{#if status === 'loading'}
+
+		{#if status === 'loading' || !componentReady}
 			<div class="grid min-h-0 flex-1 place-items-center text-body-md text-onSecondaryContainer">
 				<span>{m.playerLyricsLoading()}</span>
 			</div>
@@ -204,7 +202,7 @@
 			<div class="min-h-0 flex-1 overflow-y-auto px-1 pb-4 text-headline-sm leading-relaxed whitespace-pre-line">
 				{plainLyrics}
 			</div>
-		{:else if componentReady && lyricsTtml}
+		{:else if lyricsTtml}
 			<am-lyrics
 				bind:this={lyricsElement}
 				class="block min-h-0 flex-1 overflow-hidden"
