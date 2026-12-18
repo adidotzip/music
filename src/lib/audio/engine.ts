@@ -35,7 +35,6 @@ export interface AudioEngineImpl {
 	 */
 	seek: (time: number) => void
 	setPlaybackRate: (rate: number, preservePitch: boolean) => void
-	setVolume?: (volume: number, muted: boolean) => void
 
 	onEnded: (() => void) | null
 
