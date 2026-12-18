@@ -8,12 +8,14 @@ import {
 	supportsBufferEngine,
 } from './engine-buffer.svelte.ts'
 import { createHTMLAudioEngine, type HTMLAudioEngine } from './engine-html.svelte.ts'
+import { createYouTubeEngine, type YouTubeEngine } from './engine-youtube.ts'
 
-type AudioEngine = AudioBufferEngine | HTMLAudioEngine
+type AudioEngine = AudioBufferEngine | HTMLAudioEngine | YouTubeEngine
 
 type TrackLoaderResult =
 	| { status: 'loaded'; file: File; codec: string; duration: number }
 	| { status: 'stream'; url: string; codec: string; duration: number }
+	| { status: 'youtube'; videoId: string; duration: number }
 	| { status: FileLoadFailReason }
 
 type TrackLoadReason = 'load' | 'preload'
@@ -281,7 +283,7 @@ export class PlaybackController {
 			const result = await this.#options.trackLoader(trackId, options.reason)
 			signal.throwIfAborted()
 
-			if (result.status !== 'loaded' && result.status !== 'stream') {
+			if (result.status !== 'loaded' && result.status !== 'stream' && result.status !== 'youtube') {
 				return { status: 'failed', reason: result.status }
 			}
 
@@ -297,7 +299,9 @@ export class PlaybackController {
 			}
 
 			let engine: AudioEngine
-			if (result.status === 'stream') {
+			if (result.status === 'youtube') {
+				engine = await createYouTubeEngine({ ...engineOptions, videoId: result.videoId })
+			} else if (result.status === 'stream') {
 				engine = await createHTMLAudioEngine(engineOptions)
 			} else if (await this.#canUseBufferEngine(result.codec)) {
 				engine = await createAudioBufferEngine(engineOptions)
