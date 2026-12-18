@@ -94,44 +94,44 @@ type PaletteFamily =
 	| 'n2' /* neutral variant */
 	| 'error'
 
-type PaletteTokenInput = readonly [family: PaletteFamily, lightTone: number, darkTone: number]
+type PaletteTokenInput = readonly [family: PaletteFamily, darkTone: number]
 
 const PALETTE_TOKENS_GENERATION_MAP = {
-	primary: ['a1', 40, 80],
-	onPrimary: ['a1', 100, 20],
-	primaryContainer: ['a1', 90, 30],
-	onPrimaryContainer: ['a1', 10, 90],
-	secondary: ['a2', 40, 80],
-	onSecondary: ['a2', 100, 20],
-	secondaryContainer: ['a2', 90, 30],
-	secondaryContainerVariant: ['a2', 75, 15],
-	onSecondaryContainer: ['a2', 10, 90],
-	tertiary: ['a3', 40, 80],
-	onTertiary: ['a3', 100, 20],
-	tertiaryContainer: ['a3', 90, 30],
-	onTertiaryContainer: ['a3', 10, 90],
-	error: ['error', 40, 80],
-	onError: ['error', 100, 20],
-	errorContainer: ['error', 90, 30],
-	onErrorContainer: ['error', 10, 90],
-	surface: ['n1', 98, 10],
-	onSurface: ['n1', 10, 90],
-	surfaceVariant: ['n2', 90, 30],
-	onSurfaceVariant: ['n2', 30, 80],
-	surfaceContainerHighest: ['n1', 90, 22],
-	surfaceContainerHigh: ['n1', 92, 17],
-	surfaceContainer: ['n1', 94, 12],
-	surfaceContainerLow: ['n1', 96, 10],
-	surfaceContainerLowest: ['n1', 100, 4],
-	surfaceBright: ['n1', 98, 24],
-	surfaceDim: ['n1', 87, 6],
-	outline: ['n2', 50, 60],
-	outlineVariant: ['n2', 80, 30],
-	shadow: ['n1', 0, 0],
-	scrim: ['n1', 0, 0],
-	inverseSurface: ['n1', 20, 90],
-	inverseOnSurface: ['n1', 95, 10],
-	inversePrimary: ['a1', 80, 40],
+	primary: ['a1', 80],
+	onPrimary: ['a1', 20],
+	primaryContainer: ['a1', 30],
+	onPrimaryContainer: ['a1', 90],
+	secondary: ['a2', 80],
+	onSecondary: ['a2', 20],
+	secondaryContainer: ['a2', 30],
+	secondaryContainerVariant: ['a2', 15],
+	onSecondaryContainer: ['a2', 90],
+	tertiary: ['a3', 80],
+	onTertiary: ['a3', 20],
+	tertiaryContainer: ['a3', 30],
+	onTertiaryContainer: ['a3', 90],
+	error: ['error', 80],
+	onError: ['error', 20],
+	errorContainer: ['error', 30],
+	onErrorContainer: ['error', 90],
+	surface: ['n1', 10],
+	onSurface: ['n1', 90],
+	surfaceVariant: ['n2', 30],
+	onSurfaceVariant: ['n2', 80],
+	surfaceContainerHighest: ['n1', 22],
+	surfaceContainerHigh: ['n1', 17],
+	surfaceContainer: ['n1', 12],
+	surfaceContainerLow: ['n1', 10],
+	surfaceContainerLowest: ['n1', 4],
+	surfaceBright: ['n1', 24],
+	surfaceDim: ['n1', 6],
+	outline: ['n2', 60],
+	outlineVariant: ['n2', 30],
+	shadow: ['n1', 0],
+	scrim: ['n1', 0],
+	inverseSurface: ['n1', 90],
+	inverseOnSurface: ['n1', 10],
+	inversePrimary: ['a1', 40],
 } as const satisfies Record<string, PaletteTokenInput>
 
 /** @public */
@@ -161,7 +161,7 @@ export const argbFromHex = (hex: string): number => {
 }
 
 /** @public */
-export const getThemePaletteRgbEntries = (argb: number, isDark: boolean): ThemeEntry[] => {
+export const getThemePaletteRgbEntries = (argb: number): ThemeEntry[] => {
 	if (!Number.isFinite(argb)) {
 		throw new TypeError('Expected a finite theme seed')
 	}
@@ -178,7 +178,7 @@ export const getThemePaletteRgbEntries = (argb: number, isDark: boolean): ThemeE
 
 	return PALETTE_TOKENS_GENERATION_ENTRIES.map(([token, [family, lightTone, darkTone]]) => {
 		const palette = families[family]
-		const tone = isDark ? darkTone : lightTone
+		const tone = darkTone
 
 		return [token, hexFromHct(palette.h, palette.c, tone)]
 	})
@@ -190,8 +190,8 @@ const clearThemeCssVariables = (): void => {
 	}
 }
 
-const setThemeCssVariables = (argb: number, isDark: boolean): void => {
-	const palette = getThemePaletteRgbEntries(argb, isDark)
+const setThemeCssVariables = (argb: number): void => {
+	const palette = getThemePaletteRgbEntries(argb)
 
 	for (const [key, hex] of palette) {
 		document.documentElement.style.setProperty(`--color-${key}`, hex)
@@ -201,7 +201,7 @@ const setThemeCssVariables = (argb: number, isDark: boolean): void => {
 /** @public */
 export const updateThemeCssVariables = (
 	argbOrHex: number | string | null,
-	isDark: boolean,
+	_isDark?: boolean,
 ): void => {
 	if (argbOrHex === null) {
 		clearThemeCssVariables()
@@ -209,5 +209,5 @@ export const updateThemeCssVariables = (
 	}
 
 	const argb = typeof argbOrHex === 'string' ? argbFromHex(argbOrHex) : argbOrHex
-	setThemeCssVariables(argb, isDark)
+	setThemeCssVariables(argb)
 }
