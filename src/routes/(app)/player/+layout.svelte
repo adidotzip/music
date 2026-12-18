@@ -154,7 +154,7 @@
 					<div class="flex flex-col gap-6 px-4 py-5">
 						<Timeline class="w-full" />
 
-						<div class="grid grid-cols-5 place-items-center gap-2">
+						<div class="player-control-buttons grid grid-cols-5 place-items-center gap-1">
 							<ShuffleButton />
 
 							<PlayPrevButton />
@@ -185,7 +185,7 @@
 				</Button>
 
 				{#if layoutMode === 'list'}
-					<Button as="a" href={resolve('/player/queue')} kind="toned-low" class="col-start-3">
+					<Button as="a" href={resolve('/player/queue')} kind="toned-low" class="col-start-3 min-w-0 gap-1 px-3 text-label-md [&_svg]:size-5">
 						{m.playerNextUp()}
 
 						<Icon type="trayFull" />
@@ -308,7 +308,29 @@
 		min-height: calc(var(--spacing, 0.25rem) * 38);
 	}
 
+	.player-control-buttons :global(button) {
+		width: 2.5rem;
+		height: 2.5rem;
+		padding: 0;
+	}
+
+	.player-control-buttons :global(svg) {
+		width: 1.25rem;
+		height: 1.25rem;
+	}
+
+	.player-control-buttons :global(.play-icon) {
+		width: 1.25rem;
+		height: 1.25rem;
+	}
+
+	.player-control-buttons :global(button:nth-child(3)) {
+		width: 4rem;
+	}
+
 	.player-controls-footer {
+		min-width: 0;
+		column-gap: 0.5rem;
 		margin-top: clamp(calc(var(--spacing, 0.25rem) * 4), 3dvh, calc(var(--spacing, 0.25rem) * 6));
 	}
 
