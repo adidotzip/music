@@ -177,7 +177,7 @@
 		</div>
 	{:else if loading || !componentReady}
 		<div class="grid min-h-0 flex-1 place-items-center text-onSecondaryContainer">
-			<Loading size={40} />
+			<Loading size={24} />
 		</div>
 	{:else if error || !lyricsData?.lyrics}
 		<div class="grid min-h-0 flex-1 place-items-center text-body-md text-onSecondaryContainer">
