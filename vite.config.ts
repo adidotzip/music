@@ -117,6 +117,7 @@ export default defineConfig(async ({ command, isPreview }): Promise<UserConfig> 
 					mode: 'hash',
 					directives: {
 						'default-src': ['none'],
+						'frame-src': ['https://www.youtube-nocookie.com', 'https://www.youtube.com'],
 						'script-src': [
 							'self',
 							'https://cdn.jsdelivr.net',
@@ -131,6 +132,8 @@ export default defineConfig(async ({ command, isPreview }): Promise<UserConfig> 
 							'https://*.audius.co',
 							'https://*.mzstatic.com',
 							'https://*.apple.com',
+							'https://i.ytimg.com',
+							'https://*.ytimg.com',
 						],
 						'media-src': [
 							'self',
@@ -141,6 +144,10 @@ export default defineConfig(async ({ command, isPreview }): Promise<UserConfig> 
 							'https://*.itunes.apple.com',
 							'https://*.apple.com',
 							'https://*.audius.co',
+							'https://inv.nadeko.net',
+							'https://invidious.nerdvpn.de',
+							'https://yt.chocolatemoo53.com',
+							'https://invidious.tiekoetter.com',
 						],
 						'font-src': ['self'],
 						'connect-src': [
