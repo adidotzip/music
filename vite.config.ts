@@ -1,9 +1,9 @@
 import adapter from '@sveltejs/adapter-static'
 import { sveltekit } from '@sveltejs/kit/vite'
-import { functionsMixins } from 'vite-plugin-functions-mixins'
 import tailwindcss from '@tailwindcss/vite'
 import AutoImport from 'unplugin-auto-import/vite'
 import { defineConfig, loadEnv, type UserConfig } from 'vite'
+import { functionsMixins } from 'vite-plugin-functions-mixins'
 import { createI18n } from './lib/vite-i18n/create-i18n.ts'
 import { imageMetadataPlugin } from './lib/vite-image-metadata.ts'
 import { logChunkSizePlugin } from './lib/vite-log-chunk-size.ts'
@@ -120,10 +120,36 @@ export default defineConfig(async ({ command, isPreview }): Promise<UserConfig> 
 						'script-src': ['self', 'https://cdn.jsdelivr.net', ...i18n.importMapLoader.cspHashes],
 						'worker-src': ['self', 'blob:'],
 						'style-src': ['self', 'unsafe-inline'],
-						'img-src': ['self', 'blob:', 'https://artwork.m8tec.top', 'https://*.audius.co', 'https://*.mzstatic.com', 'https://*.apple.com'],
-						'media-src': ['self', 'blob:', 'https://artwork.m8tec.top', 'https://*.mzstatic.com', 'https://mvod.itunes.apple.com', 'https://*.itunes.apple.com', 'https://*.apple.com', 'https://*.audius.co'],
+						'img-src': [
+							'self',
+							'blob:',
+							'https://artwork.m8tec.top',
+							'https://*.audius.co',
+							'https://*.mzstatic.com',
+							'https://*.apple.com',
+						],
+						'media-src': [
+							'self',
+							'blob:',
+							'https://artwork.m8tec.top',
+							'https://*.mzstatic.com',
+							'https://mvod.itunes.apple.com',
+							'https://*.itunes.apple.com',
+							'https://*.apple.com',
+							'https://*.audius.co',
+						],
 						'font-src': ['self'],
-						'connect-src': ['self', 'https://lyrics.adi.rest', 'https://artwork.m8tec.top', 'https://*.mzstatic.com', 'https://mvod.itunes.apple.com', 'https://*.itunes.apple.com', 'https://*.apple.com', 'https://cdn.jsdelivr.net', 'https://*.audius.co'],
+						'connect-src': [
+							'self',
+							'https://lyrics.adi.rest',
+							'https://artwork.m8tec.top',
+							'https://*.mzstatic.com',
+							'https://mvod.itunes.apple.com',
+							'https://*.itunes.apple.com',
+							'https://*.apple.com',
+							'https://cdn.jsdelivr.net',
+							'https://*.audius.co',
+						],
 						'form-action': ['none'],
 						'manifest-src': ['self'],
 						'base-uri': ['none'],
