@@ -144,6 +144,7 @@ export default defineConfig(async ({ command, isPreview }): Promise<UserConfig> 
 							'https://*.itunes.apple.com',
 							'https://*.apple.com',
 							'https://*.audius.co',
+							'https://*.googlevideo.com',
 							'https://inv.nadeko.net',
 							'https://invidious.nerdvpn.de',
 							'https://yt.chocolatemoo53.com',
