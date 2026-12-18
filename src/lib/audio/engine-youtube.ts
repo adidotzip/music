@@ -133,6 +133,11 @@ export const createYouTubeEngine = async (options: AudioEngineOptions & { videoI
 	const { promise, resolve, reject } = Promise.withResolvers<YouTubeEngine>()
 	let engine: YouTubeEngine | undefined
 	let player: YouTubePlayer
+	const abortHandler = () => {
+		player?.destroy()
+		reject(new DOMException('Playback was aborted.', 'AbortError'))
+	}
+	options.signal.addEventListener('abort', abortHandler, { once: true })
 	player = new YT.Player(host, {
 		width: 200,
 		height: 200,
@@ -147,7 +152,11 @@ export const createYouTubeEngine = async (options: AudioEngineOptions & { videoI
 		},
 		events: {
 			onReady: () => {
-				options.signal.throwIfAborted()
+				if (options.signal.aborted) {
+					abortHandler()
+					return
+				}
+				options.signal.removeEventListener('abort', abortHandler)
 				engine = new YouTubeEngine(player, options.signal, options.duration)
 				resolve(engine)
 			},
@@ -164,6 +173,7 @@ export const createYouTubeEngine = async (options: AudioEngineOptions & { videoI
 	try {
 		return await promise
 	} catch (error) {
+		options.signal.removeEventListener('abort', abortHandler)
 		player.destroy()
 		throw error
 	}
