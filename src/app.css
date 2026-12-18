@@ -1,3 +1,5 @@
+@import 'm3-svelte/etc/styles.css';
+@import 'm3-svelte/etc/recommended-styles.css';
 @import 'tailwindcss';
 @import './theme-colors.css';
 
