@@ -99,8 +99,7 @@
 			prefer: 'word'
 		})
 		if (activeTrack.album && !activeTrack.album.startsWith('~')) params.set('album', activeTrack.album)
-		// Player track durations are stored in milliseconds; the lyrics API expects seconds.
-		if (activeTrack.duration > 0) params.set('duration', String(Math.round(activeTrack.duration / 1000)))
+		if (activeTrack.duration > 0) params.set('duration', String(Math.round(activeTrack.duration)))
 
 		loading = true
 		error = false
