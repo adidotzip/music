@@ -2,7 +2,7 @@
 	import { onMount } from 'svelte'
 	import Icon from '#lib/components/icon/Icon.svelte'
 	import { formatArtists } from '#lib/helpers/utils/text.ts'
-	
+
 	const player = usePlayer()
 	const track = $derived(player.activeTrack)
 
@@ -35,13 +35,15 @@
 	let componentReady = $state(false)
 
 	function escapeXml(value: string): string {
-		return value.replace(/[&<>"']/g, (character) => ({
-			'&': '&amp;',
-			'<': '&lt;',
-			'>': '&gt;',
-			'"': '&quot;',
-			"'": '&apos;',
-		})[character] ?? character)
+		return value.replace(/[&<>"']/g, (character) => {
+			switch (character) {
+				case '&': return '&amp;'
+				case '<': return '&lt;'
+				case '>': return '&gt;'
+				case '"': return '&quot;'
+				default: return '&apos;'
+			}
+		})
 	}
 
 	function lrcToTtml(value: string, duration: number): string | null {
