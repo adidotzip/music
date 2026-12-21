@@ -25,6 +25,6 @@ The desktop app uses Tauri 2 and a native Rust InnerTube client. It reads the cu
 - Browse, next/queue and lyrics-page lookup are exposed through native commands.
 - Downloads use a native save dialog and only accept directly exposed audio URLs. Cipher-only and SABR streams are not bypassed. A track that cannot be downloaded directly will show an explanatory error.
 
-InnerTube is an undocumented interface and can change without notice. Playback still uses YouTube's official embedded player after the native player request confirms availability. Availability depends on region, account, video restrictions and YouTube's current client requirements.
+InnerTube is an undocumented interface and can change without notice. Playback resolves audio with InnerTube's `/player` endpoint and feeds a directly accessible audio URL into Adi Music's existing audio engine. Cipher-only and SABR streams are reported as unsupported instead of being worked around. Availability depends on region, account, video restrictions and YouTube's current client requirements.
 
 Only download content you have permission to save, and follow YouTube's terms and applicable copyright law.
