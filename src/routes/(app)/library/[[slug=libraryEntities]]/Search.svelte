@@ -109,11 +109,7 @@
 			box-shadow 180ms ease;
 	}
 
-	.search-bar:focus-within {
-		border-color: color-mix(in srgb, var(--color-primary) 72%, var(--color-outlineVariant));
-		background-color: var(--color-surfaceContainerHigh);
-		box-shadow: none;
-	}
+
 
 	:global(.search-bar input:focus),
 	:global(.search-bar input:focus-visible) {
