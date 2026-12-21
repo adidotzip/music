@@ -104,6 +104,7 @@
 		error = ''
 		try {
 			songs = await fetchSongs('top songs')
+			if (!songs.length) error = 'No popular songs were returned by YouTube Music.'
 		} catch (cause) {
 			error = cause instanceof Error ? cause.message : 'Could not load YouTube Music.'
 		} finally {
@@ -243,7 +244,7 @@
 								disabled={savingTrackIds.includes(song.trackId) || addedTrackIds.includes(song.trackId)}
 								onclick={async () => {
 									try { await addToLibrary(song) }
-									catch (cause) { error = cause instanceof Error ? cause.message : 'Could not save this song offline.' }
+									catch (cause) { error = cause instanceof Error ? cause.message : 'Could not download this track.' }
 								}}
 							>
 								{#if savingTrackIds.includes(song.trackId)}
