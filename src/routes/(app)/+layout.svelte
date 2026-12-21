@@ -35,6 +35,7 @@
 	// to allow better trees shaking and inlining
 	const player = setPlayerStoreContext(new PlayerStore())
 	const dialogs = setDialogsStoreContext(new DialogsStore())
+	const discordPositionBucket = $derived(Math.floor(player.currentTime / 15))
 
 	const syncDiscordPresence = () => {
 		if (!browser || !isDesktopApp()) return
@@ -62,7 +63,7 @@
 	$effect(() => {
 		player.activeTrack
 		player.playing
-		Math.floor(player.currentTime / 15)
+		discordPositionBucket
 		player.duration
 		page.url.pathname
 		syncDiscordPresence()
