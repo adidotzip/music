@@ -34,12 +34,13 @@
 	const main = useMainStore()
 	const isHandHeldDevice = isMobile()
 
+	const desktopApp = isDesktopApp()
 	const navItems: NavItem[] = $derived([
 		{ slug: 'tracks', title: m.tracks(), icon: 'musicNote' },
 		{ slug: 'albums', title: m.albums(), icon: 'album' },
 		{ slug: 'artists', title: m.artists(), icon: 'person' },
 		{ slug: 'playlists', title: m.playlists(), icon: 'playlist' },
-		{ slug: 'discovery', title: 'Discover', icon: 'compass' },
+		...(desktopApp ? [{ slug: 'discovery' as const, title: 'Discover', icon: 'compass' as const }] : []),
 	])
 </script>
 
