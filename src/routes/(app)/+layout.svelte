@@ -52,7 +52,7 @@
 			durationSeconds: player.duration,
 			positionSeconds: player.currentTime,
 			playing: player.playing,
-		}).catch(() => {})
+		}).catch((cause) => console.error('[Adi Music] Discord Rich Presence update failed:', cause))
 	}
 
 	onMount(() => {
