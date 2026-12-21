@@ -24,7 +24,7 @@ jobs:
         id: version
         env:
           RELEASE_BASE_SHA: ${{ github.event.before }}
-        run: node scripts/check-release-version.mjs | tee -a "$GITHUB_OUTPUT"
+        run: node scripts/check-release-version.mjs >> "$GITHUB_OUTPUT"
 
   build:
     needs: version-check
