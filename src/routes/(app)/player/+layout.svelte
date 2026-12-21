@@ -16,7 +16,7 @@
 	import Timeline from '#lib/components/player/Timeline.svelte'
 	import ScrollContainer from '#lib/components/ScrollContainer.svelte'
 	import Slider from '#lib/components/Slider.svelte'
-	import { Button, ButtonGroup } from 'noph-ui'
+	import { Button as NophButton, ButtonGroup } from 'noph-ui'
 	import { initPageQueries } from '#lib/db/query/page-query.svelte.js'
 	import { formatArtists, getItemLanguage } from '#lib/helpers/utils/text.ts'
 	import { clearPlayHistory } from '#lib/library/play-history-actions.js'
@@ -231,17 +231,17 @@
 					aria-label="Player views"
 					class="w-auto max-w-[calc(100vw-8rem)]"
 				>
-					<Button variant="tonal" value="queue" size="s" onclick={() => {
+					<NophButton variant="tonal" value="queue" size="s" onclick={() => {
 						isLyricsTabOpen = false
 						void goto(resolve('player/queue'), { replace: true })
-					}}>{m.queue()}</Button>
-					<Button variant="tonal" value="history" size="s" onclick={() => {
+					}}>{m.queue()}</NophButton>
+					<NophButton variant="tonal" value="history" size="s" onclick={() => {
 						isLyricsTabOpen = false
 						void goto(resolve('player/history'), { replace: true })
-					}}>{m.playerHistory()}</Button>
-					<Button variant="tonal" value="lyrics" size="s" onclick={() => {
+					}}>{m.playerHistory()}</NophButton>
+					<NophButton variant="tonal" value="lyrics" size="s" onclick={() => {
 						isLyricsTabOpen = true
-					}}>{m.playerLyrics()}</Button>
+					}}>{m.playerLyrics()}</NophButton>
 				</ButtonGroup>
 			</div>
 
