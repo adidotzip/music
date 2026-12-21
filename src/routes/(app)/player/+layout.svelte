@@ -300,15 +300,20 @@
 		box-shadow: none;
 	}
 
-	.player-view-tabs :global(button),\n\t.player-view-tabs :global(button[data-variant]),\n\t.player-view-tabs :global([role='radio']) {
+	.player-view-tabs :global(button),
+	.player-view-tabs :global(button[data-variant]),
+	.player-view-tabs :global([role='radio']) {
 		background: transparent !important;
 		color: var(--color-onSurfaceVariant) !important;
 		border-color: transparent !important;
 		box-shadow: none !important;
 	}
 
-	.player-view-tabs :global(button[aria-pressed='true']),\n\t.player-view-tabs :global(button[data-selected='true']),\n\t.player-view-tabs :global(button[data-state='on']) {
-		background: color-mix(in srgb, var(--color-secondaryContainer) 72%, transparent) !important;\n\t\tbackground-color: color-mix(in srgb, var(--color-secondaryContainer) 72%, transparent) !important;
+	.player-view-tabs :global(button[aria-pressed='true']),
+	.player-view-tabs :global(button[data-selected='true']),
+	.player-view-tabs :global(button[data-state='on']) {
+		background: color-mix(in srgb, var(--color-secondaryContainer) 72%, transparent) !important;
+	\tbackground-color: color-mix(in srgb, var(--color-secondaryContainer) 72%, transparent) !important;
 		color: var(--color-onSecondaryContainer) !important;
 	}
 
