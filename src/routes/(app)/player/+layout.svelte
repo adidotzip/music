@@ -218,8 +218,8 @@
 			mode="sticky"
 			noBackButton={layoutMode !== 'details'}
 			class={(isElevated) => [
-				'border-b',
-				isElevated ? 'border-transparent' : 'border-onSecondaryContainer/24',
+				'border-b !bg-surface/35 !backdrop-blur-xl',
+				isElevated ? 'border-outlineVariant/20' : 'border-transparent',
 			]}
 		>
 			<div class="absolute inset-0 m-auto size-max">
@@ -229,17 +229,17 @@
 					required
 					bind:value={activePlayerTab}
 					aria-label="Player views"
-					class="w-auto max-w-[calc(100vw-8rem)] rounded-full border border-outline-variant/30 bg-surface-container/80 p-1 shadow-sm backdrop-blur-xl [&_[data-state=on]]:bg-secondary-container [&_[data-state=on]]:text-on-secondary-container"
+					class="w-auto max-w-[calc(100vw-5rem)] rounded-full border border-outlineVariant/30 bg-surfaceContainer/65 p-1 shadow-md backdrop-blur-2xl"
 				>
-					<NophButton variant="tonal" value="queue" size="s" onclick={() => {
+					<NophButton variant="tonal" value="queue" size="s" class={activePlayerTab === 'queue' ? 'bg-secondaryContainer text-onSecondaryContainer' : 'text-onSurfaceVariant'} onclick={() => {
 						isLyricsTabOpen = false
 						void goto(resolve('player/queue'), { replace: true })
 					}}>{m.queue()}</NophButton>
-					<NophButton variant="tonal" value="history" size="s" onclick={() => {
+					<NophButton variant="tonal" value="history" size="s" class={activePlayerTab === 'history' ? 'bg-secondaryContainer text-onSecondaryContainer' : 'text-onSurfaceVariant'} onclick={() => {
 						isLyricsTabOpen = false
 						void goto(resolve('player/history'), { replace: true })
 					}}>{m.playerHistory()}</NophButton>
-					<NophButton variant="tonal" value="lyrics" size="s" onclick={() => {
+					<NophButton variant="tonal" value="lyrics" size="s" class={activePlayerTab === 'lyrics' ? 'bg-secondaryContainer text-onSecondaryContainer' : 'text-onSurfaceVariant'} onclick={() => {
 						isLyricsTabOpen = true
 					}}>{m.playerLyrics()}</NophButton>
 				</ButtonGroup>
@@ -272,7 +272,7 @@
 {/snippet}
 
 <div class="relative isolate flex min-h-dvh w-full flex-col overflow-hidden">
-	<PlayerBackground class="z-0" />
+	<PlayerBackground class="fixed inset-0 z-0" />
 	<div class="relative z-1 flex min-h-dvh w-full flex-1 flex-col">
 <ListDetailsLayout
 	id="full-player"
