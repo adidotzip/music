@@ -18,6 +18,8 @@ interface YouTubeApi {
 	Player: new (
 		element: HTMLElement,
 		options: {
+			width?: number
+			height?: number
 			videoId: string
 			playerVars?: Record<string, string | number>
 			events: {
@@ -118,7 +120,14 @@ export class YouTubeAudioEngine implements AudioEngineImpl {
 				this.#buffering = false
 				resolve()
 			}
-			this.#player = new api.Player(this.#host, {
+			const iframe = document.createElement('iframe')
+			iframe.referrerPolicy = 'strict-origin-when-cross-origin'
+			iframe.allow = 'autoplay; encrypted-media; picture-in-picture; fullscreen'
+			iframe.title = 'YouTube audio player'
+			iframe.width = '200'
+			iframe.height = '200'
+			this.#host.append(iframe)
+			this.#player = new api.Player(iframe, {
 				videoId,
 				width: 200,
 				height: 200,
