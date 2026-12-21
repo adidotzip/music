@@ -19,11 +19,11 @@ interface YouTubeApi {
 		element: HTMLElement,
 		options: {
 			videoId: string
-			playerVars?: Record<string, number>
+			playerVars?: Record<string, string | number>
 			events: {
 				onReady: (event: { target: YouTubePlayer }) => void
 				onStateChange: (event: { data: YouTubePlayerState }) => void
-				onError: () => void
+				onError: (event: { data: number }) => void
 			}
 		},
 	) => YouTubePlayer
@@ -109,16 +109,20 @@ export class YouTubeAudioEngine implements AudioEngineImpl {
 		const api = await loadYouTubeApi()
 		signal.throwIfAborted()
 		await new Promise<void>((resolve, reject) => {
-			const abort = () => reject(new DOMException('Playback was cancelled.', 'AbortError'))
+			const timeout = window.setTimeout(() => reject(new Error('YouTube player connection timed out. Check your network or content blocker.')), 20000)
+			const abort = () => { window.clearTimeout(timeout); reject(new DOMException('Playback was cancelled.', 'AbortError')) }
 			signal.addEventListener('abort', abort, { once: true })
 			const ready = () => {
 				signal.removeEventListener('abort', abort)
+				window.clearTimeout(timeout)
 				this.#buffering = false
 				resolve()
 			}
 			this.#player = new api.Player(this.#host, {
 				videoId,
-				playerVars: {
+					width: 200,
+					height: 200,
+					playerVars: {
 					autoplay: 0,
 					controls: 0,
 					disablekb: 1,
@@ -126,7 +130,14 @@ export class YouTubeAudioEngine implements AudioEngineImpl {
 						rel: 0,
 					},
 				events: {
-					onReady: ready,
+					onReady: () => {
+						const iframe = this.#host.querySelector('iframe')
+						if (iframe) {
+							iframe.referrerPolicy = 'strict-origin-when-cross-origin'
+							iframe.allow = 'autoplay; encrypted-media; picture-in-picture; fullscreen'
+						}
+						ready()
+					},
 					onStateChange: ({ data }) => {
 						this.#buffering = data === 3
 						if (data === 0) {
@@ -135,12 +146,21 @@ export class YouTubeAudioEngine implements AudioEngineImpl {
 						}
 						if (data === 1) this.#ended = false
 					},
-					onError: () => {
+					onError: ({ data }) => {
 						signal.removeEventListener('abort', abort)
+						window.clearTimeout(timeout)
 						this.#buffering = false
 						this.onError?.()
 						this.#dispose()
-						reject(new Error('YouTube could not play this video.'))
+						const reasons: Record<number, string> = {
+							2: 'YouTube rejected the video ID.',
+							5: 'This video cannot be played in the embedded player.',
+							100: 'This YouTube video is unavailable or private.',
+							101: 'The video owner does not allow embedded playback.',
+							150: 'The video owner does not allow embedded playback.',
+							153: 'YouTube could not verify the player request. Check browser privacy or network settings.',
+						}
+						reject(new Error(reasons[data] || `YouTube player error (${data}).`))
 					},
 				},
 			})
