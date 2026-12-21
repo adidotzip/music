@@ -270,3 +270,7 @@
 	}
 
 	dialog::backdrop {
+		background: rgba(0, 0, 0, 0.22);
+		backdrop-filter: blur(4px);
+	}
+</style>
