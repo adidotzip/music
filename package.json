@@ -12,7 +12,7 @@
 		"prepare": "svelte-kit sync",
 		"dev": "vite dev",
 		"tauri:dev": "pnpm icons:generate && pnpm dlx @tauri-apps/cli dev",
-		"tauri:build": "pnpm icons:generate && pnpm dlx @tauri-apps/cli build",
+		"tauri:build": "pnpm icons:generate && node scripts/tauri-build.mjs",
 		"build": "vite build",
 		"preview": "vite preview",
 		"type-check": "svelte-kit sync && svelte-check",
@@ -23,7 +23,7 @@
 		"gen-color-theme": "node scripts/gen-color-theme.ts",
 		"knip": "knip",
 		"icons:generate": "node scripts/generate-app-icons.mjs",
-		"desktop:build": "pnpm icons:generate && pnpm dlx @tauri-apps/cli build"
+		"desktop:build": "pnpm tauri:build"
 	},
 	"devDependencies": {
 		"@biomejs/biome": "2.5.12",
