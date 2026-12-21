@@ -16,8 +16,8 @@ export type InnerTubePlayer = {
 	videoId: string
 	title: string
 	durationSeconds: number
-	audioUrl?: string
-	mimeType?: string
+	audioUrl?: string | null
+	mimeType?: string | null
 }
 
 const invoke = <T>(command: string, args?: Record<string, unknown>): Promise<T> => {
