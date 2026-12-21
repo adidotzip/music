@@ -7,7 +7,7 @@
 <section
 	class="mktg-content-width @container relative mx-auto grid w-full items-center justify-items-center gap-10 overflow-hidden px-6 pt-20 pb-0 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:gap-14 lg:py-24"
 >
-	<div class="relative text-center lg:text-left">
+	<div class="relative min-w-0 text-center lg:text-left">
 		<h1 class="hero-title mb-6 font-bold text-onSurface">
 			Your local music player,
 			<span class="inline-block text-primary">in the browser.</span>
@@ -17,18 +17,16 @@
 		>
 			Playlists, queue, equalizer, and playback speed — no uploads or account needed.
 		</p>
-		<div
-			class="mx-auto grid max-w-120 grid-cols-1 items-center justify-center gap-4 sm:grid-cols-2 lg:mx-0 lg:justify-start"
-		>
-			<Button as="a" href={resolve('/library/tracks')} kind="filled" class="w-full">
+		<div class="hero-actions mx-auto flex w-full max-w-120 flex-col gap-4 sm:flex-row lg:mx-0">
+			<Button as="a" href={resolve('/library/tracks')} kind="filled" class="min-w-0 flex-1">
 				Open Player
 			</Button>
-			<Button as="a" href="#how-it-works" kind="outlined" class="w-full">How it works</Button>
+			<Button as="a" href="#how-it-works" kind="outlined" class="min-w-0 flex-1">How it works</Button>
 		</div>
 		<div class="mt-4 text-body-md text-onSurfaceVariant">Free • Works offline • Open source</div>
 	</div>
 
-	<div class="relative grid gap-4 py-5">
+	<div class="relative grid min-w-0 gap-4 py-5">
 		<div class="hero-image-shell">
 			<img
 				class="hero-image block aspect-7/5 h-auto w-full rounded-3xl bg-surfaceContainerHighest object-cover object-bottom-left"
@@ -57,6 +55,12 @@
 		line-height: 0.92;
 		letter-spacing: -0.05em;
 		text-wrap: balance;
+	}
+
+	.hero-actions :global(.base-button) {
+		box-sizing: border-box;
+		min-width: 0;
+		white-space: nowrap;
 	}
 
 	.hero-image-shell {
