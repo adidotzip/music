@@ -1,3 +1,5 @@
+use base64::engine::general_purpose::STANDARD as BASE64;
+use base64::Engine;
 use reqwest::header::{HeaderMap, HeaderValue, ACCEPT, CONTENT_TYPE, USER_AGENT as USER_AGENT_HEADER};
 use serde::Serialize;
 use serde_json::{json, Value};
@@ -196,12 +198,27 @@ pub async fn next(video_id: &str) -> Result<Value, String> {
 
 pub async fn lyrics(video_id: &str) -> Result<Value, String> {
     let cfg = config().await?;
-    let response = post("next", json!({ "context": context(&cfg), "videoId": video_id })).await?;
-    let mut endpoints = Vec::new();
-    walk(&response, "browseEndpoint", &mut endpoints);
-    let browse_id = endpoints.iter().find_map(|endpoint| endpoint.get("browseId").and_then(Value::as_str)
-        .filter(|id| id.starts_with("MPLYt_")).map(str::to_string));
-    if let Some(id) = browse_id { browse(&id).await } else { Err("YouTube Music has no lyrics page for this track.".into()) }
+    let params = BASE64.encode(format!("\n\u{000b}{video_id}"));
+    let response = post("get_transcript", json!({
+        "context": context(&cfg),
+        "params": params
+    })).await?;
+    let mut groups = Vec::new();
+    walk(&response, "transcriptCueGroupRenderer", &mut groups);
+    let cues: Vec<Value> = groups.iter().filter_map(|group| {
+        let cue = group.pointer("/cues/0/transcriptCueRenderer")?;
+        let start = cue.get("startOffsetMs")?.as_str()
+            .and_then(|value| value.parse::<u64>().ok())
+            .or_else(|| cue.get("startOffsetMs").and_then(Value::as_u64))?;
+        let text = cue.pointer("/cue/simpleText").and_then(Value::as_str)
+            .unwrap_or("").trim_matches('♪').trim().to_string();
+        if text.is_empty() { return None; }
+        Some(json!({ "startOffsetMs": start, "text": text }))
+    }).collect();
+    if cues.is_empty() {
+        return Err("YouTube Music has no transcript or synced lyrics for this track.".into());
+    }
+    Ok(json!({ "videoId": video_id, "cues": cues }))
 }
 
 pub async fn get_queue(video_id: &str) -> Result<Value, String> {
