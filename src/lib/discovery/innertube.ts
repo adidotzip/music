@@ -41,6 +41,9 @@ export const browseInnerTube = (browseId: string) =>
 export const getInnerTubeNext = (videoId: string) =>
 	invoke<Record<string, unknown>>('innertube_next', { videoId })
 
+export const getInnerTubeQueue = (videoId: string) =>
+	invoke<Record<string, unknown>>('innertube_get_queue', { videoId })
+
 export const getInnerTubeLyrics = (videoId: string) =>
 	invoke<Record<string, unknown>>('innertube_lyrics', { videoId })
 
