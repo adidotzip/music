@@ -159,7 +159,7 @@
 			</div>
 
 			<div
-				class="player-controls-footer grid grid-cols-[max-content_1fr_max-content] items-center border-t border-onSecondaryContainer/10 px-4 pt-5"
+				class="player-controls-footer grid grid-cols-[minmax(0,max-content)_minmax(0,1fr)_minmax(0,max-content)] items-center gap-2 border-t border-onSecondaryContainer/10 px-3 pt-4 sm:px-4 sm:pt-5"
 			>
 				<Button kind={isAudioControlsOpen ? 'toned' : 'toned-low'} onclick={toggleAudioControls}>
 					{#if isAudioControlsOpen}
@@ -328,6 +328,7 @@
 	.player-controls-footer {
 		min-width: 0;
 		column-gap: 0.5rem;
+		min-width: 0;
 		margin-top: clamp(calc(var(--spacing, 0.25rem) * 4), 3dvh, calc(var(--spacing, 0.25rem) * 6));
 	}
 
