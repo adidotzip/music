@@ -110,9 +110,11 @@
 	}
 
 	.search-bar:focus-within {
-		border-color: color-mix(in srgb, var(--color-primary) 38%, var(--color-outlineVariant));
+		border-color: color-mix(in srgb, var(--color-primary) 72%, var(--color-outlineVariant));
 		background-color: var(--color-surfaceContainerHigh);
-		box-shadow: 0 2px 8px color-mix(in srgb, var(--color-shadow) 10%, transparent);
+		outline: 2px solid color-mix(in srgb, var(--color-primary) 48%, transparent);
+		outline-offset: 2px;
+		box-shadow: none;
 	}
 
 	:global(.search-bar input:focus),
