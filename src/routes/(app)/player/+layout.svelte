@@ -2,6 +2,7 @@
 	import { goto } from '$app/navigation'
 	import { resolve } from '$app/paths'
 	import { page } from '$app/state'
+import { sharedAxisTransition } from 'm3-svelte'
 	import BackButton from '#lib/components/BackButton.svelte'
 	import Button from '#lib/components/Button.svelte'
 	import Header from '#lib/components/Header.svelte'
