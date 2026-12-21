@@ -18,6 +18,12 @@ pnpm tauri:build
 
 The desktop app uses Tauri 2 and a native Rust InnerTube client. It reads the current YouTube Music web client configuration at runtime instead of relying on a hard-coded API key or client version.
 
+## Releases
+
+The release version lives in the root `release-metadata.json` file. Increase its patch version by one for a normal release, for example `0.1.0` to `0.1.1`, and push that change to `main`.
+
+GitHub Actions detects the version increase, builds the macOS and Windows installers, creates the matching `vX.Y.Z` GitHub Release, and attaches the installers. Changes to app code alone do not publish a release. Versions must use `MAJOR.MINOR.PATCH` and cannot move backwards.
+
 ## InnerTube support
 
 - Search uses YouTube Music's `/youtubei/v1/search` endpoint and parses song result renderers.
