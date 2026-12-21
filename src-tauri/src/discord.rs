@@ -58,18 +58,23 @@ pub fn discord_presence_update(
     } else {
         format!("Paused · {title}")
     };
-    let state_text = if payload.album.as_deref().is_some_and(|album| !album.trim().is_empty()) {
+    let limit = |value: String| value.chars().take(128).collect::<String>();
+    let details = limit(details);
+    let state_text = limit(if payload.album.as_deref().is_some_and(|album| !album.trim().is_empty()) {
         format!("{artist} · {}", payload.album.as_deref().unwrap_or_default())
     } else {
         artist.to_string()
-    };
+    });
+    let artwork = payload.artwork_url.as_deref()
+        .filter(|url| url.starts_with("https://"))
+        .unwrap_or("https://raw.githubusercontent.com/adidotzip/music/main/static/icons/adi.png");
 
     let mut activity = Activity::new()
         .activity_type(ActivityType::Listening)
         .details(details)
         .state(state_text)
         .assets(Assets::new()
-            .large_image("adi_music")
+            .large_image(artwork)
             .large_text("Adi Music"));
 
     if payload.playing && duration > position && duration > 0 {
