@@ -146,7 +146,7 @@ pub async fn search(query: &str) -> Result<Vec<MusicItem>, String> {
     let response = post("search", json!({
         "context": context(&cfg),
         "query": query,
-        "params": "EgWKAQIIAWoKEAkQBRAKEAMQBA=="
+        "params": "EgWKAQIIAWoKEAkQBRAKEAMQBA%3D%3D"
     })).await?;
     let mut renderers = Vec::new();
     walk(&response, "musicResponsiveListItemRenderer", &mut renderers);
