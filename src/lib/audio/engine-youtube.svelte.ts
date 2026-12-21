@@ -1,0 +1,195 @@
+import type { AudioEngineImpl } from './engine.ts'
+
+type YouTubePlayerState = -1 | 0 | 1 | 2 | 3 | 5
+
+interface YouTubePlayer {
+	playVideo(): void
+	pauseVideo(): void
+	seekTo(seconds: number, allowSeekAhead: boolean): void
+	setVolume(volume: number): void
+	setPlaybackRate(rate: number): void
+	getCurrentTime(): number
+	getDuration(): number
+	getPlayerState(): YouTubePlayerState
+	destroy(): void
+}
+
+interface YouTubeApi {
+	Player: new (
+		element: HTMLElement,
+		options: {
+			videoId: string
+			playerVars?: Record<string, number>
+			events: {
+				onReady: (event: { target: YouTubePlayer }) => void
+				onStateChange: (event: { data: YouTubePlayerState }) => void
+				onError: () => void
+			}
+		},
+	) => YouTubePlayer
+}
+
+declare global {
+	interface Window {
+		YT?: YouTubeApi
+		onYouTubeIframeAPIReady?: () => void
+	}
+}
+
+let apiPromise: Promise<YouTubeApi> | null = null
+
+const loadYouTubeApi = (): Promise<YouTubeApi> => {
+	if (typeof window === 'undefined') return Promise.reject(new Error('YouTube playback is only available in the browser.'))
+	if (window.YT?.Player) return Promise.resolve(window.YT)
+	if (apiPromise) return apiPromise
+
+	apiPromise = new Promise<YouTubeApi>((resolve, reject) => {
+		const previousCallback = window.onYouTubeIframeAPIReady
+		window.onYouTubeIframeAPIReady = () => {
+			previousCallback?.()
+			if (window.YT?.Player) resolve(window.YT)
+			else reject(new Error('YouTube player API did not initialize.'))
+		}
+		const existing = document.querySelector<HTMLScriptElement>('script[src="https://www.youtube.com/iframe_api"]')
+		if (!existing) {
+			const script = document.createElement('script')
+			script.src = 'https://www.youtube.com/iframe_api'
+			script.async = true
+			script.onerror = () => {
+				apiPromise = null
+				reject(new Error('Could not load the YouTube player.'))
+			}
+			document.head.append(script)
+		}
+	})
+	return apiPromise
+}
+
+export class YouTubeAudioEngine implements AudioEngineImpl {
+	#player: YouTubePlayer | null = null
+	#host: HTMLDivElement
+	#timer: number
+	#currentTime = $state(0)
+	#duration: number
+	#buffering = $state(true)
+	#ended = false
+	#disposed = false
+	#ready: Promise<void>
+
+	onEnded: (() => void) | null = null
+	onError: (() => void) | null = null
+
+	get currentTime() { return this.#currentTime }
+	get duration() {
+		const duration = this.#player?.getDuration()
+		return duration && Number.isFinite(duration) && duration > 0 ? duration : this.#duration
+	}
+	get buffering() { return this.#buffering }
+	get ended() { return this.#ended }
+
+	constructor(videoId: string, signal: AbortSignal, fallbackDuration: number) {
+		this.#duration = fallbackDuration
+		this.#host = document.createElement('div')
+		this.#host.setAttribute('aria-hidden', 'true')
+		Object.assign(this.#host.style, {
+			position: 'fixed',
+			left: '-10000px',
+			top: '0',
+			width: '200px',
+			height: '113px',
+			pointerEvents: 'none',
+		})
+		document.body.append(this.#host)
+		this.#ready = this.#createPlayer(videoId, signal)
+		this.#timer = window.setInterval(() => this.#sync(), 500)
+		signal.addEventListener('abort', () => this.#dispose(), { once: true })
+	}
+
+	async #createPlayer(videoId: string, signal: AbortSignal): Promise<void> {
+		const api = await loadYouTubeApi()
+		signal.throwIfAborted()
+		await new Promise<void>((resolve, reject) => {
+			this.#player = new api.Player(this.#host, {
+				videoId,
+				playerVars: {
+					autoplay: 0,
+					controls: 0,
+					disablekb: 1,
+					playsinline: 1,
+						rel: 0,
+					},
+				events: {
+					onReady: () => {
+						this.#buffering = false
+						resolve()
+					},
+					onStateChange: ({ data }) => {
+						this.#buffering = data === 3
+						if (data === 0) {
+							this.#ended = true
+							this.onEnded?.()
+						}
+						if (data === 1) this.#ended = false
+					},
+					onError: () => {
+						this.#buffering = false
+						this.onError?.()
+						reject(new Error('YouTube could not play this video.'))
+					},
+				},
+			})
+		})
+	}
+
+	async ready(): Promise<void> { await this.#ready }
+
+	async play(): Promise<void> {
+		await this.#ready
+		if (this.#disposed) return
+		this.#player?.playVideo()
+	}
+
+	pause(): void {
+		this.#player?.pauseVideo()
+	}
+
+	seek(time: number): void {
+		this.#currentTime = Math.max(0, time)
+		this.#player?.seekTo(this.#currentTime, true)
+	}
+
+	setPlaybackRate(rate: number): void {
+		this.#player?.setPlaybackRate(rate)
+	}
+
+	setVolume(volume: number): void {
+		this.#player?.setVolume(Math.max(0, Math.min(100, volume)))
+	}
+
+	#sync(): void {
+		if (!this.#player || this.#disposed) return
+		const time = this.#player.getCurrentTime()
+		if (Number.isFinite(time)) this.#currentTime = time
+		const duration = this.#player.getDuration()
+		if (Number.isFinite(duration) && duration > 0) this.#duration = duration
+	}
+
+	#dispose(): void {
+		if (this.#disposed) return
+		this.#disposed = true
+		window.clearInterval(this.#timer)
+		this.#player?.destroy()
+		this.#player = null
+		this.#host.remove()
+	}
+}
+
+export const createYouTubeAudioEngine = async (
+	videoId: string,
+	signal: AbortSignal,
+	duration: number,
+): Promise<YouTubeAudioEngine> => {
+	const engine = new YouTubeAudioEngine(videoId, signal, duration)
+	await engine.ready()
+	return engine
+}
