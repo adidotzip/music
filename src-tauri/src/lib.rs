@@ -1,4 +1,5 @@
 mod innertube;
+mod discord;
 
 use serde::Serialize;
 use std::path::PathBuf;
@@ -80,6 +81,7 @@ async fn download_track(app: tauri::AppHandle, video_id: String, title: String, 
 
 pub fn run() {
     tauri::Builder::default()
+        .manage(discord::DiscordPresence::new())
         .plugin(tauri_plugin_dialog::init())
         .invoke_handler(tauri::generate_handler![
             innertube_search,
@@ -88,7 +90,9 @@ pub fn run() {
             innertube_next,
             innertube_get_queue,
             innertube_lyrics,
-            download_track
+            download_track,
+            discord::discord_presence_update,
+            discord::discord_presence_clear
         ])
         .setup(|app| {
             let _ = app.handle();
