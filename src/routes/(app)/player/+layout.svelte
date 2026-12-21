@@ -32,6 +32,12 @@
 	const player = usePlayer()
 	const dialogs = useDialogsStore()
 	const activeTrack = $derived(player.activeTrack)
+
+	$effect(() => {
+		if (player.queue.current === null) {
+			void goto(resolve('/library/tracks'), { replaceState: true })
+		}
+	})
 	let isAudioControlsOpen = $state(false)
 	let isLyricsTabOpen = $state(true)
 	let activePlayerTab = $state('lyrics')
