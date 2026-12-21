@@ -120,15 +120,17 @@ export class YouTubeAudioEngine implements AudioEngineImpl {
 			}
 			this.#player = new api.Player(this.#host, {
 				videoId,
-					width: 200,
-					height: 200,
-					playerVars: {
+				width: 200,
+				height: 200,
+				playerVars: {
 					autoplay: 0,
 					controls: 0,
 					disablekb: 1,
 					playsinline: 1,
-						rel: 0,
-					},
+					enablejsapi: 1,
+					origin: window.location.origin,
+					rel: 0,
+				},
 				events: {
 					onReady: () => {
 						const iframe = this.#host.querySelector('iframe')
