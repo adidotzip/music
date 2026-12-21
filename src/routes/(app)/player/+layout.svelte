@@ -296,7 +296,8 @@
 
 	:global(.player-view-tabs) {
 		background: color-mix(in srgb, var(--color-surface) 12%, transparent);
-		border: 1px solid color-mix(in srgb, var(--color-outlineVariant) 25%, transparent);
+		border: 0;
+		outline: 0;
 		box-shadow: none;
 	}
 
