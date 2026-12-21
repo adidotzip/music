@@ -212,7 +212,7 @@
 			close()
 		}}
 		class={[
-			'm-auto flex flex-col rounded-3xl bg-surfaceContainerHigh text-onSurface contain-content select-none focus:outline-none',
+			'm-auto flex max-w-full flex-col rounded-3xl bg-surfaceContainerHigh text-onSurface select-none focus:outline-none',
 			className,
 		]}
 	>
@@ -251,7 +251,7 @@
 			but keep it inside window bounds
 		*/
 		max-width: initial !important;
-		max-height: min(100% - --spacing(6) * 2, var(--dialog-height, 100%), --spacing(150)) !important;
+		max-height: calc(100dvh - var(--safe-area-inset-top) - var(--safe-area-max-inset-bottom) - --spacing(8)) !important;
 		width: clamp(
 			--spacing(70),
 			var(--dialog-width, --spacing(100)),
@@ -262,7 +262,7 @@
 		overscroll-behavior: contain;
 	}
 
-	dialog::backdrop {
+	dialog > [data-dialog-content] {\n\t\tmin-height: 0;\n\t\tmax-height: 100%;\n\t\toverflow-y: auto;\n\t\toverscroll-behavior: contain;\n\t}\n\n\tdialog::backdrop {
 		background: rgba(0, 0, 0, 0.22);
 		backdrop-filter: blur(4px);
 	}
