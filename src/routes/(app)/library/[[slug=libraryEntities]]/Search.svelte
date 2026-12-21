@@ -62,14 +62,14 @@
 </script>
 
 <div
-	class="search-bar @container sticky top-[calc(--spacing(2)+var(--safe-area-inset-top))] z-1 mt-2 mb-4 ml-auto flex w-full max-w-125 min-w-0 items-center gap-2 rounded-xl border border-primary/10 bg-surfaceContainerHighest px-2 sm:gap-3"
+	class="search-bar @container sticky top-[calc(--spacing(2)+var(--safe-area-inset-top))] z-1 mt-2 mb-4 ml-auto isolate flex w-full max-w-125 min-w-0 items-center gap-2 rounded-2xl border border-outlineVariant/45 bg-surfaceContainerHigh px-2 shadow-sm sm:gap-3"
 >
 	<input
 		value={store.searchTerm}
 		type="text"
 		name="search"
 		placeholder={`${m.librarySearch()} ${name.toLowerCase()}`}
-		class="h-12 min-w-0 flex-1 bg-transparent pl-2 text-body-md placeholder:text-onSurface/54 focus:outline-none"
+		class="h-12 min-w-0 flex-1 rounded-xl bg-transparent pl-3 text-body-md placeholder:text-onSurface/54 focus:outline-none focus-visible:outline-none"
 		oninput={(e) => searchHandler(e as unknown as InputEvent)}
 	>
 
@@ -84,7 +84,7 @@
 		icon="sortAscending"
 		tooltip={m.libraryToggleSortOrder()}
 		onclick={() => {
-		store.order = store.order === 'asc' ? 'desc' : 'asc'
+			store.order = store.order === 'asc' ? 'desc' : 'asc'
 		}}
 	/>
 
@@ -100,5 +100,24 @@
 	*/
 	:global(html):has(.search-bar:focus-within) {
 		scroll-padding-block-start: 0;
+	}
+
+	.search-bar {
+		transition:
+			border-color 180ms ease,
+			background-color 180ms ease,
+			box-shadow 180ms ease;
+	}
+
+	.search-bar:focus-within {
+		border-color: color-mix(in srgb, var(--color-primary) 38%, var(--color-outlineVariant));
+		background-color: var(--color-surfaceContainerHigh);
+		box-shadow: 0 2px 8px color-mix(in srgb, var(--color-shadow) 10%, transparent);
+	}
+
+	:global(.search-bar input:focus),
+	:global(.search-bar input:focus-visible) {
+		outline: none;
+		box-shadow: none;
 	}
 </style>
