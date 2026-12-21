@@ -229,17 +229,17 @@
 					required
 					bind:value={activePlayerTab}
 					aria-label="Player views"
-					class="w-auto max-w-[calc(100vw-5rem)] rounded-full border border-outlineVariant/30 bg-surfaceContainer/65 p-1 shadow-md backdrop-blur-2xl"
+					class="player-view-tabs w-auto max-w-[calc(100vw-5rem)] rounded-full p-1 backdrop-blur-2xl"
 				>
-					<NophButton variant="tonal" value="queue" size="s" class={activePlayerTab === 'queue' ? 'bg-secondaryContainer text-onSecondaryContainer' : 'text-onSurfaceVariant'} onclick={() => {
+					<NophButton variant="tonal" value="queue" size="s" class:active={activePlayerTab === 'queue'} onclick={() => {
 						isLyricsTabOpen = false
 						void goto(resolve('player/queue'), { replace: true })
 					}}>{m.queue()}</NophButton>
-					<NophButton variant="tonal" value="history" size="s" class={activePlayerTab === 'history' ? 'bg-secondaryContainer text-onSecondaryContainer' : 'text-onSurfaceVariant'} onclick={() => {
+					<NophButton variant="tonal" value="history" size="s" class:active={activePlayerTab === 'history'} onclick={() => {
 						isLyricsTabOpen = false
 						void goto(resolve('player/history'), { replace: true })
 					}}>{m.playerHistory()}</NophButton>
-					<NophButton variant="tonal" value="lyrics" size="s" class={activePlayerTab === 'lyrics' ? 'bg-secondaryContainer text-onSecondaryContainer' : 'text-onSurfaceVariant'} onclick={() => {
+					<NophButton variant="tonal" value="lyrics" size="s" class:active={activePlayerTab === 'lyrics'} onclick={() => {
 						isLyricsTabOpen = true
 					}}>{m.playerLyrics()}</NophButton>
 				</ButtonGroup>
@@ -293,6 +293,24 @@
 
 <style lang="postcss">
 	@reference '../../../app.css';
+
+	.player-view-tabs {
+		background: color-mix(in srgb, var(--color-surfaceContainer) 45%, transparent);
+		border: 1px solid color-mix(in srgb, var(--color-outlineVariant) 25%, transparent);
+		box-shadow: 0 2px 12px color-mix(in srgb, var(--color-shadow) 12%, transparent);
+	}
+
+	.player-view-tabs :global(button) {
+		background: transparent !important;
+		color: var(--color-onSurfaceVariant) !important;
+		border-color: transparent !important;
+		box-shadow: none !important;
+	}
+
+	.player-view-tabs :global(button.active) {
+		background: var(--color-secondaryContainer) !important;
+		color: var(--color-onSecondaryContainer) !important;
+	}
 
 	.player-content {
 		padding-top: var(--safe-area-inset-top);
