@@ -15,9 +15,10 @@ if (!Array.isArray(layers) || layers.length === 0) {
 }
 
 const inner = (svg, name) => {
-	const match = svg.match(/^<svg\\b[^>]*>([\\s\\S]*)<\\/svg>\\s*$/i)
-	if (!match) throw new Error(`Could not parse ${name}`)
-	return match[1]
+	const start = svg.indexOf('>')
+	const end = svg.lastIndexOf('</svg>')
+	if (start < 0 || end <= start) throw new Error(`Could not parse ${name}`)
+	return svg.slice(start + 1, end)
 }
 
 const renderedLayers = await Promise.all(
