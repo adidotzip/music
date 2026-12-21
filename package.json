@@ -11,9 +11,8 @@
 	"scripts": {
 		"prepare": "svelte-kit sync",
 		"dev": "vite dev",
-		"tauri": "tauri",
-		"tauri:dev": "tauri dev",
-		"tauri:build": "tauri build",
+		"tauri:dev": "pnpm dlx @tauri-apps/cli dev",
+		"tauri:build": "pnpm dlx @tauri-apps/cli build",
 		"build": "vite build",
 		"preview": "vite preview",
 		"type-check": "svelte-kit sync && svelte-check",
@@ -26,7 +25,6 @@
 	},
 	"devDependencies": {
 		"@biomejs/biome": "2.5.12",
-		"@tauri-apps/cli": "^2.8.4",
 		"@resvg/resvg-js": "^2.6.2",
 		"@rolldown/pluginutils": "^1.0.1",
 		"@sveltejs/adapter-static": "4.0.0",
