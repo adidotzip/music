@@ -11,7 +11,7 @@
 	import MenuRenderer, { setupGlobalMenu } from '#lib/components/menu/MenuRenderer.svelte'
 	import PlayerOverlay from '#lib/components/PlayerOverlay.svelte'
 	import Seo from '#lib/components/Seo.svelte'
-import WelcomeScreen from '#lib/components/WelcomeScreen.svelte'
+	import WelcomeScreen from '#lib/components/WelcomeScreen.svelte'
 	import SnackbarRenderer from '#lib/components/snackbar/SnackbarRenderer.svelte'
 	import { isElementTextInput } from '#lib/helpers/input.ts'
 	import { isMobile } from '#lib/helpers/utils/ua.ts'
