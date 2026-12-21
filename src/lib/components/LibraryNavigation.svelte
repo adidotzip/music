@@ -7,6 +7,7 @@
 	import type { IconType } from './icon/Icon.svelte'
 	import Icon from './icon/Icon.svelte'
 	import type { LayoutMode } from './ListDetailsLayout.svelte'
+	import { NavigationBar, NavigationBarItem } from 'noph-ui'
 
 	type NavigationSlug = LibraryStoreName | 'discovery'
 
@@ -67,15 +68,25 @@
 
 {#if props.variant === 'bottom'}
 	{#if isHandHeldDevice}
-		<nav
-			aria-label="Library navigation"
+		<div
 			class={[
-				'pointer-events-auto mx-auto flex w-fit max-w-[calc(100vw-2rem)] items-center justify-center gap-1 rounded-full border border-outlineVariant/40 bg-surfaceContainer/95 p-1.5 shadow-lg backdrop-blur-xl sm:hidden active-view-regular:view-name-[bottom-bar]',
+				'pointer-events-auto mx-auto w-fit max-w-[calc(100vw-2rem)] rounded-full border border-outlineVariant/35 bg-surfaceContainer/95 p-1.5 shadow-lg backdrop-blur-2xl sm:hidden active-view-regular:view-name-[bottom-bar]',
 				props.class,
 			]}
+			style="--np-navigation-bar-container-color: transparent; --np-navigation-bar-item-active-indicator-color: var(--color-secondaryContainer); --np-navigation-bar-item-font-weight: 500; --np-navigation-bar-item-selected-font-weight: 600;"
 		>
-			{@render items('')}
-		</nav>
+			<NavigationBar orientation="horizontal" arrangement="centered" aria-label="Library navigation">
+				{#each navItems as item (item.slug)}
+					<NavigationBarItem
+						label={item.title}
+						href={resolve(item.slug === 'discovery' ? '/discovery' : `library/${item.slug}`)}
+						selected={item.slug === props.activeSlug}
+					>
+						{#snippet icon()}<Icon type={item.icon} />{/snippet}
+					</NavigationBarItem>
+				{/each}
+			</NavigationBar>
+		</div>
 	{/if}
 {:else if props.layoutMode !== 'details'}
 	<div
