@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { on } from 'svelte/events'
+	import { sharedAxisTransition } from 'm3-svelte'
 	import type { PlayerRepeat } from '#lib/stores/player/player.svelte.ts'
 	import IconButton from '../../IconButton.svelte'
 	import ActiveIndicator from './ActiveIndicator.svelte'
@@ -70,13 +71,14 @@
 				class="origin-center"
 				d="M7 7h10v3l4-4-4-4v3H5v6h2V7zm10 10H7v-3l-4 4 4 4v-3h12v-6h-2v4z"
 			/>
-			<path
-				class={[
-					'origin-center transition-transform',
-					player.repeat === 'one' ? 'scale-100' : 'scale-0',
-				]}
-				d="M 13,15 V 9.0000002 H 12 L 10,10 v 1 h 1.5 v 4 z"
-			/>
+			{#if player.repeat === 'one'}
+				<path
+					in:sharedAxisTransition={{ direction: 'Z', leaving: false }}
+					out:sharedAxisTransition={{ direction: 'Z', leaving: true }}
+					class="origin-center"
+					d="M 13,15 V 9.0000002 H 12 L 10,10 v 1 h 1.5 v 4 z"
+				/>
+			{/if}
 		{/if}
 	</svg>
 
