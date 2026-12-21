@@ -46,6 +46,9 @@
 		return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, '0')}`
 	}
 
+	const normalize = (value: string) => value.toLowerCase().replace(/\\(.*?\\)|\\[.*?\\]/g, ' ').replace(/\\b(official audio|official video|lyrics video|lyric video|lyrics|visualizer|audio|video|hd|4k)\\b/g, ' ').replace(/[^a-z0-9 ]/g, ' ').replace(/\\s+/g, ' ').trim()
+	const normalizeArtist = (value: string) => normalize(value.replace(/\\s+-\\s+(topic|vevo)$/i, ''))
+
 	const parseDuration = (value: string) => {
 		const parts = value.split(':').map(Number)
 		if (!parts.length || parts.some((part) => !Number.isFinite(part))) return 0
@@ -78,7 +81,13 @@
 		error = ''
 		songs = []
 		try {
-			const tracks = await fetchSongs(clean)
+			let tracks = await fetchSongs(clean)
+			const separator = clean.lastIndexOf(' - ')
+			if (separator >= 0) {
+				const expectedTitle = normalize(clean.slice(0, separator))
+				const expectedArtist = normalizeArtist(clean.slice(separator + 3))
+				tracks = tracks.filter((track) => normalize(track.title) === expectedTitle && normalizeArtist(track.artist) === expectedArtist)
+			}
 			if (current !== requestId) return
 			songs = tracks
 			if (!tracks.length) error = 'No songs found. Try another search.'
