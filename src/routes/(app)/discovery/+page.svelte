@@ -138,27 +138,17 @@
 		}
 	}
 
-	const play = async (song: Song) => {
-		if (resolvingVideo) return
-		resolvingVideo = true
+	const play = (song: Song) => {
 		error = ''
-		try {
-			const details = await getInnerTubePlayer(song.videoId)
-			if (!details.audioUrl) throw new Error('This track is not available for direct playback.')
-			player.playExternalTrack({
-				name: song.title,
-				artist: song.artist,
-				album: song.album,
-				artwork: song.artwork,
-				duration: details.durationSeconds || song.duration / 1000,
-				genre: 'Music',
-				streamUrl: details.audioUrl,
-			})
-		} catch (cause) {
-			error = cause instanceof Error ? cause.message : 'Could not play this track.'
-		} finally {
-			resolvingVideo = false
-		}
+		player.playYouTubeTrack({
+			videoId: song.videoId,
+			name: song.title,
+			artist: song.artist,
+			album: song.album,
+			artwork: song.artwork,
+			duration: song.duration / 1000,
+			genre: 'Music',
+		})
 	}
 
 	onMount(() => {
