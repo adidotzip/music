@@ -1,13 +1,21 @@
 <script lang="ts">
 	import { onMount } from 'svelte'
+	import { goto } from '$app/navigation'
 	import { Search } from 'noph-ui'
 	import Button from '#lib/components/Button.svelte'
 	import Icon from '#lib/components/icon/Icon.svelte'
 	import LibraryNavigation from '#lib/components/LibraryNavigation.svelte'
-	import { saveDiscoveryTrack } from '#lib/discovery/save-track.ts'
+	import {
+		downloadInnerTubeTrack,
+		getInnerTubePlayer,
+		isDesktopApp,
+		searchInnerTube,
+		type InnerTubeSong,
+	} from '#lib/discovery/innertube.ts'
 
 	type Song = {
 		trackId: string
+		videoId: string
 		title: string
 		artist: string
 		album: string
@@ -15,34 +23,17 @@
 		duration: number
 		genre: string
 		year: string
-		trackUrl?: string
-		youtubeVideoId?: string
+		browseId?: string
 	}
-
-	type YouTubeVideo = {
-		type?: string
-		videoId: string
-		title: string
-		author: string
-		lengthSeconds?: number
-		videoThumbnails?: { url: string }[]
-	}
-
-	const YOUTUBE_INSTANCES = [
-		'https://inv.nadeko.net',
-		'https://invidious.nerdvpn.de',
-		'https://yt.chocolatemoo53.com',
-		'https://invidious.tiekoetter.com',
-	]
 
 	const GENRES = ['Afrobeats', 'R&B', 'Hip-hop', 'Pop', 'Indie', 'Electronic', 'Jazz', 'Lo-fi']
+	const player = usePlayer()
 
 	let query = $state('')
 	let expanded = $state(false)
 	let songs = $state<Song[]>([])
 	let resolvingVideo = $state(false)
 	let savingTrackIds = $state<string[]>([])
-	const player = usePlayer()
 	let loading = $state(false)
 	let loadingTrending = $state(true)
 	let error = $state('')
@@ -55,152 +46,27 @@
 		return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, '0')}`
 	}
 
-	const normalize = (value: string) => value
-		.toLowerCase()
-		.replace(/\b(official audio|official video|lyrics video|lyric video|lyrics|visualizer|audio|video|hd|4k)\b/g, ' ')
-		.replace(/[^a-z0-9 ]/g, ' ')
-		.replace(/\s+/g, ' ')
-		.trim()
-
-	const normalizeArtist = (value: string) => normalize(value.replace(/\s+-\s+(topic|vevo)$/i, ''))
-
-	type ITunesTrack = {
-		trackId: number
-		trackName: string
-		artistName: string
-		collectionName?: string
-		artworkUrl100?: string
-		trackTimeMillis?: number
-		releaseDate?: string
-		primaryGenreName?: string
-		trackViewUrl?: string
+	const parseDuration = (value: string) => {
+		const parts = value.split(':').map(Number)
+		if (!parts.length || parts.some((part) => !Number.isFinite(part))) return 0
+		return parts.reduce((total, part) => total * 60 + part, 0) * 1000
 	}
 
-	const fetchSongs = async (term: string): Promise<Song[]> => {
-		const params = new URLSearchParams({ term, entity: 'song', limit: '50', country: 'US' })
-		const response = await fetch(`https://itunes.apple.com/search?${params}`, {
-			headers: { Accept: 'application/json' },
-			signal: AbortSignal.timeout(12000),
-		})
-		if (!response.ok) throw new Error(`Apple Music metadata search returned ${response.status}`)
-		const data = await response.json() as { results?: ITunesTrack[] }
-		const separator = term.lastIndexOf(' - ')
-		const expectedTitle = separator >= 0 ? normalize(term.slice(0, separator)) : ''
-		const expectedArtist = separator >= 0 ? normalizeArtist(term.slice(separator + 3)) : ''
-		const tracks = (data.results || []).filter((track) => {
-			if (!track.trackName || !track.artistName) return false
-			if (expectedTitle && normalize(track.trackName) !== expectedTitle) return false
-			if (expectedArtist && normalizeArtist(track.artistName) !== expectedArtist) return false
-			return true
-		})
-		if (!tracks.length) return []
+	const mapSong = (item: InnerTubeSong): Song => ({
+		trackId: item.videoId,
+		videoId: item.videoId,
+		title: item.title,
+		artist: item.artist || 'Unknown artist',
+		album: item.album || 'Single',
+		artwork: item.thumbnail,
+		duration: parseDuration(item.duration),
+		genre: 'Music',
+		year: '',
+		browseId: item.browseId,
+	})
 
-		const youtubeParams = new URLSearchParams({ q: term, type: 'video', page: '1', sort: 'relevance' })
-		let videos: YouTubeVideo[] = []
-		for (const instance of YOUTUBE_INSTANCES) {
-			try {
-				const youtubeResponse = await fetch(`${instance}/api/v1/search?${youtubeParams}`, {
-					headers: { Accept: 'application/json' },
-					signal: AbortSignal.timeout(9000),
-				})
-				if (!youtubeResponse.ok) continue
-				const payload = await youtubeResponse.json()
-				if (Array.isArray(payload)) {
-					videos = payload as YouTubeVideo[]
-					if (videos.length) break
-				}
-			} catch {
-				continue
-			}
-		}
-
-		return tracks.map((track): Song => {
-			const title = normalize(track.trackName)
-			const artist = normalizeArtist(track.artistName)
-			const match = videos.find((video) =>
-				video.type === 'video'
-				&& Boolean(video.videoId)
-				&& normalize(video.title) === title
-				&& normalizeArtist(video.author || '') === artist
-			)
-			return {
-				trackId: String(track.trackId),
-				title: track.trackName,
-				artist: track.artistName,
-				album: track.collectionName || 'Single',
-				artwork: (track.artworkUrl100 || '').replace('100x100bb', '600x600bb'),
-				duration: track.trackTimeMillis || (match?.lengthSeconds || 0) * 1000,
-				genre: track.primaryGenreName || 'Music',
-				year: track.releaseDate ? track.releaseDate.slice(0, 4) : '',
-				trackUrl: track.trackViewUrl,
-				youtubeVideoId: match?.videoId,
-			}
-		})
-	}
-
-	const findPlayableYouTubeAudio = async (song: Song) => {
-		const params = new URLSearchParams({
-			q: `${song.title} ${song.artist} official audio`,
-			type: 'video',
-			page: '1',
-			sort: 'relevance',
-		})
-		const expectedTitle = normalize(song.title)
-		const expectedArtist = normalize(song.artist)
-		let lastError: unknown
-
-		for (const instance of YOUTUBE_INSTANCES) {
-			try {
-				const results: YouTubeVideo[] = song.youtubeVideoId
-					? [{ type: 'video', videoId: song.youtubeVideoId, title: song.title, author: song.artist, lengthSeconds: song.duration / 1000 }]
-					: await (async () => {
-						const searchResponse = await fetch(`${instance}/api/v1/search?${params}`, {
-							headers: { Accept: 'application/json' },
-							signal: AbortSignal.timeout(9000),
-						})
-						if (!searchResponse.ok) throw new Error(`YouTube search returned ${searchResponse.status}`)
-						return await searchResponse.json() as YouTubeVideo[]
-					})()
-				const candidates = results.filter((video) => {
-					if (video.type !== 'video' || !video.videoId || !video.title || !video.author) return false
-					if (song.youtubeVideoId) return video.videoId === song.youtubeVideoId
-					return normalize(video.title) === expectedTitle
-						&& normalizeArtist(video.author) === expectedArtist
-				})
-				for (const video of candidates.slice(0, 5)) {
-					try {
-						const detailsResponse = await fetch(`${instance}/api/v1/videos/${encodeURIComponent(video.videoId)}`, {
-							headers: { Accept: 'application/json' },
-							signal: AbortSignal.timeout(12000),
-						})
-						if (!detailsResponse.ok) throw new Error(`Audio source returned ${detailsResponse.status}`)
-						const details = await detailsResponse.json()
-						const formats = Array.isArray(details.adaptiveFormats) ? details.adaptiveFormats : []
-						const audioFormats = formats.filter((format: any) => {
-							const mimeType = String(format.type || format.mimeType || '').toLowerCase()
-							return typeof format.url === 'string' && mimeType.startsWith('audio/')
-						})
-						const format = audioFormats.find((item: any) => String(item.type || item.mimeType).toLowerCase().includes('audio/mp4'))
-							|| audioFormats.find((item: any) => String(item.type || item.mimeType).toLowerCase().includes('audio/webm'))
-						if (!format) continue
-						const mimeType = String(format.type || format.mimeType).toLowerCase()
-						return {
-							video,
-							url: format.url as string,
-							extension: mimeType.includes('audio/webm') ? 'webm' as const : 'm4a' as const,
-						}
-					} catch (cause) {
-						lastError = cause
-					}
-				}
-			} catch (cause) {
-				lastError = cause
-			}
-		}
-
-		if (lastError instanceof Error) throw new Error(`YouTube audio couldn't be resolved: ${lastError.message}`)
-		throw new Error(`No playable YouTube audio stream was found for “${song.title}”.`)
-	}
+	const fetchSongs = async (term: string): Promise<Song[]> =>
+		(await searchInnerTube(term)).map(mapSong)
 
 	const search = async (term: string) => {
 		const clean = term.trim()
@@ -218,7 +84,7 @@
 			if (!tracks.length) error = 'No songs found. Try another search.'
 		} catch (cause) {
 			if (current !== requestId) return
-			error = cause instanceof Error ? cause.message : 'Could not search music.'
+			error = cause instanceof Error ? cause.message : 'Could not search YouTube Music.'
 		} finally {
 			if (current === requestId) loading = false
 		}
@@ -228,34 +94,23 @@
 		loadingTrending = true
 		error = ''
 		try {
-			songs = await fetchSongs('top hits')
+			songs = await fetchSongs('top songs')
 		} catch (cause) {
-			error = cause instanceof Error ? cause.message : 'Could not load music.'
+			error = cause instanceof Error ? cause.message : 'Could not load YouTube Music.'
 		} finally {
 			loadingTrending = false
 		}
 	}
-	const addToLibrary = async (song: Song): Promise<number> => {
-		if (savingTrackIds.includes(song.trackId)) throw new Error('This song is already being saved.')
+
+	const addToLibrary = async (song: Song) => {
+		if (savingTrackIds.includes(song.trackId)) return
 		savingTrackIds = [...savingTrackIds, song.trackId]
 		error = ''
 		try {
-			const audio = await findPlayableYouTubeAudio(song)
-			const trackId = await saveDiscoveryTrack({
-				id: audio.video.videoId,
-				source: 'youtube',
-				name: song.title,
-				artist: song.artist,
-				album: song.album,
-				genre: song.genre,
-				duration: Math.round((audio.video.lengthSeconds || song.duration / 1000) * 1000),
-				artwork: song.artwork,
-				downloadUrl: audio.url,
-				extension: audio.extension,
-			})
+			const result = await downloadInnerTubeTrack(song.videoId, song.title, song.artist)
 			addedTrackIds = [...new Set([...addedTrackIds, song.trackId])]
 			localStorage.setItem('adi-music-discovery-library-v1', JSON.stringify(addedTrackIds))
-			return trackId
+			return result.path
 		} finally {
 			savingTrackIds = savingTrackIds.filter((id) => id !== song.trackId)
 		}
@@ -266,26 +121,28 @@
 		resolvingVideo = true
 		error = ''
 		try {
-			const video = song.youtubeVideoId
-				? { videoId: song.youtubeVideoId }
-				: (await findPlayableYouTubeAudio(song)).video
+			const details = await getInnerTubePlayer(song.videoId)
 			player.playYouTubeTrack({
-				videoId: video.videoId,
+				videoId: details.videoId,
 				name: song.title,
 				artist: song.artist,
 				album: song.album,
 				artwork: song.artwork,
-				duration: song.duration / 1000,
+				duration: details.durationSeconds || song.duration / 1000,
 				genre: song.genre,
 			})
 		} catch (cause) {
-			error = cause instanceof Error ? cause.message : 'Could not play this song on YouTube.'
+			error = cause instanceof Error ? cause.message : 'Could not play this YouTube Music track.'
 		} finally {
 			resolvingVideo = false
 		}
 	}
 
 	onMount(() => {
+		if (!isDesktopApp()) {
+			void goto('/library/tracks', { replaceState: true })
+			return
+		}
 		try {
 			const downloaded = localStorage.getItem('adi-music-discovery-library-v1')
 			if (downloaded) addedTrackIds = (JSON.parse(downloaded) as unknown[]).filter((id): id is string => typeof id === 'string')
