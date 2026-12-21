@@ -39,19 +39,7 @@
 	$effect(() => {
 		if (!browser || !desktopApp) return
 		localStorage.setItem('adi-music-discord-rpc', String(discordPresenceEnabled))
-		if (!discordPresenceEnabled) {
-			void clearDiscordPresence().catch(() => {})
-		} else if (player.activeTrack) {
-			void updateDiscordPresence({
-				title: player.activeTrack.name,
-				artist: player.activeTrack.artists?.join(', ') || 'Unknown artist',
-				album: player.activeTrack.album || undefined,
-				artworkUrl: player.artworkSrc,
-				durationSeconds: player.duration,
-				positionSeconds: player.currentTime,
-				playing: player.playing,
-			}).catch(() => {})
-		}
+		window.dispatchEvent(new Event('adi-discord-presence-setting-change'))
 	})
 
 	const directories = $derived(data.directoriesQuery.value)
