@@ -11,8 +11,8 @@
 	"scripts": {
 		"prepare": "svelte-kit sync",
 		"dev": "vite dev",
-		"tauri:dev": "pnpm dlx @tauri-apps/cli dev",
-		"tauri:build": "pnpm dlx @tauri-apps/cli build",
+		"tauri:dev": "pnpm icons:generate && pnpm dlx @tauri-apps/cli dev",
+		"tauri:build": "pnpm icons:generate && pnpm dlx @tauri-apps/cli build",
 		"build": "vite build",
 		"preview": "vite preview",
 		"type-check": "svelte-kit sync && svelte-check",
