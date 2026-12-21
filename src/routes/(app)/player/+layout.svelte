@@ -294,29 +294,29 @@
 <style lang="postcss">
 	@reference '../../../app.css';
 
-	.player-view-tabs {
+	:global(.player-view-tabs) {
 		background: color-mix(in srgb, var(--color-surface) 12%, transparent);
 		border: 1px solid color-mix(in srgb, var(--color-outlineVariant) 25%, transparent);
 		box-shadow: none;
 	}
 
-	.player-view-tabs :global(button),
-	.player-view-tabs :global(button[data-variant]),
-	.player-view-tabs :global([role='radio']) {
+	:global(.player-view-tabs button),
+	:global(.player-view-tabs [role='radio']) {
 		background: transparent !important;
+		background-color: transparent !important;
 		color: var(--color-onSurfaceVariant) !important;
 		border-color: transparent !important;
 		box-shadow: none !important;
 	}
 
-	.player-view-tabs :global(button[aria-pressed='true']),
-	.player-view-tabs :global(button[data-selected='true']),
-	.player-view-tabs :global(button[data-state='on']) {
+	:global(.player-view-tabs button[aria-pressed='true']),
+	:global(.player-view-tabs button[data-selected='true']),
+	:global(.player-view-tabs button[data-state='on']),
+	:global(.player-view-tabs [role='radio'][aria-checked='true']) {
 		background: color-mix(in srgb, var(--color-secondaryContainer) 72%, transparent) !important;
-	\tbackground-color: color-mix(in srgb, var(--color-secondaryContainer) 72%, transparent) !important;
+		background-color: color-mix(in srgb, var(--color-secondaryContainer) 72%, transparent) !important;
 		color: var(--color-onSecondaryContainer) !important;
 	}
-
 	.player-content {
 		padding-top: var(--safe-area-inset-top);
 		padding-bottom: calc(calc(var(--spacing, 0.25rem) * 6) + var(--safe-area-max-inset-bottom));
