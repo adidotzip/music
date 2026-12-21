@@ -83,6 +83,7 @@ async fn post(endpoint: &str, body: Value) -> Result<Value, String> {
     let url = format!("{API}/{endpoint}?key={}&prettyPrint=false", cfg.key);
     let mut headers = HeaderMap::new();
     headers.insert(CONTENT_TYPE, HeaderValue::from_static("application/json"));
+    headers.insert("x-goog-api-format-version", HeaderValue::from_static("1"));
     headers.insert(ACCEPT, HeaderValue::from_static("*/*"));
     headers.insert(USER_AGENT_HEADER, HeaderValue::from_static(USER_AGENT));
     headers.insert("x-origin", HeaderValue::from_static("https://music.youtube.com"));
