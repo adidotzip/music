@@ -10,7 +10,7 @@ const background = await readFile(resolve(assets, 'adi.svg'), 'utf8')
 const foreground = await readFile(resolve(assets, 'adi (1).svg'), 'utf8')
 
 const inner = (svg, name) => {
-	const match = svg.match(/^<svg\\b[^>]*>([\\s\\S]*)<\\/svg>\\s*$/i)
+	const match = svg.match(/^<svg\b[^>]*>([\s\S]*)<\/svg>\s*$/i)
 	if (!match) throw new Error(`Could not parse ${name}`)
 	return match[1]
 }
