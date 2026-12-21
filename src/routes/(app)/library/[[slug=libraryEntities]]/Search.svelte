@@ -112,8 +112,6 @@
 	.search-bar:focus-within {
 		border-color: color-mix(in srgb, var(--color-primary) 72%, var(--color-outlineVariant));
 		background-color: var(--color-surfaceContainerHigh);
-		outline: 2px solid color-mix(in srgb, var(--color-primary) 48%, transparent);
-		outline-offset: 2px;
 		box-shadow: none;
 	}
 
