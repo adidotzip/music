@@ -1,8 +1,8 @@
 import { spawnSync } from 'node:child_process'
 
-const command = process.platform === 'win32' ? 'pnpm.cmd' : 'pnpm'
-const result = spawnSync(command, ['dlx', '@tauri-apps/cli', 'build'], {
+const result = spawnSync('pnpm', ['dlx', '@tauri-apps/cli', 'build'], {
 	stdio: 'inherit',
+	shell: process.platform === 'win32',
 	env: {
 		...process.env,
 		PUBLIC_FALLBACK_PAGE: '/index.html',
