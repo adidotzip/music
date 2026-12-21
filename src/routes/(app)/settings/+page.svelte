@@ -21,7 +21,7 @@
 	import InstallAppBanner from './components/InstallAppBanner.svelte'
 	import MissingFsApiBanner from './components/MissingFsApiBanner.svelte'
 	import { isDesktopApp } from '#lib/discovery/innertube.ts'
-	import { clearDiscordPresence } from '#lib/discovery/discord-presence.ts'
+	import { clearDiscordPresence, updateDiscordPresence } from '#lib/discovery/discord-presence.ts'
 	import SettingsListItem from './components/SettingsListItem.svelte'
 	import SettingsSelectListItem from './components/SettingsSelectListItem.svelte'
 	import SettingsSwitchListItem from './components/SettingsSwitchListItem.svelte'
@@ -39,7 +39,18 @@
 	$effect(() => {
 		if (!browser || !desktopApp) return
 		localStorage.setItem('adi-music-discord-rpc', String(discordPresenceEnabled))
-		if (!discordPresenceEnabled) void clearDiscordPresence().catch(() => {})
+		if (!discordPresenceEnabled) {
+			void clearDiscordPresence().catch(() => {})
+		} else if (player.activeTrack) {
+			void updateDiscordPresence({
+				title: player.activeTrack.name,
+				artist: player.activeTrack.artists?.join(', ') || 'Unknown artist',
+				album: player.activeTrack.album || undefined,
+				durationSeconds: player.duration,
+				positionSeconds: player.currentTime,
+				playing: player.playing,
+			}).catch(() => {})
+		}
 	})
 
 	const directories = $derived(data.directoriesQuery.value)
