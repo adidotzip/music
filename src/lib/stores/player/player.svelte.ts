@@ -56,6 +56,7 @@ export class PlayerStore {
 	readonly #controller: PlaybackController
 	#removeDatabaseListener: (() => void) | undefined
 	#externalTrack: (Track & { streamUrl: string; artworkUrl: string }) | null = null
+	lastTrackId = $state<number | null>(null)
 
 	repeat: PlayerRepeat = $state('none')
 	muted = $state(false)
@@ -165,16 +166,31 @@ export class PlayerStore {
 			'preservePitch',
 			'gaplessPlaybackEnabled',
 			'pauseAfterTrackWhenRepeatIsOff',
+			'lastTrackId',
 		])
 		persist('player', this.#queue, ['shuffle'])
 
 		this.#controller = this.#createPlaybackController()
+		void this.#restoreLastTrack()
 		this.#setupQueueDatabaseListener()
 
 		this.#setupPreloadEffect()
 		this.#setupVolumeEffect()
 		this.#setupPlaybackRateEffect()
 		this.#setupPlayHistoryUpdateEffect()
+	}
+
+	async #restoreLastTrack(): Promise<void> {
+		const trackId = this.lastTrackId
+		if (trackId === null || trackId <= 0) return
+
+		try {
+			const track = await getLibraryValue('tracks', trackId)
+			if (!track || this.lastTrackId !== trackId || this.#queue.current !== null) return
+			this.#queue.setSource([trackId], 0)
+		} catch {
+			if (this.lastTrackId === trackId) this.lastTrackId = null
+		}
 	}
 
 	#setupQueueDatabaseListener(): void {
@@ -196,6 +212,7 @@ export class PlayerStore {
 
 			const next = this.#queue.current
 			if (next === null) {
+				this.lastTrackId = null
 				this.#controller.abort()
 			} else {
 				this.#beginEntryPlayback(next)
@@ -336,6 +353,7 @@ export class PlayerStore {
 	#beginEntryPlayback = (entry: QueueEntry | null, options: { gapless?: boolean } = {}): void => {
 		if (entry !== null) {
 			if (this.#externalTrack?.id !== entry.trackId) this.#externalTrack = null
+			this.lastTrackId = entry.trackId > 0 ? entry.trackId : null
 			this.#history.begin(entry.trackId)
 			void this.#controller.play(entry.trackId, { ...options, fromBeginning: true })
 		}
@@ -389,6 +407,7 @@ export class PlayerStore {
 			streamUrl: track.streamUrl, artworkUrl: track.artwork,
 		} as unknown as Track & { streamUrl: string; artworkUrl: string }
 		this.#externalTrack = external
+		this.lastTrackId = null
 		this.#beginEntryPlayback(this.#queue.setSource([id], 0))
 	}
 
