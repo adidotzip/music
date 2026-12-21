@@ -26,7 +26,7 @@ const decreased = next.some((part, index) => part < old[index] && next.slice(0, 
 
 if (decreased) throw new Error(`Release version cannot go backwards (${previous} -> ${current}).`)
 
-console.log(`Previous version: ${previous}`)
-console.log(`Current version: ${current}`)
+console.error(`Previous version: ${previous}`)
+console.error(`Current version: ${current}`)
 console.log(`should_release=${increased}`)
 console.log(`version=${current}`)
