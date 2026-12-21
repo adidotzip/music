@@ -36,6 +36,8 @@ jobs:
       - name: Install frontend dependencies
         run: pnpm install --frozen-lockfile
       - name: Build desktop app
+        env:
+          DISCORD_CLIENT_ID: ${{ secrets.DISCORD_CLIENT_ID }}
         run: pnpm tauri:build
       - name: Upload desktop installers
         uses: actions/upload-artifact@v4
