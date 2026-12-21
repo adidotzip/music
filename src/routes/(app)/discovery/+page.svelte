@@ -76,6 +76,7 @@
 	const fetchSongs = async (term: string): Promise<Song[]> => {
 		const params = new URLSearchParams({ q: term, type: 'video', page: '1', sort: 'relevance' })
 		let lastError: unknown
+		let receivedResults = false
 
 		for (const instance of YOUTUBE_INSTANCES) {
 			try {
@@ -85,7 +86,8 @@
 				})
 				if (!response.ok) throw new Error(`YouTube search returned ${response.status}`)
 				const results = await response.json() as YouTubeVideo[]
-				return results
+				receivedResults = true
+				const exactMatches = results
 					.filter((item) => item.type === 'video' && item.videoId && item.title && matchesExactSearch(item, term))
 					.map((item): Song => ({
 						trackId: item.videoId,
@@ -98,11 +100,13 @@
 						year: '',
 						youtubeVideoId: item.videoId,
 					}))
+				if (exactMatches.length) return exactMatches
 			} catch (cause) {
 				lastError = cause
 			}
 		}
 
+		if (receivedResults) return []
 		if (lastError instanceof Error) throw new Error(`YouTube Music search is unavailable: ${lastError.message}`)
 		throw new Error('YouTube Music search is unavailable right now.')
 	}
