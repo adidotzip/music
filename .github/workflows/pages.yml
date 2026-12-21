@@ -16,7 +16,6 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  PUBLIC_BASE_PATH: /music
   PUBLIC_FALLBACK_PAGE: /200.html
 
 jobs:
