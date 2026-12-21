@@ -193,7 +193,7 @@
 
 	{#if resolvingVideo}
 		<div class="mb-5 flex items-center gap-2 text-body-sm text-onSurfaceVariant" aria-live="polite">
-			<Icon type="progress_activity" class="size-4 animate-spin" />
+			<Icon type="cached" class="size-4 animate-spin" />
 			Playing…
 		</div>
 	{/if}
@@ -240,11 +240,11 @@
 									onclick={() => void addToLibrary(song)}
 								>
 								{#if savingTrackIds.includes(song.trackId)}
-									<Icon type="progress_activity" class="size-5 animate-spin" />
+									<Icon type="cached" class="size-5 animate-spin" />
 								{:else if addedTrackIds.includes(song.trackId)}
 									<Icon type="check" class="size-5" />
 								{:else}
-									<Icon type="add" class="size-5" />
+									<Icon type="plus" class="size-5" />
 								{/if}
 							</Button>
 							</div>
