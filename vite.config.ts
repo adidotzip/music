@@ -92,10 +92,9 @@ export default defineConfig(async ({ command, isPreview }): Promise<UserConfig> 
 			plugins: () => [getAutoImportPlugin()],
 		},
 		plugins: [
-			functionsMixins({ deps: ['m3-svelte'] }),
+			tailwindcss(),
 			i18n.vitePlugin,
 			imageMetadataPlugin(),
-			tailwindcss(),
 			sveltekit({
 				compilerOptions: {
 					runes: true,
@@ -173,6 +172,7 @@ export default defineConfig(async ({ command, isPreview }): Promise<UserConfig> 
 					register: false,
 				},
 			}),
+			functionsMixins({ deps: ['m3-svelte'] }),
 			getAutoImportPlugin('./.generated/types/auto-imports.d.ts'),
 			logChunkSizePlugin(),
 		],
