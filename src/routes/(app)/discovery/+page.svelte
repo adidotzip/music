@@ -122,14 +122,17 @@
 		error = ''
 		try {
 			const details = await getInnerTubePlayer(song.videoId)
-			player.playYouTubeTrack({
-				videoId: details.videoId,
+			if (!details.audioUrl) {
+				throw new Error('YouTube Music did not return a directly playable audio stream for this track. It may require a signed or SABR stream that is not supported yet.')
+			}
+			player.playExternalTrack({
 				name: song.title,
 				artist: song.artist,
 				album: song.album,
 				artwork: song.artwork,
 				duration: details.durationSeconds || song.duration / 1000,
 				genre: song.genre,
+				streamUrl: details.audioUrl,
 			})
 		} catch (cause) {
 			error = cause instanceof Error ? cause.message : 'Could not play this YouTube Music track.'
