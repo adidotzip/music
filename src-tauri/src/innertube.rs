@@ -144,7 +144,7 @@ pub async fn search(query: &str) -> Result<Vec<MusicItem>, String> {
     let response = post("search", json!({
         "context": context(&cfg),
         "query": query,
-        "params": "EgWKAQIIAWoKEAkQBRAKEAMQBA%3D%3D"
+        "params": "EgWKAQIIAWoKEAkQBRAKEAMQBA=="
     })).await?;
     let mut renderers = Vec::new();
     walk(&response, "musicResponsiveListItemRenderer", &mut renderers);
@@ -202,4 +202,12 @@ pub async fn lyrics(video_id: &str) -> Result<Value, String> {
     let browse_id = endpoints.iter().find_map(|endpoint| endpoint.get("browseId").and_then(Value::as_str)
         .filter(|id| id.starts_with("MPLYt_")).map(str::to_string));
     if let Some(id) = browse_id { browse(&id).await } else { Err("YouTube Music has no lyrics page for this track.".into()) }
+}
+
+pub async fn get_queue(video_id: &str) -> Result<Value, String> {
+    let cfg = config().await?;
+    post("music/get_queue", json!({
+        "context": context(&cfg),
+        "videoIds": [video_id]
+    })).await
 }
