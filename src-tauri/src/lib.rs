@@ -3,6 +3,7 @@ mod innertube;
 use serde::Serialize;
 use std::path::PathBuf;
 use tauri_plugin_dialog::DialogExt;
+use tokio::io::AsyncWriteExt;
 
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -53,11 +54,23 @@ async fn download_track(app: tauri::AppHandle, video_id: String, title: String, 
     let path: PathBuf = file_path.into_path().map_err(|e| e.to_string())?;
     let response = reqwest::Client::new().get(stream_url).header("User-Agent", innertube::USER_AGENT).send().await.map_err(|e| e.to_string())?;
     if !response.status().is_success() { return Err(format!("Audio download failed: HTTP {}", response.status())); }
-    let bytes = response.bytes().await.map_err(|e| e.to_string())?;
-    if bytes.is_empty() { return Err("The audio source returned an empty file.".into()); }
-    if bytes.len() > 500 * 1024 * 1024 { return Err("The audio file exceeds the 500 MB safety limit.".into()); }
-    tokio::fs::write(&path, &bytes).await.map_err(|e| e.to_string())?;
-    Ok(DownloadResult { path: path.to_string_lossy().into_owned(), bytes: bytes.len() as u64 })
+    let mut response = response;
+    let mut file = tokio::fs::File::create(&path).await.map_err(|e| e.to_string())?;
+    let mut downloaded = 0_u64;
+    while let Some(chunk) = response.chunk().await.map_err(|e| e.to_string())? {
+        downloaded += chunk.len() as u64;
+        if downloaded > 500 * 1024 * 1024 {
+            let _ = tokio::fs::remove_file(&path).await;
+            return Err("The audio file exceeds the 500 MB safety limit.".into());
+        }
+        file.write_all(&chunk).await.map_err(|e| e.to_string())?;
+    }
+    file.flush().await.map_err(|e| e.to_string())?;
+    if downloaded == 0 {
+        let _ = tokio::fs::remove_file(&path).await;
+        return Err("The audio source returned an empty file.".into());
+    }
+    Ok(DownloadResult { path: path.to_string_lossy().into_owned(), bytes: downloaded })
 }
 
 pub fn run() {
