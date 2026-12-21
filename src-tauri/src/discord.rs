@@ -65,17 +65,18 @@ pub fn discord_presence_update(
     } else {
         artist.to_string()
     });
-    let artwork = payload.artwork_url.as_deref()
-        .filter(|url| url.starts_with("https://"))
-        .unwrap_or("https://raw.githubusercontent.com/adidotzip/music/main/static/icons/adi.png");
+    let mut assets = Assets::new()
+        .large_image("adi_music")
+        .large_text("Adi Music");
+    if let Some(album) = payload.album.as_deref().filter(|value| !value.trim().is_empty()) {
+        assets = assets.small_text(&limit(album.to_string()));
+    }
 
     let mut activity = Activity::new()
         .activity_type(ActivityType::Listening)
         .details(details)
         .state(state_text)
-        .assets(Assets::new()
-            .large_image(artwork)
-            .large_text("Adi Music"));
+        .assets(assets);
 
     if payload.playing && duration > position && duration > 0 {
         activity = activity.timestamps(
