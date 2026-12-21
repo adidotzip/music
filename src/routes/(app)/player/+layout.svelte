@@ -2,7 +2,6 @@
 	import { goto } from '$app/navigation'
 	import { resolve } from '$app/paths'
 	import { page } from '$app/state'
-	import { sharedAxisTransition } from 'm3-svelte'
 	import BackButton from '#lib/components/BackButton.svelte'
 	import Button from '#lib/components/Button.svelte'
 	import Header from '#lib/components/Header.svelte'
@@ -124,7 +123,10 @@
 		<div class="relative z-1 mt-2 flex w-full flex-col [grid-area:controls]">
 			<div class="controls-switcher">
 				{#if isAudioControlsOpen}
-					<div class="flex min-h-38 flex-col justify-center gap-2 px-4">
+					<div
+						class="flex min-h-38 flex-col justify-center gap-2 px-4"
+						transition:sharedAxisTransition={{ direction: 'Y', rightSeam: false }}
+					>
 						{#if player.canChangeVolume}
 							<div
 								class="grid grid-cols-[max-content_minmax(0,1fr)_max-content] items-center gap-2"
@@ -162,7 +164,10 @@
 						</Button>
 					</div>
 				{:else}
-					<div class="flex flex-col gap-6 px-4 py-5">
+					<div
+						class="flex flex-col gap-6 px-4 py-5"
+						transition:sharedAxisTransition={{ direction: 'Y', rightSeam: true }}
+					>
 						<Timeline class="w-full" />
 
 						<MainControls class="w-full justify-between" />
@@ -175,21 +180,13 @@
 			>
 				<Button kind={isAudioControlsOpen ? 'toned' : 'toned-low'} onclick={toggleAudioControls}>
 					{#if isAudioControlsOpen}
-						<span
-							class="inline-flex items-center gap-1"
-							transition:sharedAxisTransition={{ direction: 'Y', rightSeam: false }}
-						>
-							<Icon type="musicNote" />
-							{m.playerPlaybackControls()}
-						</span>
+						<Icon type="musicNote" />
+
+						{m.playerPlaybackControls()}
 					{:else}
-						<span
-							class="inline-flex items-center gap-1"
-							transition:sharedAxisTransition={{ direction: 'Y', rightSeam: true }}
-						>
-							<Icon type="volumeHigh" />
-							{m.playerAudio()}
-						</span>
+						<Icon type="volumeHigh" />
+
+						{m.playerAudio()}
 					{/if}
 				</Button>
 
