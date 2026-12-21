@@ -6,7 +6,6 @@ export type DiscordPresencePayload = {
 	title: string
 	artist: string
 	album?: string
-	artworkUrl?: string
 	durationSeconds: number
 	positionSeconds: number
 	playing: boolean
