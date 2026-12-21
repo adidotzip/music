@@ -45,7 +45,7 @@
   },
   "plugins": {
     "updater": {
-      "pubkey": "untrusted comment: minisign public key: EEAC46D6B7B2FDD8\nRWTurEbWt7L92E+9bv7dllleHW9EPjFFdxs+3C7A4wOL7mrOXL32tEg3",
+      "pubkey": "untrusted comment: minisign public key: 7E27B8015807DFA5\nRWR+J7gBWAffpTMvjYfCbZyoHcbK3Dv8IdfsqFgjTt05VAG7okitKdo7",
       "endpoints": [
         "https://github.com/adidotzip/music/releases/latest/download/latest.json"
       ]
