@@ -19,6 +19,7 @@ pub struct PresencePayload {
     title: String,
     artist: String,
     album: Option<String>,
+    artwork_url: Option<String>,
     duration_seconds: f64,
     position_seconds: f64,
     playing: bool,
