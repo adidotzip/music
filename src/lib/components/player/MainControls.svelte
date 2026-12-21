@@ -36,16 +36,20 @@
 			onclick={() => player.togglePlay()}
 		>
 			{#if player.playing}
-					<Icon
-						type="pause"
-						transition:sharedAxisTransition={{ direction: 'Y', rightSeam: false }}
-					/>
-				{:else}
-					<Icon
-						type="play"
-						transition:sharedAxisTransition={{ direction: 'Y', rightSeam: true }}
-					/>
-				{/if}
+				<span
+					class="inline-flex size-6 items-center justify-center"
+					transition:sharedAxisTransition={{ direction: 'Y', rightSeam: false }}
+				>
+					<Icon type="pause" />
+				</span>
+			{:else}
+				<span
+					class="inline-flex size-6 items-center justify-center"
+					transition:sharedAxisTransition={{ direction: 'Y', rightSeam: true }}
+				>
+					<Icon type="play" />
+				</span>
+			{/if}
 		</IconButton>
 		<IconButton
 			variant="tonal"
