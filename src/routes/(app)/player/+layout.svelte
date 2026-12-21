@@ -218,7 +218,7 @@
 			mode="sticky"
 			noBackButton={layoutMode !== 'details'}
 			class={(isElevated) => [
-				'border-b !bg-surface/35 !backdrop-blur-xl',
+				'border-b !bg-transparent !backdrop-blur-none',
 				isElevated ? 'border-outlineVariant/20' : 'border-transparent',
 			]}
 		>
@@ -295,9 +295,9 @@
 	@reference '../../../app.css';
 
 	.player-view-tabs {
-		background: color-mix(in srgb, var(--color-surfaceContainer) 45%, transparent);
+		background: color-mix(in srgb, var(--color-surface) 12%, transparent);
 		border: 1px solid color-mix(in srgb, var(--color-outlineVariant) 25%, transparent);
-		box-shadow: 0 2px 12px color-mix(in srgb, var(--color-shadow) 12%, transparent);
+		box-shadow: none;
 	}
 
 	.player-view-tabs :global(button) {
@@ -307,8 +307,8 @@
 		box-shadow: none !important;
 	}
 
-	.player-view-tabs :global(button.active) {
-		background: var(--color-secondaryContainer) !important;
+	.player-view-tabs :global(button[aria-pressed='true']),\n\t.player-view-tabs :global(button[data-selected='true']),\n\t.player-view-tabs :global(button[data-state='on']) {
+		background: color-mix(in srgb, var(--color-secondaryContainer) 72%, transparent) !important;
 		color: var(--color-onSecondaryContainer) !important;
 	}
 
