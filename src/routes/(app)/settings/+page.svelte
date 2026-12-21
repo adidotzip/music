@@ -195,7 +195,7 @@
 		{#if desktopApp}
 			<SettingsSwitchListItem
 				title="Discord Rich Presence"
-				description="Show the track you are listening to on your Discord profile. Requires Discord desktop to be running."
+				description="Show track artwork, title, artist and playback progress on Discord. Requires Discord desktop and a build configured with an application ID."
 				bind:checked={discordPresenceEnabled}
 				bottomDivider
 			/>
