@@ -36,7 +36,7 @@
 	{@attach ripple()}
 	style={`anchor-name: ${anchorName};`}
 	class={[
-		'select-anchor relative flex h-10 cursor-pointer appearance-none items-center gap-2 truncate overflow-hidden rounded-sm border border-outlineVariant pr-2 pl-4 transition-[outline-width] duration-150',
+		'select-anchor relative flex h-10 cursor-pointer appearance-none items-center gap-2 truncate overflow-hidden rounded-xl border border-outlineVariant bg-surfaceContainerLow pr-2.5 pl-4 text-body-md transition-[outline-width,border-color,background-color] duration-150 hover:bg-surfaceContainer',
 		className,
 	]}
 	role="combobox"
@@ -54,7 +54,7 @@
 		{/if}
 	</div>
 
-	<Icon type="menuDown" class="ml-auto size-5" />
+	<Icon type="menuDown" class="ml-auto size-5 text-onSurfaceVariant" />
 </button>
 
 <div
@@ -64,7 +64,7 @@
 	role="listbox"
 	popover="auto"
 	style={`position-anchor: ${anchorName};`}
-	class="select-popup m-0 hidden max-h-80 flex-col overflow-y-auto rounded-sm bg-surfaceContainerHighest px-0 py-2 shadow-xl open:flex"
+	class="select-popup m-0 hidden max-h-80 flex-col gap-0.5 overflow-y-auto rounded-2xl border border-outlineVariant/25 bg-surfaceContainerHigh p-1.5 shadow-xl open:flex"
 	ontoggle={(e) => {
 		isOpen = e.newState === 'open'
 	}}
@@ -76,8 +76,8 @@
 			aria-selected={item[key] === selected}
 			type="button"
 			class={[
-				'interactable flex h-10 w-full shrink-0 cursor-pointer items-center overflow-hidden px-4 -outline-offset-2',
-				item[key] === selected && 'text-primary',
+				'interactable flex h-10 w-full shrink-0 cursor-pointer items-center overflow-hidden rounded-xl px-3.5 text-body-md -outline-offset-2',
+				item[key] === selected && 'bg-secondaryContainer/60 font-medium text-onSecondaryContainer',
 			]}
 			onclick={() => {
 				selected = item[key]

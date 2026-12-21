@@ -60,7 +60,7 @@
 	items={data.items}
 	type="menu"
 	textSize="md"
-	class="rounded-sm bg-surfaceContainerHigh shadow-2xl backdrop:bg-transparent"
+	class="rounded-2xl border border-outlineVariant/25 bg-surfaceContainerHigh shadow-xl backdrop:bg-transparent"
 	{openAnimation}
 	{closeAnimation}
 	{onKeydown}

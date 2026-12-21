@@ -1,4 +1,4 @@
-import { readdirSync, statSync } from 'node:fs'
+import { existsSync, readdirSync, statSync } from 'node:fs'
 import path from 'node:path'
 import type { Plugin } from 'vite'
 
@@ -42,7 +42,11 @@ export const logChunkSizePlugin = (): Plugin => ({
 		}
 
 		setTimeout(async () => {
-			const { jsInfo, totalInfo } = await dirSize('./build/_app/immutable')
+			const targetDir = './build/_app/immutable'
+			if (!existsSync(targetDir)) {
+				return
+			}
+			const { jsInfo, totalInfo } = await dirSize(targetDir)
 			console.info('Size of JS chunks:', jsInfo.size / 1024, 'KB. Files count:', jsInfo.count)
 			console.info(
 				'Size of all files:',

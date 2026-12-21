@@ -153,6 +153,7 @@ export default defineConfig(async ({ command, isPreview }): Promise<UserConfig> 
 						'font-src': ['self'],
 						'connect-src': [
 							'self',
+							'https://ytmusic.adidotzip.me',
 							'https://lyrics.adi.rest',
 							'https://artwork.m8tec.top',
 							'https://*.mzstatic.com',

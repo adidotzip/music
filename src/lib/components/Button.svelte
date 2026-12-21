@@ -62,7 +62,7 @@
 		'interactable',
 		KIND_CLASS_MAP[kind],
 		kind !== 'blank' &&
-			'base-button flex h-10 items-center justify-center gap-2 rounded-3xl px-6 text-label-lg transition-[outline-width] duration-150',
+			'base-button flex h-10 items-center justify-center gap-2 rounded-full px-5 text-label-lg transition-[background-color,border-color,transform,outline-width] duration-150 active:scale-[0.98]',
 		restProps.class,
 	]}
 >
@@ -85,13 +85,13 @@
 	}
 
 	.toned-low-button {
-		background: --alpha(var(--color-secondaryContainer) / 50%);
+		background: --alpha(var(--color-secondaryContainer) / 55%);
 		color: var(--color-onSecondaryContainer);
 	}
 
 	.outlined-button {
 		color: var(--color-primary);
-		border: 1px solid var(--color-outline);
+		border: 1px solid var(--color-outlineVariant);
 	}
 
 	.flat-button {

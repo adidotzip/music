@@ -36,7 +36,7 @@
 	{tabindex}
 	class={[
 		className,
-		'flex cursor-pointer items-center overflow-hidden rounded-lg pr-2 pl-4 -outline-offset-2 contain-content hover:bg-onSurface/10',
+		'flex cursor-pointer items-center overflow-hidden rounded-2xl pr-2 pl-4 -outline-offset-2 transition-colors duration-150 contain-content hover:bg-onSurface/8',
 	]}
 	role="row"
 	aria-label={ariaLabel}

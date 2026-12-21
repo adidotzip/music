@@ -37,24 +37,36 @@
 	--text-*: initial;
 }
 
+@function --m3-density(--size) {
+	result: var(--size);
+}
+
 :root {
 	/* Bridge the app's live dynamic palette to M3 Svelte's color tokens. */
 	--m3c-primary: var(--color-primary);
 	--m3c-on-primary: var(--color-onPrimary);
 	--m3c-primary-container: var(--color-primaryContainer);
 	--m3c-on-primary-container: var(--color-onPrimaryContainer);
+	--m3c-primary-container-subtle: var(--color-primaryContainer);
+	--m3c-on-primary-container-subtle: var(--color-onPrimaryContainer);
 	--m3c-secondary: var(--color-secondary);
 	--m3c-on-secondary: var(--color-onSecondary);
 	--m3c-secondary-container: var(--color-secondaryContainer);
 	--m3c-on-secondary-container: var(--color-onSecondaryContainer);
+	--m3c-secondary-container-subtle: var(--color-secondaryContainerVariant);
+	--m3c-on-secondary-container-subtle: var(--color-onSecondaryContainer);
 	--m3c-tertiary: var(--color-tertiary);
 	--m3c-on-tertiary: var(--color-onTertiary);
 	--m3c-tertiary-container: var(--color-tertiaryContainer);
 	--m3c-on-tertiary-container: var(--color-onTertiaryContainer);
+	--m3c-tertiary-container-subtle: var(--color-tertiaryContainer);
+	--m3c-on-tertiary-container-subtle: var(--color-onTertiaryContainer);
 	--m3c-error: var(--color-error);
 	--m3c-on-error: var(--color-onError);
 	--m3c-error-container: var(--color-errorContainer);
 	--m3c-on-error-container: var(--color-onErrorContainer);
+	--m3c-error-container-subtle: var(--color-errorContainer);
+	--m3c-on-error-container-subtle: var(--color-onErrorContainer);
 	--m3c-surface: var(--color-surface);
 	--m3c-on-surface: var(--color-onSurface);
 	--m3c-surface-variant: var(--color-surfaceVariant);
@@ -74,7 +86,6 @@
 	--m3c-inverse-on-surface: var(--color-inverseOnSurface);
 	--m3c-inverse-primary: var(--color-inversePrimary);
 	--m3c-on-on-primary: var(--color-onPrimaryContainer);
-	/* Need these always available, so JS can access them */
 	/* Keep Noph UI components on the app's live dynamic palette. */
 	--np-color-primary: var(--color-primary);
 	--np-color-on-primary: var(--color-onPrimary);
@@ -96,8 +107,21 @@
 	--np-color-on-surface: var(--color-onSurface);
 	--np-color-surface-variant: var(--color-surfaceVariant);
 	--np-color-on-surface-variant: var(--color-onSurfaceVariant);
+	--np-color-surface-container: var(--color-surfaceContainer);
+	--np-color-surface-container-low: var(--color-surfaceContainerLow);
+	--np-color-surface-container-lowest: var(--color-surfaceContainerLowest);
+	--np-color-surface-container-high: var(--color-surfaceContainerHigh);
+	--np-color-surface-container-highest: var(--color-surfaceContainerHighest);
+	--np-color-surface-bright: var(--color-surfaceBright);
+	--np-color-surface-dim: var(--color-surfaceDim);
+	--np-color-surface-tint: var(--color-primary);
 	--np-color-outline: var(--color-outline);
 	--np-color-outline-variant: var(--color-outlineVariant);
+	--np-color-shadow: var(--color-shadow);
+	--np-color-scrim: var(--color-scrim);
+	--np-color-inverse-surface: var(--color-inverseSurface);
+	--np-color-inverse-on-surface: var(--color-inverseOnSurface);
+	--np-color-inverse-primary: var(--color-inversePrimary);
 	--np-color-background: var(--color-surface);
 	--np-color-on-background: var(--color-onSurface);
 	--e-standard: cubic-bezier(0.2, 0, 0, 1);
@@ -299,6 +323,34 @@ source {
 	padding-bottom: var(--safe-area-max-inset-bottom);
 }
 
+@utility text-display-lg {
+	font-size: --spacing(14.25);
+	line-height: --spacing(16);
+	letter-spacing: -0.25px;
+	font-weight: 600;
+}
+
+@utility text-display-md {
+	font-size: --spacing(11.25);
+	line-height: --spacing(13);
+	letter-spacing: -0.2px;
+	font-weight: 600;
+}
+
+@utility text-display-sm {
+	font-size: --spacing(9);
+	line-height: --spacing(11);
+	letter-spacing: -0.15px;
+	font-weight: 600;
+}
+
+@utility text-display-small {
+	font-size: --spacing(9);
+	line-height: --spacing(11);
+	letter-spacing: -0.15px;
+	font-weight: 600;
+}
+
 @utility text-headline-lg {
 	font-size: --spacing(8);
 	line-height: --spacing(10);
@@ -431,10 +483,11 @@ source {
 	}
 
 	.card {
-		background-color: var(--color-surfaceContainer);
+		background-color: var(--color-surfaceContainerLow);
 		display: flex;
 		flex-direction: column;
-		border-radius: --spacing(2);
+		border-radius: --spacing(6);
+		border: 1px solid --alpha(var(--color-outlineVariant) / 25%);
 		color: var(--color-onSurface);
 	}
 

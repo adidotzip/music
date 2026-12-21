@@ -48,8 +48,10 @@
 
 <header
 	class={[
-		'ease-in-out inset-x-0 top-0 z-10 flex h-(--app-header-height) shrink-0 transition-[background-color] duration-200 pt-(--safe-area-inset-top) safe-area-x',
-		isScrolled && 'bg-surfaceContainerHigh',
+		'inset-x-0 top-0 z-10 flex h-(--app-header-height) shrink-0 border-b transition-[background-color,border-color] duration-200 ease-in-out pt-(--safe-area-inset-top) safe-area-x',
+		isScrolled
+			? 'border-outlineVariant/25 bg-surfaceContainer/95 backdrop-blur-md'
+			: 'border-transparent bg-surface/85 backdrop-blur-sm',
 		isFixed ? 'fixed' : 'sticky',
 		className?.(isScrolled),
 	]}
