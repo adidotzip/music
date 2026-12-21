@@ -67,27 +67,25 @@
 {/snippet}
 
 {#if props.variant === 'bottom'}
-	{#if isHandHeldDevice}
-		<div
-			class={[
-				'pointer-events-auto mx-auto w-fit max-w-[calc(100vw-2rem)] rounded-full border border-outlineVariant/35 bg-surfaceContainer/95 p-1.5 shadow-lg backdrop-blur-2xl sm:hidden active-view-regular:view-name-[bottom-bar]',
-				props.class,
-			]}
-			style="--np-navigation-bar-container-color: transparent; --np-navigation-bar-item-active-indicator-color: var(--color-secondaryContainer); --np-navigation-bar-item-font-weight: 500; --np-navigation-bar-item-selected-font-weight: 600;"
-		>
-			<NavigationBar orientation="horizontal" arrangement="centered" aria-label="Library navigation">
-				{#each navItems as item (item.slug)}
-					<NavigationBarItem
-						label={item.title}
-						href={resolve(item.slug === 'discovery' ? '/discovery' : `library/${item.slug}`)}
-						selected={item.slug === props.activeSlug}
-					>
-						{#snippet icon()}<Icon type={item.icon} />{/snippet}
-					</NavigationBarItem>
-				{/each}
-			</NavigationBar>
-		</div>
-	{/if}
+	<div
+		class={[
+			'pointer-events-auto mx-auto w-fit max-w-[calc(100vw-2rem)] rounded-full border border-outlineVariant/35 bg-surfaceContainer/95 p-1.5 shadow-lg backdrop-blur-2xl active-view-regular:view-name-[bottom-bar]',
+			props.class,
+		]}
+		style="--np-navigation-bar-container-color: transparent; --np-navigation-bar-item-active-indicator-color: var(--color-secondaryContainer); --np-navigation-bar-item-font-weight: 500; --np-navigation-bar-item-selected-font-weight: 600;"
+	>
+		<NavigationBar orientation="horizontal" arrangement="centered" aria-label="Library navigation">
+			{#each navItems as item (item.slug)}
+				<NavigationBarItem
+					label={item.title}
+					href={resolve(item.slug === 'discovery' ? '/discovery' : `library/${item.slug}`)}
+					selected={item.slug === props.activeSlug}
+				>
+					{#snippet icon()}<Icon type={item.icon} />{/snippet}
+				</NavigationBarItem>
+			{/each}
+		</NavigationBar>
+	</div>
 {:else if props.layoutMode !== 'details'}
 	<div
 		class={[
