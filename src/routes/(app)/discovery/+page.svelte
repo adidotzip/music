@@ -25,6 +25,7 @@
 		title: string
 		author: string
 		lengthSeconds?: number
+		videoThumbnails?: { url: string }[]
 	}
 
 	const YOUTUBE_INSTANCES = [
@@ -56,14 +57,6 @@
 
 	const normalize = (value: string) => value.toLowerCase().replace(/\(.*?\)|\[.*?\]/g, '').replace(/[^a-z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim()
 
-	type YouTubeVideo = {
-		type?: string
-		videoId: string
-		title: string
-		author: string
-		lengthSeconds?: number
-		videoThumbnails?: { url: string }[]
-	}
 
 	const fetchSongs = async (term: string): Promise<Song[]> => {
 		const params = new URLSearchParams({ q: term, type: 'video', page: '1', sort: 'relevance' })
