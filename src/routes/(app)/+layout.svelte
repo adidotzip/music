@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { browser } from '$app/env'
+	import { onMount } from 'svelte'
 	import { navigating, page } from '$app/state'
 	import Button from '#lib/components/Button.svelte'
 	import {
@@ -35,28 +36,36 @@
 	const player = setPlayerStoreContext(new PlayerStore())
 	const dialogs = setDialogsStoreContext(new DialogsStore())
 
-	$effect(() => {
-		const track = player.activeTrack
-		const playing = player.playing
-		const positionSeconds = Math.floor(player.currentTime / 15) * 15
-		const durationSeconds = player.duration
-		page.url.pathname
-
+	const syncDiscordPresence = () => {
 		if (!browser || !isDesktopApp()) return
+		const track = player.activeTrack
 		if (!isDiscordPresenceEnabled() || !track) {
 			void clearDiscordPresence().catch(() => {})
 			return
 		}
-
 		void updateDiscordPresence({
 			title: track.name,
 			artist: track.artists?.join(', ') || 'Unknown artist',
 			album: track.album || undefined,
 			artworkUrl: player.artworkSrc,
-			durationSeconds,
-			positionSeconds,
-			playing,
+			durationSeconds: player.duration,
+			positionSeconds: player.currentTime,
+			playing: player.playing,
 		}).catch(() => {})
+	}
+
+	onMount(() => {
+		window.addEventListener('adi-discord-presence-setting-change', syncDiscordPresence)
+		return () => window.removeEventListener('adi-discord-presence-setting-change', syncDiscordPresence)
+	})
+
+	$effect(() => {
+		player.activeTrack
+		player.playing
+		Math.floor(player.currentTime / 15)
+		player.duration
+		page.url.pathname
+		syncDiscordPresence()
 	})
 
 	$effect(() => () => {
