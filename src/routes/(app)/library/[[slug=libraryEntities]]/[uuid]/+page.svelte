@@ -166,83 +166,70 @@
 
 <div class="@container flex grow flex-col px-4 pb-4">
 	<section
-		class="relative flex w-full flex-col items-center justify-center gap-6 overflow-clip py-4 @2xl:min-h-60 @2xl:flex-row"
+		class={[
+			'flex w-full flex-col gap-5 py-5 @2xl:flex-row @2xl:items-center',
+			slug === 'artists' ? 'artist-header' : '',
+		]}
 	>
-		{#if slug !== 'playlists'}
-			{#if slug === 'albums'}
-				<AnimatedArtwork
-					artist={(item as AlbumData).artists.filter((value) => value && !value.startsWith('~') && !value.includes('unknown')).join(', ')}
-					album={(item as AlbumData).name}
-					src={artworkSrc()}
-					alt={item.name}
-					fallbackIcon="album"
-					class="h-49 shrink-0 rounded-2xl @2xl:h-full"
-				/>
-			{:else}
-				<Artwork
-					src={artworkSrc()}
-					fallbackIcon={getFallbackArtwork()}
-					class="h-49 shrink-0 rounded-2xl @2xl:h-full"
-				/>
-			{/if}
+		{#if slug === 'albums'}
+			<AnimatedArtwork
+				artist={(item as AlbumData).artists.filter((value) => value && !value.startsWith('~') && !value.includes('unknown')).join(', ')}
+				album={(item as AlbumData).name}
+				src={artworkSrc()}
+				alt={item.name}
+				fallbackIcon="album"
+				class="mx-auto aspect-square w-full max-w-64 shrink-0 rounded-2xl @2xl:mx-0 @2xl:w-56"
+			/>
+		{:else if slug === 'artists'}
+			<div class="mx-auto grid aspect-square w-40 shrink-0 place-items-center rounded-full bg-surfaceContainerHigh @2xl:mx-0 @2xl:size-48">
+				<Icon type="person" class="size-20 text-onSurfaceVariant" />
+			</div>
+		{:else}
+			<Artwork
+				src={artworkSrc()}
+				fallbackIcon="playlist"
+				class="mx-auto h-49 shrink-0 rounded-2xl @2xl:mx-0"
+			/>
 		{/if}
 
-		<div
-			class="relative z-0 flex size-full flex-col overflow-clip rounded-2xl bg-surfaceContainerHigh"
-		>
-			<div class="flex grow flex-col p-4">
-				<div class="flex items-center gap-2">
-					<Icon type="playlist" class="size-10 text-onSurface/54" />
-
-					<h1 class="text-headline-md">{formatNameOrUnknown(item.name)}</h1>
-				</div>
-
-				{#if description}
-					<div class="text-body-lg">{description}</div>
+		<div class="flex min-w-0 grow flex-col justify-center gap-2 text-center @2xl:text-left">
+			<div class="text-label-md font-medium uppercase tracking-wide text-onSurfaceVariant">
+				{slug === 'artists' ? 'Artist' : slug === 'albums' ? 'Album' : 'Playlist'}
+			</div>
+			<h1 class="text-headline-large font-semibold tracking-tight text-onSurface">
+				{formatNameOrUnknown(item.name)}
+			</h1>
+			{#if description}
+				<div class="text-body-md text-onSurfaceVariant">{description}</div>
+			{/if}
+			{#if artists}
+				<div class="text-body-lg text-onSurfaceVariant">{artists}</div>
+			{/if}
+			<div class="text-body-sm text-onSurfaceVariant">
+				{#if slug === 'albums' && (item as AlbumData).year !== UNKNOWN_ITEM}
+					{(item as AlbumData).year} ·
 				{/if}
-
-				{#if artists}
-					<div class="grid w-full overflow-hidden text-body-lg">
-						<div class="truncate">
-							{artists}
-						</div>
-					</div>
-				{/if}
-
-				<div class="mt-1 text-onSurfaceVariant">
-					{#if slug === 'albums' && (item as AlbumData).year !== UNKNOWN_ITEM}
-						{(item as AlbumData).year}
-						•
-					{/if}
-
-					{m.libraryTracksCount({ count: rows.count })}
-				</div>
+				{m.libraryTracksCount({ count: rows.count })}
 			</div>
 
-			<div class="mt-auto flex items-center gap-2 py-4 pr-2 pl-4">
+			<div class="mt-3 flex flex-wrap items-center justify-center gap-2 @2xl:justify-start">
 				<Button
 					kind="filled"
-					class="my-1"
+					class="min-w-28"
 					disabled={rows.count === 0}
-					onclick={() => {
-						player.playFrom(0, rows.trackIds(), queueOrigin)
-					}}
+					onclick={() => player.playFrom(0, rows.trackIds(), queueOrigin)}
 				>
+					<Icon type="play" />
 					{m.play()}
 				</Button>
-
 				<Button
-					kind="flat"
-					class="my-1 mr-auto"
+					kind="outlined"
 					disabled={rows.count === 0}
-					onclick={() => {
-						player.playFrom('shuffle', rows.trackIds(), queueOrigin)
-					}}
+					onclick={() => player.playFrom('shuffle', rows.trackIds(), queueOrigin)}
 				>
-					{m.shuffle()}
 					<Icon type="shuffle" />
+					{m.shuffle()}
 				</Button>
-
 				{#if menuItems}
 					<MenuButton tooltip={m.more()} menuItems={() => menuItems} />
 				{/if}
