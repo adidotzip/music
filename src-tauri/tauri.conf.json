@@ -40,6 +40,15 @@
       "icons/icon-256.png",
       "icons/icon-512.png",
       "icons/icon-1024.png"
-    ]
+    ],
+    "createUpdaterArtifacts": true
+  },
+  "plugins": {
+    "updater": {
+      "pubkey": "untrusted comment: minisign public key: EEAC46D6B7B2FDD8\nRWTurEbWt7L92E+9bv7dllleHW9EPjFFdxs+3C7A4wOL7mrOXL32tEg3",
+      "endpoints": [
+        "https://github.com/adidotzip/music/releases/latest/download/latest.json"
+      ]
+    }
   }
 }
