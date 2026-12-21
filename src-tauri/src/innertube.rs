@@ -19,6 +19,10 @@ pub struct MusicItem {
     pub duration: String,
     pub thumbnail: String,
     pub browse_id: Option<String>,
+    pub year: Option<String>,
+    pub release_date: Option<String>,
+    pub genre: Option<String>,
+    pub itunes_track_id: Option<u64>,
 }
 
 #[derive(Clone, Debug, Serialize)]
@@ -137,7 +141,77 @@ fn parse_item(renderer: &Value) -> Option<MusicItem> {
     let thumbnail = thumbnails.iter().filter_map(|v| v.as_array()).flat_map(|v| v.iter())
         .filter_map(|v| v.get("url").and_then(Value::as_str)).last().unwrap_or("").to_string();
     let browse_id = renderer.pointer("/navigationEndpoint/browseEndpoint/browseId").and_then(Value::as_str).map(str::to_string);
-    Some(MusicItem { video_id: video_id.to_string(), title, artist, album, duration, thumbnail, browse_id })
+    Some(MusicItem {
+        video_id: video_id.to_string(),
+        title,
+        artist,
+        album,
+        duration,
+        thumbnail,
+        browse_id,
+        year: None,
+        release_date: None,
+        genre: None,
+        itunes_track_id: None,
+    })
+}
+
+
+fn normalize_metadata(value: &str) -> String {
+    value.chars()
+        .filter(|character| character.is_ascii_alphanumeric())
+        .flat_map(char::to_lowercase)
+        .collect()
+}
+
+async fn enrich_with_itunes(query: &str, items: &mut [MusicItem]) {
+    let url = format!(
+        "https://itunes.apple.com/search?term={}&entity=song&limit=30&country=us",
+        urlencoding::encode(query)
+    );
+    let response = match client().get(url).send().await {
+        Ok(response) if response.status().is_success() => response,
+        _ => return,
+    };
+    let payload: Value = match response.json().await {
+        Ok(payload) => payload,
+        Err(_) => return,
+    };
+    let Some(results) = payload.get("results").and_then(Value::as_array) else {
+        return;
+    };
+
+    for item in items {
+        let title = normalize_metadata(&item.title);
+        let artist = normalize_metadata(&item.artist);
+        let matched = results.iter().find(|result| {
+            let result_title = result.get("trackName").and_then(Value::as_str).map(normalize_metadata).unwrap_or_default();
+            let result_artist = result.get("artistName").and_then(Value::as_str).map(normalize_metadata).unwrap_or_default();
+            result_title == title
+                && !artist.is_empty()
+                && (result_artist == artist || result_artist.contains(&artist) || artist.contains(&result_artist))
+        });
+        let Some(result) = matched else {
+            continue;
+        };
+
+        if let Some(album) = result.get("collectionName").and_then(Value::as_str) {
+            item.album = album.to_string();
+        }
+        if let Some(artwork) = result.get("artworkUrl100").and_then(Value::as_str) {
+            item.thumbnail = artwork.replace("100x100bb", "600x600bb");
+        }
+        if let Some(release_date) = result.get("releaseDate").and_then(Value::as_str) {
+            item.year = release_date.get(..4).map(str::to_string);
+            item.release_date = Some(release_date.to_string());
+        }
+        item.genre = result.get("primaryGenreName").and_then(Value::as_str).map(str::to_string);
+        item.itunes_track_id = result.get("trackId").and_then(Value::as_u64);
+        if let Some(milliseconds) = result.get("trackTimeMillis").and_then(Value::as_u64) {
+            let seconds = milliseconds / 1000;
+            item.duration = format!("{}:{:02}", seconds / 60, seconds % 60);
+        }
+    }
 }
 
 pub async fn search(query: &str) -> Result<Vec<MusicItem>, String> {
@@ -159,6 +233,7 @@ pub async fn search(query: &str) -> Result<Vec<MusicItem>, String> {
             }
         }
     }
+    enrich_with_itunes(query, &mut items).await;
     Ok(items)
 }
 

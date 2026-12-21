@@ -10,6 +10,10 @@ export type InnerTubeSong = {
 	duration: string
 	thumbnail: string
 	browseId?: string
+	year?: string
+	releaseDate?: string
+	genre?: string
+	itunesTrackId?: number
 }
 
 export type InnerTubePlayer = {

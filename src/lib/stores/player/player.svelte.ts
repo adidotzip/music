@@ -403,10 +403,10 @@ export class PlayerStore {
 		this.#beginEntryPlayback(this.#queue.playTrackId(id))
 	}
 
-	playYouTubeTrack = (track: { videoId: string; name: string; artist: string; album: string; artwork: string; duration: number; genre: string }): void => {
+	playYouTubeTrack = (track: { videoId: string; name: string; artist: string; album: string; artwork: string; duration: number; genre: string; year?: string }): void => {
 		const id = -Date.now()
 		const external = {
-			id, name: track.name, album: track.album, artists: [track.artist], year: '',
+			id, name: track.name, album: track.album, artists: [track.artist], year: track.year ?? '',
 			duration: Math.max(0, track.duration * 1000), genre: [track.genre],
 			trackNo: 0, trackOf: 0, discNo: 0, discOf: 0, uuid: `youtube:${track.videoId}`,
 			file: new File([], `${track.name}.mp3`), scannedAt: Date.now(),
