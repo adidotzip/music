@@ -229,7 +229,7 @@
 					required
 					bind:value={activePlayerTab}
 					aria-label="Player views"
-					class="w-auto max-w-[calc(100vw-8rem)]"
+					class="w-auto max-w-[calc(100vw-8rem)] rounded-full border border-outline-variant/30 bg-surface-container/80 p-1 shadow-sm backdrop-blur-xl [&_[data-state=on]]:bg-secondary-container [&_[data-state=on]]:text-on-secondary-container"
 				>
 					<NophButton variant="tonal" value="queue" size="s" onclick={() => {
 						isLyricsTabOpen = false
