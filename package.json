@@ -11,6 +11,9 @@
 	"scripts": {
 		"prepare": "svelte-kit sync",
 		"dev": "vite dev",
+		"tauri": "tauri",
+		"tauri:dev": "tauri dev",
+		"tauri:build": "tauri build",
 		"build": "vite build",
 		"preview": "vite preview",
 		"type-check": "svelte-kit sync && svelte-check",
