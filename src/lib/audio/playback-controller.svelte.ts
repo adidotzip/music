@@ -8,12 +8,14 @@ import {
 	supportsBufferEngine,
 } from './engine-buffer.svelte.ts'
 import { createHTMLAudioEngine, type HTMLAudioEngine } from './engine-html.svelte.ts'
+import { createYouTubeAudioEngine, type YouTubeAudioEngine } from './engine-youtube.svelte.ts'
 
-type AudioEngine = AudioBufferEngine | HTMLAudioEngine
+type AudioEngine = AudioBufferEngine | HTMLAudioEngine | YouTubeAudioEngine
 
 type TrackLoaderResult =
 	| { status: 'loaded'; file: File; codec: string; duration: number }
 	| { status: 'stream'; url: string; codec: string; duration: number }
+	| { status: 'youtube'; videoId: string; duration: number }
 	| { status: FileLoadFailReason }
 
 type TrackLoadReason = 'load' | 'preload'
@@ -281,8 +283,14 @@ export class PlaybackController {
 			const result = await this.#options.trackLoader(trackId, options.reason)
 			signal.throwIfAborted()
 
-			if (result.status !== 'loaded' && result.status !== 'stream') {
+			if (result.status !== 'loaded' && result.status !== 'stream' && result.status !== 'youtube') {
 				return { status: 'failed', reason: result.status }
+			}
+
+			if (result.status === 'youtube') {
+				const engine = await createYouTubeAudioEngine(result.videoId, signal, result.duration)
+				signal.throwIfAborted()
+				return { status: 'loaded', engine }
 			}
 
 			const engineOptions: AudioEngineOptions = {
@@ -319,6 +327,10 @@ export class PlaybackController {
 
 			return { status: 'failed', reason: 'error' }
 		}
+	}
+
+	setVolume(volume: number): void {
+		if (this.#current.status === 'ready') this.#current.engine.setVolume?.(volume)
 	}
 
 	setPlaybackRate(rate: number, preservePitch: boolean): void {
