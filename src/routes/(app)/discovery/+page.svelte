@@ -255,7 +255,7 @@
 			<h1 class="text-display-small font-semibold tracking-tight text-onSurface">Find your next favourite.</h1>
 			<p class="mt-2 text-body-md text-onSurfaceVariant">Discover songs from the YouTube Music catalogue.</p>
 		</div>
-		<div class="w-full max-w-2xl">
+		<div class="discovery-search w-full max-w-2xl">
 			<Search bind:value={query} bind:expanded placeholder="Search songs, artists and mixes" onsearch={(term) => void search(term)} />
 		</div>
 		<div class="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
@@ -350,3 +350,12 @@
 		YouTube Music supplies song metadata and artwork. Audio plays through the existing full-screen player. Use Save to library only when you want an offline copy.
 	</p>
 </main>
+
+<style>
+	.discovery-search :global(:focus),
+	.discovery-search :global(:focus-visible),
+	.discovery-search :global(:focus-within) {
+		outline: none !important;
+		box-shadow: none !important;
+	}
+</style>
