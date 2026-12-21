@@ -94,9 +94,8 @@
 	}
 
 	const isBottomNavShown = $derived(
-		isHandHeldDevice &&
-			(page.route.id?.startsWith('/(app)/library/[[slug=libraryEntities]]') ||
-				page.route.id?.startsWith('/(app)/discovery')),
+		page.route.id?.startsWith('/(app)/library/[[slug=libraryEntities]]') ||
+			page.route.id?.startsWith('/(app)/discovery'),
 	)
 
 	const activeLibrarySlug = $derived.by(() => {
