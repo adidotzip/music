@@ -17,7 +17,11 @@ struct DownloadResult {
 
 #[tauri::command]
 fn youtube_embed_url(port: tauri::State<'_, YoutubeEmbedPort>) -> String {
-    format!("http://localhost:{}/youtube-player.html", port.0)
+    if cfg!(debug_assertions) {
+        "http://localhost:5173/youtube-player.html".to_string()
+    } else {
+        format!("http://localhost:{}/youtube-player.html", port.0)
+    }
 }
 
 #[tauri::command]
