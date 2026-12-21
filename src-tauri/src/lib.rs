@@ -33,6 +33,11 @@ async fn innertube_next(video_id: String) -> Result<serde_json::Value, String> {
 }
 
 #[tauri::command]
+async fn innertube_get_queue(video_id: String) -> Result<serde_json::Value, String> {
+    innertube::get_queue(&video_id).await
+}
+
+#[tauri::command]
 async fn innertube_lyrics(video_id: String) -> Result<serde_json::Value, String> {
     innertube::lyrics(&video_id).await
 }
