@@ -67,8 +67,13 @@ pub fn discord_presence_update(
     let mut assets = Assets::new()
         .large_image("adi_music")
         .large_text("Adi Music");
-    if let Some(album) = payload.album.as_deref().filter(|value| !value.trim().is_empty()) {
-        assets = assets.small_text(&limit(album.to_string()));
+    let album_text = payload
+        .album
+        .as_deref()
+        .filter(|value| !value.trim().is_empty())
+        .map(|album| limit(album.to_string()));
+    if let Some(album_text) = album_text.as_deref() {
+        assets = assets.small_text(album_text);
     }
 
     let mut activity = Activity::new()
