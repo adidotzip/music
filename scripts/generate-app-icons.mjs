@@ -4,18 +4,35 @@ import { fileURLToPath } from 'node:url'
 import { Resvg } from '@resvg/resvg-js'
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..')
-const assets = resolve(root, 'ios icons/music.icon/Assets')
+const iconSet = resolve(root, 'ios icons/music.icon')
+const assets = resolve(iconSet, 'Assets')
 const output = resolve(root, 'src-tauri/icons')
-const background = await readFile(resolve(assets, 'adi.svg'), 'utf8')
-const foreground = await readFile(resolve(assets, 'adi (1).svg'), 'utf8')
+const definition = JSON.parse(await readFile(resolve(iconSet, 'icon.json'), 'utf8'))
+const layers = definition.groups?.[0]?.layers
+
+if (!Array.isArray(layers) || layers.length === 0) {
+	throw new Error('The iOS music.icon set does not contain any artwork layers.')
+}
 
 const inner = (svg, name) => {
-	const match = svg.match(/^<svg\b[^>]*>([\s\S]*)<\/svg>\s*$/i)
+	const match = svg.match(/^<svg\\b[^>]*>([\\s\\S]*)<\\/svg>\\s*$/i)
 	if (!match) throw new Error(`Could not parse ${name}`)
 	return match[1]
 }
 
-const artwork = `<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1500 1500">${inner(background, 'adi.svg')}${inner(foreground, 'adi (1).svg')}</svg>`
+const renderedLayers = await Promise.all(
+	[...layers].reverse().map(async (layer) => {
+		const name = layer['image-name']
+		if (!name) throw new Error('An icon layer is missing its image-name.')
+		const svg = await readFile(resolve(assets, name), 'utf8')
+		const scale = layer.position?.scale ?? 1
+		const [x = 0, y = 0] = layer.position?.['translation-in-points'] ?? [0, 0]
+		const transform = `translate(750 750) translate(${x} ${y}) scale(${scale}) translate(-750 -750)`
+		return `<g transform="${transform}">${inner(svg, name)}</g>`
+	}),
+)
+
+const artwork = `<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1500 1500">${renderedLayers.join('')}</svg>`
 const sizes = [16, 32, 48, 64, 128, 256, 512, 1024]
 const pngs = new Map()
 
@@ -70,4 +87,4 @@ icoSizes.forEach((size, index) => {
 	icoFrames.push(png)
 })
 await writeFile(resolve(output, 'icon.ico'), Buffer.concat([icoHeader, ...icoFrames]))
-console.log('Generated Adi Music PNG, ICNS and ICO app icons.')
+console.log('Generated Adi Music icons from ios icons/music.icon.')
