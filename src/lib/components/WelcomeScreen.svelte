@@ -77,7 +77,7 @@
 
 				<div class="flex gap-3">
 					<div class="flex size-10 shrink-0 items-center justify-center rounded-xl bg-surfaceContainerHighest text-onSurface">
-						<Icon type="database" class="size-5" />
+						<Icon type="lockCheck" class="size-5" />
 					</div>
 					<div>
 						<div class="text-title-sm">A little browser storage</div>
@@ -90,7 +90,7 @@
 
 				<div class="flex gap-3">
 					<div class="flex size-10 shrink-0 items-center justify-center rounded-xl bg-surfaceContainerHighest text-onSurface">
-						<Icon type="wifiOff" class="size-5" />
+						<Icon type="flash" class="size-5" />
 					</div>
 					<div>
 						<div class="text-title-sm">No account needed</div>
@@ -104,7 +104,7 @@
 
 			<Button class="w-full justify-center" onclick={enterApp}>
 				Let me in
-				<Icon type="arrowRight" class="size-4" />
+				<Icon type="chevronRight" class="size-4" />
 			</Button>
 			<p class="mt-4 text-center text-body-sm text-onSurfaceVariant">
 				You can start by adding tracks from your device.
