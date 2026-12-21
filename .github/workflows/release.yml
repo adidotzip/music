@@ -54,8 +54,6 @@ jobs:
         run: node -e "const fs=require('node:fs'); const p='src-tauri/tauri.conf.json'; const c=JSON.parse(fs.readFileSync(p,'utf8')); c.version=process.env.RELEASE_VERSION; fs.writeFileSync(p, JSON.stringify(c,null,2)+'\n')"
       - name: Install frontend dependencies
         run: pnpm install --frozen-lockfile
-      - name: Generate desktop app icons
-        run: pnpm icons:generate
       - name: Build installers
         env:
           DISCORD_CLIENT_ID: ${{ secrets.DISCORD_CLIENT_ID }}
