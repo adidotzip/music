@@ -139,6 +139,7 @@ export class YouTubeAudioEngine implements AudioEngineImpl {
 						signal.removeEventListener('abort', abort)
 						this.#buffering = false
 						this.onError?.()
+						this.#dispose()
 						reject(new Error('YouTube could not play this video.'))
 					},
 				},
@@ -179,6 +180,8 @@ export class YouTubeAudioEngine implements AudioEngineImpl {
 		if (Number.isFinite(duration) && duration > 0) this.#duration = duration
 	}
 
+	dispose(): void { this.#dispose() }
+
 	#dispose(): void {
 		if (this.#disposed) return
 		this.#disposed = true
@@ -195,6 +198,11 @@ export const createYouTubeAudioEngine = async (
 	duration: number,
 ): Promise<YouTubeAudioEngine> => {
 	const engine = new YouTubeAudioEngine(videoId, signal, duration)
-	await engine.ready()
-	return engine
+	try {
+		await engine.ready()
+		return engine
+	} catch (error) {
+		engine.dispose()
+		throw error
+	}
 }
