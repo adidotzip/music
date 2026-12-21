@@ -98,7 +98,6 @@
 
 		const youtubeParams = new URLSearchParams({ q: term, type: 'video', page: '1', sort: 'relevance' })
 		let videos: YouTubeVideo[] = []
-		let lastError: unknown
 		for (const instance of YOUTUBE_INSTANCES) {
 			try {
 				const youtubeResponse = await fetch(`${instance}/api/v1/search?${youtubeParams}`, {
@@ -109,7 +108,7 @@
 				videos = await youtubeResponse.json() as YouTubeVideo[]
 				if (videos.length) break
 			} catch (cause) {
-				lastError = cause
+				continue
 			}
 		}
 
