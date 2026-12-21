@@ -2,7 +2,7 @@ mod innertube;
 
 use serde::Serialize;
 use std::path::PathBuf;
-use tauri::Manager;
+use tauri_plugin_dialog::DialogExt;
 
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
