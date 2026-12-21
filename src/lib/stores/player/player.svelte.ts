@@ -261,10 +261,7 @@ export class PlayerStore {
 
 	#setupVolumeEffect(): void {
 		$effect(() => {
-			if (!this.#graph.initialized) {
-				return
-			}
-
+			const graphInitialized = this.#graph.initialized
 			const muted = this.muted
 
 			// Humans perceive volume logarithmically, so match that perception.
@@ -272,7 +269,7 @@ export class PlayerStore {
 			const volume = (this.volume / 100) ** k
 
 			untrack(() => {
-				this.#graph.setVolume(muted ? 0 : volume)
+				if (graphInitialized) this.#graph.setVolume(muted ? 0 : volume)
 				this.#controller.setVolume(muted ? 0 : volume * 100)
 			})
 		})
