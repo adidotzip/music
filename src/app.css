@@ -243,25 +243,6 @@ source {
 }
 
 @layer base {
-	:where(button, [role='button'], a.interactable, input[type='checkbox'], input[type='radio']) {
-		transition:
-			transform 220ms cubic-bezier(0.22, 1, 0.36, 1),
-			background-color 180ms cubic-bezier(0.2, 0, 0, 1),
-			border-color 180ms cubic-bezier(0.2, 0, 0, 1),
-			color 180ms cubic-bezier(0.2, 0, 0, 1),
-			box-shadow 180ms cubic-bezier(0.2, 0, 0, 1);
-		-webkit-tap-highlight-color: transparent;
-	}
-
-	:where(button, [role='button'], a.interactable):not(:disabled):not([aria-disabled='true']):active {
-		transform: scale(0.97);
-	}
-
-	:where(button, [role='button'], a.interactable):focus-visible {
-		transition:
-			outline-offset 180ms cubic-bezier(0.22, 1, 0.36, 1),
-			box-shadow 180ms cubic-bezier(0.2, 0, 0, 1);
-	}
 
 	* {
 		scrollbar-width: thin;
