@@ -6,6 +6,7 @@ on:
     branches:
       - main
     paths:
+      - ".github/workflows/desktop.yml"
       - "src-tauri/**"
       - "src/**"
       - "package.json"
