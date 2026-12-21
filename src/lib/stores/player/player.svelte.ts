@@ -186,7 +186,11 @@ export class PlayerStore {
 
 		try {
 			const track = await getLibraryValue('tracks', trackId)
-			if (!track || this.lastTrackId !== trackId || this.#queue.current !== null) return
+			if (!track) {
+				if (this.lastTrackId === trackId) this.lastTrackId = null
+				return
+			}
+			if (this.lastTrackId !== trackId || this.#queue.current !== null) return
 			this.#queue.setSource([trackId], 0)
 		} catch {
 			if (this.lastTrackId === trackId) this.lastTrackId = null
