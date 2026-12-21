@@ -170,7 +170,7 @@ export default defineConfig(async ({ command, isPreview }): Promise<UserConfig> 
 				},
 			}),
 			functionsMixins({ deps: ['m3-svelte'] }),
-			tailwindcss(),
+			tailwindcss({ optimize: false }),
 			i18n.vitePlugin,
 			imageMetadataPlugin(),
 			getAutoImportPlugin('./.generated/types/auto-imports.d.ts'),
