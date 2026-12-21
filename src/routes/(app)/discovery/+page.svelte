@@ -168,7 +168,7 @@
 		</div>
 		<div>
 			<h1 class="text-display-small font-semibold tracking-tight text-onSurface">Find your next favourite.</h1>
-			<p class="mt-2 text-body-md text-onSurfaceVariant">Discover songs from the YouTube Music catalogue.</p>
+			<p class="mt-2 text-body-md text-onSurfaceVariant">Search YouTube Music directly from the desktop app.</p>
 		</div>
 		<div class="discovery-search w-full max-w-2xl">
 			<Search bind:value={query} bind:expanded placeholder="Search songs, artists and mixes" onsearch={(term) => void search(term)} />
@@ -236,13 +236,13 @@
 							>
 								{#if savingTrackIds.includes(song.trackId)}
 									<Icon type="progress_activity" class="size-4 animate-spin" />
-									Saving
+									Downloading
 								{:else if addedTrackIds.includes(song.trackId)}
 									<Icon type="check" class="size-4" />
-									Offline
+									Downloaded
 								{:else}
 									<Icon type="libraryAdd" class="size-4" />
-									Save to library
+									Download
 								{/if}
 							</Button>
 
@@ -262,7 +262,7 @@
 	</section>
 
 	<p class="mt-8 border-t border-outlineVariant/40 pt-4 text-body-sm text-onSurfaceVariant">
-		Apple iTunes supplies track metadata and artwork. Playback uses the exact matching YouTube recording. Save to library when you want an offline copy.
+		Search and track details come directly from YouTube Music through InnerTube. Downloads are saved to a location you choose on your computer. Some streams may be unavailable for direct download.
 	</p>
 </main>
 
