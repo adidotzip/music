@@ -10,8 +10,6 @@ import { logChunkSizePlugin } from './lib/vite-log-chunk-size.ts'
 
 const env = loadEnv('production', process.cwd(), 'PUBLIC_')
 
-const base = env.PUBLIC_BASE_PATH || ''
-
 const CSS_FILE_RE = /\.css$/
 
 const getAutoImportPlugin = (dts: string | false = false) =>
@@ -107,7 +105,6 @@ export default defineConfig(async ({ command, isPreview }): Promise<UserConfig> 
 				},
 				paths: {
 					relative: false,
-					base,
 				},
 				outDir: './.generated/svelte-kit',
 				adapter: adapter({
