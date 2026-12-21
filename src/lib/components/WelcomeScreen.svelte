@@ -22,6 +22,7 @@
 			}
 		} catch (error) {
 			console.warn('Could not read welcome preferences from browser storage.', error)
+			isVisible = true
 		}
 	})
 
