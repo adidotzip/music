@@ -46,6 +46,7 @@
 				title: player.activeTrack.name,
 				artist: player.activeTrack.artists?.join(', ') || 'Unknown artist',
 				album: player.activeTrack.album || undefined,
+				artworkUrl: player.artworkSrc,
 				durationSeconds: player.duration,
 				positionSeconds: player.currentTime,
 				playing: player.playing,
