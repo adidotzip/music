@@ -20,6 +20,8 @@
 	import DirectoriesList from './components/DirectoriesList.svelte'
 	import InstallAppBanner from './components/InstallAppBanner.svelte'
 	import MissingFsApiBanner from './components/MissingFsApiBanner.svelte'
+	import { isDesktopApp } from '#lib/discovery/innertube.ts'
+	import { clearDiscordPresence } from '#lib/discovery/discord-presence.ts'
 	import SettingsListItem from './components/SettingsListItem.svelte'
 	import SettingsSelectListItem from './components/SettingsSelectListItem.svelte'
 	import SettingsSwitchListItem from './components/SettingsSwitchListItem.svelte'
@@ -31,6 +33,14 @@
 	const mainStore = useMainStore()
 	const player = usePlayer()
 	const dialogs = useDialogsStore()
+	const desktopApp = browser && isDesktopApp()
+	let discordPresenceEnabled = $state(browser ? localStorage.getItem('adi-music-discord-rpc') !== 'false' : true)
+
+	$effect(() => {
+		if (!browser || !desktopApp) return
+		localStorage.setItem('adi-music-discord-rpc', String(discordPresenceEnabled))
+		if (!discordPresenceEnabled) void clearDiscordPresence().catch(() => {})
+	})
 
 	const directories = $derived(data.directoriesQuery.value)
 
@@ -169,6 +179,15 @@
 
 	<section class="card settings-max-width mx-auto mt-6 w-full text-body-lg">
 		{@render heading(m.player())}
+
+		{#if desktopApp}
+			<SettingsSwitchListItem
+				title="Discord Rich Presence"
+				description="Show the track you are listening to on your Discord profile. Requires Discord desktop to be running."
+				bind:checked={discordPresenceEnabled}
+				bottomDivider
+			/>
+		{/if}
 
 		<SettingsListItem title={m.equalizerTitle()} columnInCompactLayout bottomDivider>
 			{#snippet afterTitle()}
