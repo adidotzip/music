@@ -83,6 +83,7 @@ pub fn run() {
     tauri::Builder::default()
         .manage(discord::DiscordPresence::new())
         .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_updater::Builder::new().build())
         .invoke_handler(tauri::generate_handler![
             innertube_search,
             innertube_player,
@@ -95,7 +96,17 @@ pub fn run() {
             discord::discord_presence_clear
         ])
         .setup(|app| {
-            let _ = app.handle();
+            let handle = app.handle().clone();
+            tauri::async_runtime::spawn(async move {
+                use tauri_plugin_updater::UpdaterExt;
+                if let Ok(updater) = handle.updater() {
+                    if let Ok(Some(update)) = updater.check().await {
+                        if update.download_and_install(|_, _| {}, || {}).await.is_ok() {
+                            handle.restart();
+                        }
+                    }
+                }
+            });
             Ok(())
         })
         .run(tauri::generate_context!())
