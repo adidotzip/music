@@ -6,7 +6,6 @@ on:
       - main
     paths:
       - "release-metadata.json"
-  workflow_dispatch:
 
 permissions:
   contents: write
