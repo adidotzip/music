@@ -231,15 +231,15 @@
 					aria-label="Player views"
 					class="player-view-tabs w-auto max-w-[calc(100vw-5rem)] rounded-full p-1 backdrop-blur-2xl"
 				>
-					<NophButton variant="tonal" value="queue" size="s" onclick={() => {
+					<NophButton value="queue" size="s" onclick={() => {
 						isLyricsTabOpen = false
 						void goto(resolve('player/queue'), { replace: true })
 					}}>{m.queue()}</NophButton>
-					<NophButton variant="tonal" value="history" size="s" onclick={() => {
+					<NophButton value="history" size="s" onclick={() => {
 						isLyricsTabOpen = false
 						void goto(resolve('player/history'), { replace: true })
 					}}>{m.playerHistory()}</NophButton>
-					<NophButton variant="tonal" value="lyrics" size="s" onclick={() => {
+					<NophButton value="lyrics" size="s" onclick={() => {
 						isLyricsTabOpen = true
 					}}>{m.playerLyrics()}</NophButton>
 				</ButtonGroup>
@@ -300,7 +300,7 @@
 		box-shadow: none;
 	}
 
-	.player-view-tabs :global(button) {
+	.player-view-tabs :global(button),\n\t.player-view-tabs :global(button[data-variant]),\n\t.player-view-tabs :global([role='radio']) {
 		background: transparent !important;
 		color: var(--color-onSurfaceVariant) !important;
 		border-color: transparent !important;
@@ -308,7 +308,7 @@
 	}
 
 	.player-view-tabs :global(button[aria-pressed='true']),\n\t.player-view-tabs :global(button[data-selected='true']),\n\t.player-view-tabs :global(button[data-state='on']) {
-		background: color-mix(in srgb, var(--color-secondaryContainer) 72%, transparent) !important;
+		background: color-mix(in srgb, var(--color-secondaryContainer) 72%, transparent) !important;\n\t\tbackground-color: color-mix(in srgb, var(--color-secondaryContainer) 72%, transparent) !important;
 		color: var(--color-onSecondaryContainer) !important;
 	}
 
