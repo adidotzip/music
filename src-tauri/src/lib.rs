@@ -6,11 +6,18 @@ use std::path::PathBuf;
 use tauri_plugin_dialog::DialogExt;
 use tokio::io::AsyncWriteExt;
 
+struct YoutubeEmbedPort(u16);
+
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 struct DownloadResult {
     path: String,
     bytes: u64,
+}
+
+#[tauri::command]
+fn youtube_embed_url(port: tauri::State<'_, YoutubeEmbedPort>) -> String {
+    format!("http://localhost:{}/youtube-player.html", port.0)
 }
 
 #[tauri::command]
@@ -80,11 +87,16 @@ async fn download_track(app: tauri::AppHandle, video_id: String, title: String, 
 }
 
 pub fn run() {
+    let youtube_port = portpicker::pick_unused_port().expect("Could not reserve a local port for YouTube playback");
+
     tauri::Builder::default()
+        .plugin(tauri_plugin_localhost::Builder::new(youtube_port).host("127.0.0.1").build())
+        .manage(YoutubeEmbedPort(youtube_port))
         .manage(discord::DiscordPresence::new())
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
         .invoke_handler(tauri::generate_handler![
+            youtube_embed_url,
             innertube_search,
             innertube_player,
             innertube_browse,
