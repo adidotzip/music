@@ -27,11 +27,36 @@
 		setupDirectoriesPermissionPrompt,
 	} from './layout/setup-directories-permission-prompt.svelte.ts'
 	import { setupTheme } from './layout/setup-theme.svelte.ts'
+	import { clearDiscordPresence, isDiscordPresenceEnabled, updateDiscordPresence } from '#lib/discovery/discord-presence.ts'
+	import { isDesktopApp } from '#lib/discovery/innertube.ts'
 
 	// These context are in different files from their implementation
 	// to allow better trees shaking and inlining
 	const player = setPlayerStoreContext(new PlayerStore())
 	const dialogs = setDialogsStoreContext(new DialogsStore())
+
+	$effect(() => {
+		const track = player.activeTrack
+		const playing = player.playing
+		const positionSeconds = Math.floor(player.currentTime / 15) * 15
+		const durationSeconds = player.duration
+		page.url.pathname
+
+		if (!browser || !isDesktopApp()) return
+		if (!isDiscordPresenceEnabled() || !track) {
+			void clearDiscordPresence().catch(() => {})
+			return
+		}
+
+		void updateDiscordPresence({
+			title: track.name,
+			artist: track.artists?.join(', ') || 'Unknown artist',
+			album: track.album || undefined,
+			durationSeconds,
+			positionSeconds,
+			playing,
+		}).catch(() => {})
+	})
 
 	$effect(() => () => {
 		// Cleanup
