@@ -96,7 +96,7 @@ export class YouTubeAudioEngine implements AudioEngineImpl {
 			left: '-10000px',
 			top: '0',
 			width: '200px',
-			height: '113px',
+			height: '200px',
 			pointerEvents: 'none',
 		})
 		document.body.append(this.#host)
@@ -109,6 +109,13 @@ export class YouTubeAudioEngine implements AudioEngineImpl {
 		const api = await loadYouTubeApi()
 		signal.throwIfAborted()
 		await new Promise<void>((resolve, reject) => {
+			const abort = () => reject(new DOMException('Playback was cancelled.', 'AbortError'))
+			signal.addEventListener('abort', abort, { once: true })
+			const ready = () => {
+				signal.removeEventListener('abort', abort)
+				this.#buffering = false
+				resolve()
+			}
 			this.#player = new api.Player(this.#host, {
 				videoId,
 				playerVars: {
@@ -119,10 +126,7 @@ export class YouTubeAudioEngine implements AudioEngineImpl {
 						rel: 0,
 					},
 				events: {
-					onReady: () => {
-						this.#buffering = false
-						resolve()
-					},
+					onReady: ready,
 					onStateChange: ({ data }) => {
 						this.#buffering = data === 3
 						if (data === 0) {
@@ -132,6 +136,7 @@ export class YouTubeAudioEngine implements AudioEngineImpl {
 						if (data === 1) this.#ended = false
 					},
 					onError: () => {
+						signal.removeEventListener('abort', abort)
 						this.#buffering = false
 						this.onError?.()
 						reject(new Error('YouTube could not play this video.'))
