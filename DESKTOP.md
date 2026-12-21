@@ -16,6 +16,8 @@ Build a macOS or Windows installer with:
 pnpm tauri:build
 ```
 
+Desktop app icons are generated from the layered artwork in `ios icons/music.icon/Assets` during both local Tauri runs and CI builds. The generator produces macOS `.icns`, Windows `.ico`, and PNG variants, so the same visual identity is used across platforms.
+
 The desktop app uses Tauri 2 and a native Rust InnerTube client. It reads the current YouTube Music web client configuration at runtime instead of relying on a hard-coded API key or client version.
 
 ## Discord Rich Presence
