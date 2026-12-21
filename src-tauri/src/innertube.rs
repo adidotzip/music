@@ -1,0 +1,205 @@
+use reqwest::header::{HeaderMap, HeaderValue, ACCEPT, CONTENT_TYPE, USER_AGENT};
+use serde::Serialize;
+use serde_json::{json, Value};
+use std::time::Duration;
+
+pub const USER_AGENT: &str = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
+const HOME: &str = "https://music.youtube.com/";
+const API: &str = "https://music.youtube.com/youtubei/v1";
+
+#[derive(Clone, Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct MusicItem {
+    pub video_id: String,
+    pub title: String,
+    pub artist: String,
+    pub album: String,
+    pub duration: String,
+    pub thumbnail: String,
+    pub browse_id: Option<String>,
+}
+
+#[derive(Clone, Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PlayerInfo {
+    pub video_id: String,
+    pub title: String,
+    pub duration_seconds: u64,
+    pub audio_url: Option<String>,
+    pub mime_type: Option<String>,
+}
+
+#[derive(Clone)]
+struct ClientConfig {
+    key: String,
+    version: String,
+    visitor_data: Option<String>,
+}
+
+fn client() -> reqwest::Client {
+    reqwest::Client::builder()
+        .user_agent(USER_AGENT)
+        .timeout(Duration::from_secs(25))
+        .build()
+        .expect("valid HTTP client")
+}
+
+async fn config() -> Result<ClientConfig, String> {
+    let html = client().get(HOME).header("Accept-Language", "en-US,en;q=0.9").send().await
+        .map_err(|e| format!("Could not load YouTube Music client config: {e}"))?
+        .error_for_status().map_err(|e| e.to_string())?
+        .text().await.map_err(|e| e.to_string())?;
+    let key = extract_string(&html, "INNERTUBE_API_KEY").ok_or("YouTube Music did not expose its InnerTube API key.")?;
+    let version = extract_string(&html, "INNERTUBE_CLIENT_VERSION").ok_or("YouTube Music did not expose its client version.")?;
+    let visitor_data = extract_string(&html, "VISITOR_DATA");
+    Ok(ClientConfig { key, version, visitor_data })
+}
+
+fn extract_string(source: &str, key: &str) -> Option<String> {
+    let needle = format!("\"{key}\":\"");
+    let start = source.find(&needle)? + needle.len();
+    let tail = &source[start..];
+    let end = tail.find('"')?;
+    Some(tail[..end].to_string())
+}
+
+fn context(cfg: &ClientConfig) -> Value {
+    let mut client = json!({
+        "clientName": "WEB_REMIX",
+        "clientVersion": cfg.version,
+        "hl": "en",
+        "gl": "US"
+    });
+    if let Some(visitor) = &cfg.visitor_data {
+        client["visitorData"] = json!(visitor);
+    }
+    json!({ "client": client })
+}
+
+async fn post(endpoint: &str, body: Value) -> Result<Value, String> {
+    let cfg = config().await?;
+    let url = format!("{API}/{endpoint}?key={}&prettyPrint=false", cfg.key);
+    let mut headers = HeaderMap::new();
+    headers.insert(CONTENT_TYPE, HeaderValue::from_static("application/json"));
+    headers.insert(ACCEPT, HeaderValue::from_static("*/*"));
+    headers.insert(USER_AGENT, HeaderValue::from_static(USER_AGENT));
+    headers.insert("x-origin", HeaderValue::from_static("https://music.youtube.com"));
+    headers.insert("referer", HeaderValue::from_static(HOME));
+    headers.insert("x-youtube-client-name", HeaderValue::from_static("67"));
+    headers.insert("x-youtube-client-version", HeaderValue::from_str(&cfg.version).map_err(|e| e.to_string())?);
+    let response = client().post(url).headers(headers).json(&body).send().await
+        .map_err(|e| format!("InnerTube {endpoint} request failed: {e}"))?;
+    let status = response.status();
+    let value: Value = response.json().await.map_err(|e| format!("InnerTube returned invalid JSON: {e}"))?;
+    if !status.is_success() {
+        let reason = value.pointer("/error/message").and_then(Value::as_str).unwrap_or("request rejected");
+        return Err(format!("InnerTube {endpoint} returned HTTP {status}: {reason}"));
+    }
+    Ok(value)
+}
+
+fn walk<'a>(value: &'a Value, key: &str, output: &mut Vec<&'a Value>) {
+    match value {
+        Value::Object(map) => {
+            if let Some(found) = map.get(key) { output.push(found); }
+            for child in map.values() { walk(child, key, output); }
+        }
+        Value::Array(items) => for child in items { walk(child, key, output); },
+        _ => {}
+    }
+}
+
+fn runs_text(value: &Value) -> String {
+    value.get("runs").and_then(Value::as_array)
+        .map(|runs| runs.iter().filter_map(|run| run.get("text").and_then(Value::as_str)).collect::<Vec<_>>().join(""))
+        .or_else(|| value.get("simpleText").and_then(Value::as_str).map(str::to_string))
+        .unwrap_or_default()
+}
+
+fn parse_item(renderer: &Value) -> Option<MusicItem> {
+    let columns = renderer.get("flexColumns")?.as_array()?;
+    let title = runs_text(columns.first()?.pointer("/musicResponsiveListItemFlexColumnRenderer/text")?);
+    if title.is_empty() { return None; }
+    let video_id = renderer.pointer("/playlistItemData/videoId").and_then(Value::as_str)
+        .or_else(|| renderer.pointer("/navigationEndpoint/watchEndpoint/videoId").and_then(Value::as_str))
+        .or_else(|| renderer.pointer("/overlay/musicItemThumbnailOverlayRenderer/content/musicPlayButtonRenderer/playNavigationEndpoint/watchEndpoint/videoId").and_then(Value::as_str))?;
+    let metadata = columns.get(1).map(|column| runs_text(&column["musicResponsiveListItemFlexColumnRenderer"]["text"])).unwrap_or_default();
+    let parts: Vec<&str> = metadata.split(" • ").collect();
+    let artist = parts.first().copied().unwrap_or("Unknown artist").to_string();
+    let album = parts.get(1).copied().unwrap_or("Single").to_string();
+    let duration = renderer.get("fixedColumns").and_then(Value::as_array)
+        .and_then(|v| v.first()).map(|v| runs_text(&v["musicResponsiveListItemFixedColumnRenderer"]["text"])).unwrap_or_default();
+    let mut thumbnails = Vec::new();
+    walk(renderer, "thumbnails", &mut thumbnails);
+    let thumbnail = thumbnails.iter().filter_map(|v| v.as_array()).flat_map(|v| v.iter())
+        .filter_map(|v| v.get("url").and_then(Value::as_str)).last().unwrap_or("").to_string();
+    let browse_id = renderer.pointer("/navigationEndpoint/browseEndpoint/browseId").and_then(Value::as_str).map(str::to_string);
+    Some(MusicItem { video_id: video_id.to_string(), title, artist, album, duration, thumbnail, browse_id })
+}
+
+pub async fn search(query: &str) -> Result<Vec<MusicItem>, String> {
+    let query = query.trim();
+    if query.is_empty() { return Ok(Vec::new()); }
+    let cfg = config().await?;
+    let response = post("search", json!({
+        "context": context(&cfg),
+        "query": query,
+        "params": "EgWKAQIIAWoKEAkQBRAKEAMQBA%3D%3D"
+    })).await?;
+    let mut renderers = Vec::new();
+    walk(&response, "musicResponsiveListItemRenderer", &mut renderers);
+    let mut items = Vec::new();
+    for renderer in renderers {
+        if let Some(item) = parse_item(renderer) {
+            if !items.iter().any(|existing: &MusicItem| existing.video_id == item.video_id) {
+                items.push(item);
+            }
+        }
+    }
+    Ok(items)
+}
+
+pub async fn player(video_id: &str) -> Result<PlayerInfo, String> {
+    let cfg = config().await?;
+    let response = post("player", json!({
+        "context": context(&cfg),
+        "videoId": video_id,
+        "contentCheckOk": true,
+        "racyCheckOk": true
+    })).await?;
+    let status = response.pointer("/playabilityStatus/status").and_then(Value::as_str).unwrap_or("UNKNOWN");
+    if status != "OK" {
+        let reason = response.pointer("/playabilityStatus/reason").and_then(Value::as_str).unwrap_or(status);
+        return Err(format!("YouTube Music cannot play this track: {reason}"));
+    }
+    let formats = response.pointer("/streamingData/adaptiveFormats").and_then(Value::as_array).cloned().unwrap_or_default();
+    let format = formats.iter().filter(|format| {
+        let mime = format.get("mimeType").and_then(Value::as_str).unwrap_or("");
+        mime.starts_with("audio/") && format.get("url").and_then(Value::as_str).is_some()
+    }).max_by_key(|format| format.get("bitrate").and_then(Value::as_u64).unwrap_or(0));
+    let audio_url = format.and_then(|f| f.get("url").and_then(Value::as_str).map(str::to_string));
+    let mime_type = format.and_then(|f| f.get("mimeType").and_then(Value::as_str).map(str::to_string));
+    let duration_seconds = response.pointer("/videoDetails/lengthSeconds").and_then(Value::as_str).and_then(|s| s.parse().ok()).unwrap_or(0);
+    let title = response.pointer("/videoDetails/title").and_then(Value::as_str).unwrap_or("").to_string();
+    Ok(PlayerInfo { video_id: video_id.to_string(), title, duration_seconds, audio_url, mime_type })
+}
+
+pub async fn browse(browse_id: &str) -> Result<Value, String> {
+    let cfg = config().await?;
+    post("browse", json!({ "context": context(&cfg), "browseId": browse_id })).await
+}
+
+pub async fn next(video_id: &str) -> Result<Value, String> {
+    let cfg = config().await?;
+    post("next", json!({ "context": context(&cfg), "videoId": video_id })).await
+}
+
+pub async fn lyrics(video_id: &str) -> Result<Value, String> {
+    let cfg = config().await?;
+    let response = post("next", json!({ "context": context(&cfg), "videoId": video_id })).await?;
+    let mut endpoints = Vec::new();
+    walk(&response, "browseEndpoint", &mut endpoints);
+    let browse_id = endpoints.iter().find_map(|endpoint| endpoint.get("browseId").and_then(Value::as_str)
+        .filter(|id| id.starts_with("MPLYt_")).map(str::to_string));
+    if let Some(id) = browse_id { browse(&id).await } else { Err("YouTube Music has no lyrics page for this track.".into()) }
+}
