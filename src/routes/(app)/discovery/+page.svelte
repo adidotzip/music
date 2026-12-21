@@ -56,36 +56,47 @@
 
 	const normalize = (value: string) => value.toLowerCase().replace(/\(.*?\)|\[.*?\]/g, '').replace(/[^a-z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim()
 
-	type YouTubeMusicResult = {
-		id: string
+	type YouTubeVideo = {
+		type?: string
 		videoId: string
 		title: string
-		artists: { name: string; id: string | null }[]
-		artwork: string | null
-		duration: number | null
+		author: string
+		lengthSeconds?: number
+		videoThumbnails?: { url: string }[]
 	}
 
 	const fetchSongs = async (term: string): Promise<Song[]> => {
-		const params = new URLSearchParams({ q: term })
-		const response = await fetch(`https://ytmusic.adidotzip.me/search?${params}`, {
-			headers: { Accept: 'application/json' },
-			signal: AbortSignal.timeout(15000),
-		})
-		if (!response.ok) throw new Error('YouTube Music search is unavailable right now.')
-		const data = await response.json() as { results?: YouTubeMusicResult[] }
-		return (data.results || [])
-			.filter((item) => item.videoId && item.title)
-			.map((item): Song => ({
-				trackId: item.videoId || item.id,
-				title: item.title,
-				artist: item.artists.map((artist) => artist.name).join(', ') || 'Unknown artist',
-				album: 'Single',
-				artwork: item.artwork || '',
-				duration: typeof item.duration === 'number' ? item.duration * 1000 : 0,
-				genre: 'Music',
-				year: '',
-				youtubeVideoId: item.videoId || item.id,
-			}))
+		const params = new URLSearchParams({ q: term, type: 'video', page: '1', sort: 'relevance' })
+		let lastError: unknown
+
+		for (const instance of YOUTUBE_INSTANCES) {
+			try {
+				const response = await fetch(`${instance}/api/v1/search?${params}`, {
+					headers: { Accept: 'application/json' },
+					signal: AbortSignal.timeout(9000),
+				})
+				if (!response.ok) throw new Error(`YouTube search returned ${response.status}`)
+				const results = await response.json() as YouTubeVideo[]
+				return results
+					.filter((item) => item.type === 'video' && item.videoId && item.title)
+					.map((item): Song => ({
+						trackId: item.videoId,
+						title: item.title,
+						artist: item.author || 'Unknown artist',
+						album: 'Single',
+						artwork: item.videoThumbnails?.at(-1)?.url || '',
+						duration: typeof item.lengthSeconds === 'number' ? item.lengthSeconds * 1000 : 0,
+						genre: 'Music',
+						year: '',
+						youtubeVideoId: item.videoId,
+					}))
+			} catch (cause) {
+				lastError = cause
+			}
+		}
+
+		if (lastError instanceof Error) throw new Error(`YouTube Music search is unavailable: ${lastError.message}`)
+		throw new Error('YouTube Music search is unavailable right now.')
 	}
 
 	const findPlayableYouTubeAudio = async (song: Song) => {
