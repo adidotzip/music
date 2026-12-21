@@ -1,6 +1,8 @@
 import { assign } from '#lib/helpers/utils/assign.ts'
 import type { MenuAlignment, MenuPosition } from './types.ts'
 
+const viewportPadding = 8
+
 export const getMeasurementsFromAnchor = (
 	menuRect: DOMRect,
 	anchor: Element,
@@ -14,22 +16,15 @@ export const getMeasurementsFromAnchor = (
 	const { horizontal: horizontalAlign = 'left', vertical: verticalAlign = 'top' } = align || {}
 
 	const anchorRect = anchor.getBoundingClientRect()
-	const { top: aTop, left: aLeft } = anchorRect
+	const top = verticalAlign === 'top' ? anchorRect.top : anchorRect.bottom - menuRect.height
+	const left = horizontalAlign === 'left' ? anchorRect.left : anchorRect.right - menuRect.width
 
-	const top = verticalAlign === 'top' ? aTop : anchorRect.bottom - menuRect.height
-	const left = horizontalAlign === 'left' ? aLeft : anchorRect.right - menuRect.width
-
-	const originY = Math.abs(aTop - top + anchorRect.height / 2)
-	const originX = Math.abs(aLeft - left + anchorRect.width / 2)
-
-	const position = {
+	return {
 		top,
 		left,
-		originY,
-		originX,
+		originY: Math.abs(anchorRect.top - top + anchorRect.height / 2),
+		originX: Math.abs(anchorRect.left - left + anchorRect.width / 2),
 	}
-
-	return position
 }
 
 interface MenuPositioning extends MenuPosition {
@@ -40,13 +35,20 @@ interface MenuPositioning extends MenuPosition {
 }
 
 export const positionMenu = (menuEl: HTMLElement, pos: MenuPositioning): void => {
-	// Menu can't be placed outside of window bounds.
-	const top = Math.min(pos.top, window.innerHeight - pos.height)
-	const left = Math.min(pos.left, window.innerWidth - pos.width)
+	const maxWidth = Math.max(0, window.innerWidth - viewportPadding * 2)
+	const maxHeight = Math.max(0, window.innerHeight - viewportPadding * 2)
+	const width = Math.min(pos.width, maxWidth)
+	const height = Math.min(pos.height, maxHeight)
+	const top = Math.max(viewportPadding, Math.min(pos.top, window.innerHeight - height - viewportPadding))
+	const left = Math.max(viewportPadding, Math.min(pos.left, window.innerWidth - width - viewportPadding))
 
 	assign(menuEl.style, {
 		top: `${top}px`,
 		left: `${left}px`,
+		maxWidth: `${maxWidth}px`,
+		maxHeight: `${maxHeight}px`,
+		overflowY: 'auto',
+		boxSizing: 'border-box',
 		transformOrigin: `${pos.originX || 0}px ${pos.originY || 0}px`,
 	})
 }
