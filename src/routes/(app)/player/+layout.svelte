@@ -2,6 +2,7 @@
 	import { goto } from '$app/navigation'
 	import { resolve } from '$app/paths'
 	import { page } from '$app/state'
+	import { sharedAxisTransition } from 'm3-svelte'
 	import BackButton from '#lib/components/BackButton.svelte'
 	import Button from '#lib/components/Button.svelte'
 	import Header from '#lib/components/Header.svelte'
@@ -174,13 +175,21 @@
 			>
 				<Button kind={isAudioControlsOpen ? 'toned' : 'toned-low'} onclick={toggleAudioControls}>
 					{#if isAudioControlsOpen}
-						<Icon type="musicNote" />
-
-						{m.playerPlaybackControls()}
+						<span
+							class="inline-flex items-center gap-1"
+							transition:sharedAxisTransition={{ direction: 'Y', rightSeam: false }}
+						>
+							<Icon type="musicNote" />
+							{m.playerPlaybackControls()}
+						</span>
 					{:else}
-						<Icon type="volumeHigh" />
-
-						{m.playerAudio()}
+						<span
+							class="inline-flex items-center gap-1"
+							transition:sharedAxisTransition={{ direction: 'Y', rightSeam: true }}
+						>
+							<Icon type="volumeHigh" />
+							{m.playerAudio()}
+						</span>
 					{/if}
 				</Button>
 
