@@ -16,7 +16,7 @@
 	import Timeline from '#lib/components/player/Timeline.svelte'
 	import ScrollContainer from '#lib/components/ScrollContainer.svelte'
 	import Slider from '#lib/components/Slider.svelte'
-	import Tabs from '#lib/components/Tabs.svelte'
+	import { Button, ButtonGroup } from 'noph-ui'
 	import { initPageQueries } from '#lib/db/query/page-query.svelte.js'
 	import { formatArtists, getItemLanguage } from '#lib/helpers/utils/text.ts'
 	import { clearPlayHistory } from '#lib/library/play-history-actions.js'
@@ -34,6 +34,11 @@
 	const activeTrack = $derived(player.activeTrack)
 	let isAudioControlsOpen = $state(false)
 	let isLyricsTabOpen = $state(true)
+	let activePlayerTab = $state('lyrics')
+
+	$effect(() => {
+		activePlayerTab = isLyricsTabOpen ? 'lyrics' : isSelectedTabQueue ? 'queue' : 'history'
+	})
 
 	const isSelectedTabQueue = $derived(
 		page.route.id === '/(app)/player' || page.route.id === '/(app)/player/queue',
@@ -218,24 +223,26 @@
 			]}
 		>
 			<div class="absolute inset-0 m-auto size-max">
-				<Tabs
-					selectedIndex={isLyricsTabOpen ? 2 : isSelectedTabQueue ? 0 : 1}
-					items={[
-						{ id: 'queue', text: m.queue() },
-						{ id: 'history', text: m.playerHistory() },
-						{ id: 'lyrics', text: m.playerLyrics() },
-					]}
-					onchange={(item) => {
-						isLyricsTabOpen = item.id === 'lyrics'
-						if (item.id !== 'lyrics') {
-							void goto(resolve(`player/${item.id}`), { replace: true })
-						}
-					}}
+				<ButtonGroup
+					variant="connected"
+					selection="single"
+					required
+					bind:value={activePlayerTab}
+					aria-label="Player views"
+					class="w-auto max-w-[calc(100vw-8rem)]"
 				>
-					{#snippet text(item)}
-						{item.text}
-					{/snippet}
-				</Tabs>
+					<Button variant="tonal" value="queue" size="s" onclick={() => {
+						isLyricsTabOpen = false
+						void goto(resolve('player/queue'), { replace: true })
+					}}>{m.queue()}</Button>
+					<Button variant="tonal" value="history" size="s" onclick={() => {
+						isLyricsTabOpen = false
+						void goto(resolve('player/history'), { replace: true })
+					}}>{m.playerHistory()}</Button>
+					<Button variant="tonal" value="lyrics" size="s" onclick={() => {
+						isLyricsTabOpen = true
+					}}>{m.playerLyrics()}</Button>
+				</ButtonGroup>
 			</div>
 
 			{#if !isSelectedTabQueue}
