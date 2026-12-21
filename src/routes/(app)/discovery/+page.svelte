@@ -57,58 +57,85 @@
 
 	const normalize = (value: string) => value
 		.toLowerCase()
-		.replace(/\b(official audio|official video|lyrics video|lyric video|lyrics|visualizer|audio|video|hd)\b/g, ' ')
+		.replace(/\\b(official audio|official video|lyrics video|lyric video|lyrics|visualizer|audio|video|hd|4k)\\b/g, ' ')
 		.replace(/[^a-z0-9 ]/g, ' ')
-		.replace(/\s+/g, ' ')
+		.replace(/\\s+/g, ' ')
 		.trim()
 
-	const normalizeArtist = (value: string) => normalize(value.replace(/\s+-\s+(topic|vevo)$/i, ''))
+	const normalizeArtist = (value: string) => normalize(value.replace(/\\s+-\\s+(topic|vevo)$/i, ''))
 
-	const matchesExactSearch = (item: YouTubeVideo, term: string) => {
-		const separator = term.lastIndexOf(' - ')
-		const expectedTitle = normalize(separator >= 0 ? term.slice(0, separator) : term)
-		const expectedArtist = separator >= 0 ? normalizeArtist(term.slice(separator + 3)) : ''
-		const actualTitle = normalize(item.title)
-		const actualArtist = normalizeArtist(item.author || '')
-		return actualTitle === expectedTitle && (!expectedArtist || actualArtist === expectedArtist)
+	type ITunesTrack = {
+		trackId: number
+		trackName: string
+		artistName: string
+		collectionName?: string
+		artworkUrl100?: string
+		trackTimeMillis?: number
+		releaseDate?: string
+		primaryGenreName?: string
+		trackViewUrl?: string
 	}
 
 	const fetchSongs = async (term: string): Promise<Song[]> => {
-		const params = new URLSearchParams({ q: term, type: 'video', page: '1', sort: 'relevance' })
-		let lastError: unknown
-		let receivedResults = false
+		const params = new URLSearchParams({ term, entity: 'song', limit: '50', country: 'US' })
+		const response = await fetch(`https://itunes.apple.com/search?${params}`, {
+			headers: { Accept: 'application/json' },
+			signal: AbortSignal.timeout(12000),
+		})
+		if (!response.ok) throw new Error(`Apple Music metadata search returned ${response.status}`)
+		const data = await response.json() as { results?: ITunesTrack[] }
+		const separator = term.lastIndexOf(' - ')
+		const expectedTitle = separator >= 0 ? normalize(term.slice(0, separator)) : ''
+		const expectedArtist = separator >= 0 ? normalizeArtist(term.slice(separator + 3)) : ''
+		const tracks = (data.results || []).filter((track) => {
+			if (!track.trackName || !track.artistName) return false
+			if (expectedTitle && normalize(track.trackName) !== expectedTitle) return false
+			if (expectedArtist && normalizeArtist(track.artistName) !== expectedArtist) return false
+			if (!expectedTitle && normalizeArtist(track.artistName) !== normalizeArtist(term)) return false
+			return true
+		})
+		if (!tracks.length) return []
 
+		const youtubeParams = new URLSearchParams({ q: term, type: 'video', page: '1', sort: 'relevance' })
+		let videos: YouTubeVideo[] = []
+		let lastError: unknown
 		for (const instance of YOUTUBE_INSTANCES) {
 			try {
-				const response = await fetch(`${instance}/api/v1/search?${params}`, {
+				const youtubeResponse = await fetch(`${instance}/api/v1/search?${youtubeParams}`, {
 					headers: { Accept: 'application/json' },
 					signal: AbortSignal.timeout(9000),
 				})
-				if (!response.ok) throw new Error(`YouTube search returned ${response.status}`)
-				const results = await response.json() as YouTubeVideo[]
-				receivedResults = true
-				const exactMatches = results
-					.filter((item) => item.type === 'video' && item.videoId && item.title && matchesExactSearch(item, term))
-					.map((item): Song => ({
-						trackId: item.videoId,
-						title: item.title,
-						artist: item.author || 'Unknown artist',
-						album: 'Single',
-						artwork: item.videoThumbnails?.at(-1)?.url || '',
-						duration: typeof item.lengthSeconds === 'number' ? item.lengthSeconds * 1000 : 0,
-						genre: 'Music',
-						year: '',
-						youtubeVideoId: item.videoId,
-					}))
-				if (exactMatches.length) return exactMatches
+				if (!youtubeResponse.ok) throw new Error(`YouTube search returned ${youtubeResponse.status}`)
+				videos = await youtubeResponse.json() as YouTubeVideo[]
+				if (videos.length) break
 			} catch (cause) {
 				lastError = cause
 			}
 		}
 
-		if (receivedResults) return []
-		if (lastError instanceof Error) throw new Error(`YouTube Music search is unavailable: ${lastError.message}`)
-		throw new Error('YouTube Music search is unavailable right now.')
+		return tracks.flatMap((track): Song[] => {
+			const title = normalize(track.trackName)
+			const artist = normalizeArtist(track.artistName)
+			const match = videos.find((video) =>
+				video.type === 'video'
+				&& Boolean(video.videoId)
+				&& normalize(video.title) === title
+				&& normalizeArtist(video.author || '') === artist
+			)
+			if (!match) return []
+			return [{
+				trackId: String(track.trackId),
+				title: track.trackName,
+				artist: track.artistName,
+				album: track.collectionName || 'Single',
+				artwork: (track.artworkUrl100 || '').replace('100x100bb', '600x600bb'),
+				duration: track.trackTimeMillis || (match.lengthSeconds || 0) * 1000,
+				genre: track.primaryGenreName || 'Music',
+				year: track.releaseDate ? track.releaseDate.slice(0, 4) : '',
+				trackUrl: track.trackViewUrl,
+				youtubeVideoId: match.videoId,
+			}]
+		})
 	}
 
 	const findPlayableYouTubeAudio = async (song: Song) => {
@@ -241,15 +268,15 @@
 		resolvingVideo = true
 		error = ''
 		try {
-			const audio = await findPlayableYouTubeAudio(song)
-			player.playExternalTrack({
+			if (!song.youtubeVideoId) throw new Error('No exact YouTube audio match was found for this track.')
+			player.playYouTubeTrack({
+				videoId: song.youtubeVideoId,
 				name: song.title,
 				artist: song.artist,
 				album: song.album,
 				artwork: song.artwork,
-				duration: audio.video.lengthSeconds || song.duration / 1000,
+				duration: song.duration / 1000,
 				genre: song.genre,
-				streamUrl: audio.url,
 			})
 		} catch (cause) {
 			error = cause instanceof Error ? cause.message : 'Could not play this song on YouTube.'
@@ -378,7 +405,7 @@
 	</section>
 
 	<p class="mt-8 border-t border-outlineVariant/40 pt-4 text-body-sm text-onSurfaceVariant">
-		YouTube Music supplies song details and artwork. Playback uses the YouTube player inside Adi Music. Save to library when you want an offline copy.
+		Apple iTunes supplies track metadata and artwork. Playback uses the exact matching YouTube recording. Save to library when you want an offline copy.
 	</p>
 </main>
 
