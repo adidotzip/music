@@ -262,8 +262,11 @@
 		overscroll-behavior: contain;
 	}
 
-	dialog > [data-dialog-content] {\n\t\tmin-height: 0;\n\t\tmax-height: 100%;\n\t\toverflow-y: auto;\n\t\toverscroll-behavior: contain;\n\t}\n\n\tdialog::backdrop {
-		background: rgba(0, 0, 0, 0.22);
-		backdrop-filter: blur(4px);
+	dialog > [data-dialog-content] {
+		min-height: 0;
+		max-height: 100%;
+		overflow-y: auto;
+		overscroll-behavior: contain;
 	}
-</style>
+
+	dialog::backdrop {
