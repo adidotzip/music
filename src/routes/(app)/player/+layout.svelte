@@ -231,15 +231,15 @@
 					aria-label="Player views"
 					class="player-view-tabs w-auto max-w-[calc(100vw-5rem)] rounded-full p-1 backdrop-blur-2xl"
 				>
-					<NophButton variant="tonal" value="queue" size="s" class:active={activePlayerTab === 'queue'} onclick={() => {
+					<NophButton variant="tonal" value="queue" size="s" onclick={() => {
 						isLyricsTabOpen = false
 						void goto(resolve('player/queue'), { replace: true })
 					}}>{m.queue()}</NophButton>
-					<NophButton variant="tonal" value="history" size="s" class:active={activePlayerTab === 'history'} onclick={() => {
+					<NophButton variant="tonal" value="history" size="s" onclick={() => {
 						isLyricsTabOpen = false
 						void goto(resolve('player/history'), { replace: true })
 					}}>{m.playerHistory()}</NophButton>
-					<NophButton variant="tonal" value="lyrics" size="s" class:active={activePlayerTab === 'lyrics'} onclick={() => {
+					<NophButton variant="tonal" value="lyrics" size="s" onclick={() => {
 						isLyricsTabOpen = true
 					}}>{m.playerLyrics()}</NophButton>
 				</ButtonGroup>
