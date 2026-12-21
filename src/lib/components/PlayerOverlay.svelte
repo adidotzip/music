@@ -33,6 +33,7 @@
 					as="a"
 					href={resolve('/player')}
 					kind="blank"
+					disabled={!track}
 					tooltip={m.playerOpenFullPlayer()}
 					class="group flex min-w-0 grow items-center rounded-lg pr-2 max-sm:p-2 sm:h-11 sm:max-w-45"
 				>
