@@ -115,9 +115,11 @@
 		box-shadow: none;
 	}
 
+	:global(.search-bar input),
 	:global(.search-bar input:focus),
 	:global(.search-bar input:focus-visible) {
-		outline: none;
-		box-shadow: none;
+		outline: none !important;
+		box-shadow: none !important;
+		border: 0 !important;
 	}
 </style>
