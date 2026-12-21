@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { ButtonGroup, IconButton } from 'noph-ui'
+	import { sharedAxisTransition } from 'm3-svelte'
 	import Icon from '#lib/components/icon/Icon.svelte'
 	import RepeatButton from './buttons/RepeatButton.svelte'
 	import ShuffleButton from './buttons/ShuffleButton.svelte'
@@ -34,7 +35,17 @@
 			disabled={!player.canTogglePlay}
 			onclick={() => player.togglePlay()}
 		>
-			<Icon type={player.playing ? 'pause' : 'play'} />
+			{#if player.playing}
+					<Icon
+						type="pause"
+						transition:sharedAxisTransition={{ direction: 'Y', rightSeam: false }}
+					/>
+				{:else}
+					<Icon
+						type="play"
+						transition:sharedAxisTransition={{ direction: 'Y', rightSeam: true }}
+					/>
+				{/if}
 		</IconButton>
 		<IconButton
 			variant="tonal"
