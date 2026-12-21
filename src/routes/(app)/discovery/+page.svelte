@@ -216,32 +216,41 @@
 			<div class="top-ten-carousel">
 				<Carousel variant="uncontained" label="Top ten songs">
 					{#each songs as song, index (song.trackId)}
-						<CarouselItem type="text" label={song.title} aspectRatio={0.78}>
-							<Card type="text" variant="outlined" image={song.artwork} headline={song.title} subhead={song.artist}>
-								{#snippet action()}
-									<div class="flex items-center justify-between gap-2">
-										<span class="text-label-sm text-onSurfaceVariant">#{index + 1}{#if song.duration} · {duration(song.duration)}{/if}</span>
-										<Button
-										kind="toned-low"
-										class="size-10 !min-w-10 !rounded-full !p-0"
-										ariaLabel={addedTrackIds.includes(song.trackId) ? 'Added to library' : 'Add to library'}
-										disabled={savingTrackIds.includes(song.trackId) || addedTrackIds.includes(song.trackId)}
-										onclick={() => void addToLibrary(song)}
-									>
-										{#if savingTrackIds.includes(song.trackId)}
-											<Icon type="progress_activity" class="size-5 animate-spin" />
-										{:else if addedTrackIds.includes(song.trackId)}
-											<Icon type="check" class="size-5" />
-										{:else}
-											<Icon type="add" class="size-5" />
-										{/if}
-									</Button>
-								</div>
-								{/snippet}
-							</Card>
-						</CarouselItem>
+						<CarouselItem
+							type="button"
+							label={`#${index + 1} · ${song.title}`}
+							image={song.artwork}
+							aspectRatio={1}
+							onclick={() => void play(song)}
+						/>
 					{/each}
 				</Carousel>
+			</div>
+			<div class="mt-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+				{#each songs as song, index (song.trackId)}
+					<Card type="text" variant="outlined" image={song.artwork} headline={song.title} subhead={song.artist}>
+						{#snippet action()}
+							<div class="flex items-center justify-between gap-2">
+								<span class="text-label-sm text-onSurfaceVariant">#{index + 1}{#if song.duration} · {duration(song.duration)}{/if}</span>
+								<Button
+									kind="toned-low"
+									class="size-10 !min-w-10 !rounded-full !p-0"
+									ariaLabel={addedTrackIds.includes(song.trackId) ? 'Added to library' : 'Add to library'}
+									disabled={savingTrackIds.includes(song.trackId) || addedTrackIds.includes(song.trackId)}
+									onclick={() => void addToLibrary(song)}
+								>
+								{#if savingTrackIds.includes(song.trackId)}
+									<Icon type="progress_activity" class="size-5 animate-spin" />
+								{:else if addedTrackIds.includes(song.trackId)}
+									<Icon type="check" class="size-5" />
+								{:else}
+									<Icon type="add" class="size-5" />
+								{/if}
+							</Button>
+							</div>
+						{/snippet}
+					</Card>
+				{/each}
 			</div>
 		{:else if error}
 			<p class="rounded-2xl bg-surfaceContainerLow px-4 py-5 text-body-md text-onSurfaceVariant">{error}</p>
@@ -255,14 +264,9 @@
 
 <style>
 	.top-ten-carousel {
-		--np-carousel-item-width: 13rem;
-		--np-carousel-item-height: 19rem;
+		--np-carousel-item-width: 11rem;
+		--np-carousel-item-height: 11rem;
 		max-width: 100%;
-	}
-
-	.top-ten-carousel :global(.np-card) {
-		width: 100%;
-		height: 100%;
 	}
 
 	.discovery-search :global(:focus),
