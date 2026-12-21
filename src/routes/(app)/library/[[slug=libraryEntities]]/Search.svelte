@@ -62,33 +62,33 @@
 </script>
 
 <div
-	class="search-bar @container sticky top-[calc(--spacing(2)+var(--safe-area-inset-top))] z-1 mt-2 mb-4 ml-auto flex w-full max-w-125 items-center gap-1 rounded-lg border border-primary/10 bg-surfaceContainerHighest px-2 @sm:gap-2"
+	class="search-bar @container sticky top-[calc(--spacing(2)+var(--safe-area-inset-top))] z-1 mt-2 mb-4 ml-auto flex w-full max-w-125 min-w-0 items-center gap-2 rounded-xl border border-primary/10 bg-surfaceContainerHighest px-2 sm:gap-3"
 >
 	<input
 		value={store.searchTerm}
 		type="text"
 		name="search"
 		placeholder={`${m.librarySearch()} ${name.toLowerCase()}`}
-		class="h-12 w-60 grow bg-transparent pl-2 text-body-md placeholder:text-onSurface/54 focus:outline-none"
+		class="h-12 min-w-0 flex-1 bg-transparent pl-2 text-body-md placeholder:text-onSurface/54 focus:outline-none"
 		oninput={(e) => searchHandler(e as unknown as InputEvent)}
 	>
 
-	<Separator vertical class="my-auto hidden h-6 @sm:flex" />
+	<Separator vertical class="my-auto hidden h-6 shrink-0 @sm:flex" />
 
 	{#if sortMenuItems.length > 1}
 		<MenuButton icon="sort" tooltip={m.libraryOpenSortMenu()} menuItems={sortMenuItems} />
 	{/if}
 
 	<IconButton
-		class={[store.order === 'desc' && 'rotate-180', 'transition-transform']}
+		class={[store.order === 'desc' && 'rotate-180', 'shrink-0 transition-transform']}
 		icon="sortAscending"
 		tooltip={m.libraryToggleSortOrder()}
 		onclick={() => {
-			store.order = store.order === 'asc' ? 'desc' : 'asc'
+		store.order = store.order === 'asc' ? 'desc' : 'asc'
 		}}
 	/>
 
-	<Separator vertical class="my-auto hidden h-6 @sm:flex" />
+	<Separator vertical class="my-auto hidden h-6 shrink-0 @sm:flex" />
 
 	<MenuButton tooltip={m.libraryOpenApplicationMenu()} menuItems={generalMenuItems} width={200} />
 </div>
