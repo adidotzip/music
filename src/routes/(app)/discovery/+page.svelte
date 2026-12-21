@@ -57,12 +57,12 @@
 
 	const normalize = (value: string) => value
 		.toLowerCase()
-		.replace(/\\b(official audio|official video|lyrics video|lyric video|lyrics|visualizer|audio|video|hd|4k)\\b/g, ' ')
+		.replace(/\b(official audio|official video|lyrics video|lyric video|lyrics|visualizer|audio|video|hd|4k)\b/g, ' ')
 		.replace(/[^a-z0-9 ]/g, ' ')
-		.replace(/\\s+/g, ' ')
+		.replace(/\s+/g, ' ')
 		.trim()
 
-	const normalizeArtist = (value: string) => normalize(value.replace(/\\s+-\\s+(topic|vevo)$/i, ''))
+	const normalizeArtist = (value: string) => normalize(value.replace(/\s+-\s+(topic|vevo)$/i, ''))
 
 	type ITunesTrack = {
 		trackId: number
@@ -91,7 +91,6 @@
 			if (!track.trackName || !track.artistName) return false
 			if (expectedTitle && normalize(track.trackName) !== expectedTitle) return false
 			if (expectedArtist && normalizeArtist(track.artistName) !== expectedArtist) return false
-			if (!expectedTitle && normalizeArtist(track.artistName) !== normalizeArtist(term)) return false
 			return true
 		})
 		if (!tracks.length) return []
@@ -104,15 +103,18 @@
 					headers: { Accept: 'application/json' },
 					signal: AbortSignal.timeout(9000),
 				})
-				if (!youtubeResponse.ok) throw new Error(`YouTube search returned ${youtubeResponse.status}`)
-				videos = await youtubeResponse.json() as YouTubeVideo[]
-				if (videos.length) break
-			} catch (cause) {
+				if (!youtubeResponse.ok) continue
+				const payload = await youtubeResponse.json()
+				if (Array.isArray(payload)) {
+					videos = payload as YouTubeVideo[]
+					if (videos.length) break
+				}
+			} catch {
 				continue
 			}
 		}
 
-		return tracks.flatMap((track): Song[] => {
+		return tracks.map((track): Song => {
 			const title = normalize(track.trackName)
 			const artist = normalizeArtist(track.artistName)
 			const match = videos.find((video) =>
@@ -121,19 +123,18 @@
 				&& normalize(video.title) === title
 				&& normalizeArtist(video.author || '') === artist
 			)
-			if (!match) return []
-			return [{
+			return {
 				trackId: String(track.trackId),
 				title: track.trackName,
 				artist: track.artistName,
 				album: track.collectionName || 'Single',
 				artwork: (track.artworkUrl100 || '').replace('100x100bb', '600x600bb'),
-				duration: track.trackTimeMillis || (match.lengthSeconds || 0) * 1000,
+				duration: track.trackTimeMillis || (match?.lengthSeconds || 0) * 1000,
 				genre: track.primaryGenreName || 'Music',
 				year: track.releaseDate ? track.releaseDate.slice(0, 4) : '',
 				trackUrl: track.trackViewUrl,
-				youtubeVideoId: match.videoId,
-			}]
+				youtubeVideoId: match?.videoId,
+			}
 		})
 	}
 
@@ -163,10 +164,8 @@
 				const candidates = results.filter((video) => {
 					if (video.type !== 'video' || !video.videoId || !video.title || !video.author) return false
 					if (song.youtubeVideoId) return video.videoId === song.youtubeVideoId
-					const title = normalize(video.title)
-					const author = normalize(video.author)
-					return title.includes(expectedTitle)
-						&& (title.includes(expectedArtist) || author.includes(expectedArtist))
+					return normalize(video.title) === expectedTitle
+						&& normalizeArtist(video.author) === expectedArtist
 				})
 				for (const video of candidates.slice(0, 5)) {
 					try {
@@ -267,9 +266,11 @@
 		resolvingVideo = true
 		error = ''
 		try {
-			if (!song.youtubeVideoId) throw new Error('No exact YouTube audio match was found for this track.')
+			const video = song.youtubeVideoId
+				? { videoId: song.youtubeVideoId }
+				: (await findPlayableYouTubeAudio(song)).video
 			player.playYouTubeTrack({
-				videoId: song.youtubeVideoId,
+				videoId: video.videoId,
 				name: song.title,
 				artist: song.artist,
 				album: song.album,
