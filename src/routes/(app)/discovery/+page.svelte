@@ -55,8 +55,23 @@
 		return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, '0')}`
 	}
 
-	const normalize = (value: string) => value.toLowerCase().replace(/\(.*?\)|\[.*?\]/g, '').replace(/[^a-z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim()
+	const normalize = (value: string) => value
+		.toLowerCase()
+		.replace(/\b(official audio|official video|lyrics video|lyric video|lyrics|visualizer|audio|video|hd)\b/g, ' ')
+		.replace(/[^a-z0-9 ]/g, ' ')
+		.replace(/\s+/g, ' ')
+		.trim()
 
+	const normalizeArtist = (value: string) => normalize(value.replace(/\s+-\s+(topic|vevo)$/i, ''))
+
+	const matchesExactSearch = (item: YouTubeVideo, term: string) => {
+		const separator = term.lastIndexOf(' - ')
+		const expectedTitle = normalize(separator >= 0 ? term.slice(0, separator) : term)
+		const expectedArtist = separator >= 0 ? normalizeArtist(term.slice(separator + 3)) : ''
+		const actualTitle = normalize(item.title)
+		const actualArtist = normalizeArtist(item.author || '')
+		return actualTitle === expectedTitle && (!expectedArtist || actualArtist === expectedArtist)
+	}
 
 	const fetchSongs = async (term: string): Promise<Song[]> => {
 		const params = new URLSearchParams({ q: term, type: 'video', page: '1', sort: 'relevance' })
@@ -71,7 +86,7 @@
 				if (!response.ok) throw new Error(`YouTube search returned ${response.status}`)
 				const results = await response.json() as YouTubeVideo[]
 				return results
-					.filter((item) => item.type === 'video' && item.videoId && item.title)
+					.filter((item) => item.type === 'video' && item.videoId && item.title && matchesExactSearch(item, term))
 					.map((item): Song => ({
 						trackId: item.videoId,
 						title: item.title,
@@ -222,15 +237,15 @@
 		resolvingVideo = true
 		error = ''
 		try {
-			if (!song.youtubeVideoId) throw new Error('This YouTube result does not have a playable video ID.')
-			player.playYouTubeTrack({
-				videoId: song.youtubeVideoId,
+			const audio = await findPlayableYouTubeAudio(song)
+			player.playExternalTrack({
 				name: song.title,
 				artist: song.artist,
 				album: song.album,
 				artwork: song.artwork,
-				duration: song.duration / 1000,
+				duration: audio.video.lengthSeconds || song.duration / 1000,
 				genre: song.genre,
+				streamUrl: audio.url,
 			})
 		} catch (cause) {
 			error = cause instanceof Error ? cause.message : 'Could not play this song on YouTube.'
