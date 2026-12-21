@@ -86,6 +86,7 @@ pub fn run() {
             innertube_player,
             innertube_browse,
             innertube_next,
+            innertube_get_queue,
             innertube_lyrics,
             download_track
         ])
