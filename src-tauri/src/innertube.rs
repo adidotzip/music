@@ -1,4 +1,4 @@
-use reqwest::header::{HeaderMap, HeaderValue, ACCEPT, CONTENT_TYPE, USER_AGENT};
+use reqwest::header::{HeaderMap, HeaderValue, ACCEPT, CONTENT_TYPE, USER_AGENT as USER_AGENT_HEADER};
 use serde::Serialize;
 use serde_json::{json, Value};
 use std::time::Duration;
@@ -82,7 +82,7 @@ async fn post(endpoint: &str, body: Value) -> Result<Value, String> {
     let mut headers = HeaderMap::new();
     headers.insert(CONTENT_TYPE, HeaderValue::from_static("application/json"));
     headers.insert(ACCEPT, HeaderValue::from_static("*/*"));
-    headers.insert(USER_AGENT, HeaderValue::from_static(USER_AGENT));
+    headers.insert(USER_AGENT_HEADER, HeaderValue::from_static(USER_AGENT));
     headers.insert("x-origin", HeaderValue::from_static("https://music.youtube.com"));
     headers.insert("referer", HeaderValue::from_static(HOME));
     headers.insert("x-youtube-client-name", HeaderValue::from_static("67"));
