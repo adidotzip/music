@@ -1,0 +1,101 @@
+use discord_rich_presence::{
+    activity::{Activity, ActivityType, Assets, Timestamps},
+    DiscordIpc, DiscordIpcClient,
+};
+use std::sync::Mutex;
+use std::time::{SystemTime, UNIX_EPOCH};
+
+pub struct DiscordPresence(Mutex<Option<DiscordIpcClient>>);
+
+impl DiscordPresence {
+    pub fn new() -> Self {
+        Self(Mutex::new(None))
+    }
+}
+
+#[derive(serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PresencePayload {
+    title: String,
+    artist: String,
+    album: Option<String>,
+    duration_seconds: f64,
+    position_seconds: f64,
+    playing: bool,
+}
+
+#[tauri::command]
+pub fn discord_presence_update(
+    state: tauri::State<'_, DiscordPresence>,
+    payload: PresencePayload,
+) -> Result<(), String> {
+    let client_id = option_env!("DISCORD_CLIENT_ID")
+        .filter(|id| !id.trim().is_empty())
+        .ok_or_else(|| "Discord Rich Presence is not configured in this build.".to_string())?;
+
+    let title = payload.title.trim();
+    let artist = payload.artist.trim();
+    if title.is_empty() || artist.is_empty() {
+        return Err("Track title and artist are required.".into());
+    }
+
+    let mut guard = state.0.lock().map_err(|_| "Discord presence lock is unavailable.".to_string())?;
+    if guard.is_none() {
+        let mut client = DiscordIpcClient::new(client_id);
+        client.connect().map_err(|e| format!("Could not connect to Discord. Make sure the Discord desktop app is running: {e}"))?;
+        *guard = Some(client);
+    }
+
+    let now = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map_err(|e| e.to_string())?
+        .as_secs() as i64;
+    let position = payload.position_seconds.max(0.0).floor() as i64;
+    let duration = payload.duration_seconds.max(0.0).floor() as i64;
+    let details = if payload.playing {
+        title.to_string()
+    } else {
+        format!("Paused · {title}")
+    };
+    let state_text = if payload.album.as_deref().is_some_and(|album| !album.trim().is_empty()) {
+        format!("{artist} · {}", payload.album.as_deref().unwrap_or_default())
+    } else {
+        artist.to_string()
+    };
+
+    let mut activity = Activity::new()
+        .activity_type(ActivityType::Listening)
+        .details(details)
+        .state(state_text)
+        .assets(Assets::new()
+            .large_image("adi_music")
+            .large_text("Adi Music"));
+
+    if payload.playing && duration > position && duration > 0 {
+        activity = activity.timestamps(
+            Timestamps::new()
+                .start(now - position)
+                .end(now + duration - position),
+        );
+    }
+
+    let client = guard.as_mut().expect("Discord client connected");
+    if let Err(error) = client.set_activity(activity) {
+        let _ = client.close();
+        *guard = None;
+        return Err(format!("Discord Rich Presence update failed: {error}"));
+    }
+
+    Ok(())
+}
+
+#[tauri::command]
+pub fn discord_presence_clear(state: tauri::State<'_, DiscordPresence>) -> Result<(), String> {
+    let mut guard = state.0.lock().map_err(|_| "Discord presence lock is unavailable.".to_string())?;
+    if let Some(client) = guard.as_mut() {
+        let _ = client.clear_activity();
+        let _ = client.close();
+    }
+    *guard = None;
+    Ok(())
+}
