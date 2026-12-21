@@ -218,10 +218,18 @@
 		resolvingVideo = true
 		error = ''
 		try {
-			const audio = await findPlayableYouTubeAudio(song)
-			player.playExternalTrack({ name: song.title, artist: song.artist, album: song.album, artwork: song.artwork, duration: audio.video.lengthSeconds || song.duration / 1000, genre: song.genre, streamUrl: audio.url })
+			if (!song.youtubeVideoId) throw new Error('This YouTube result does not have a playable video ID.')
+			player.playYouTubeTrack({
+				videoId: song.youtubeVideoId,
+				name: song.title,
+				artist: song.artist,
+				album: song.album,
+				artwork: song.artwork,
+				duration: song.duration / 1000,
+				genre: song.genre,
+			})
 		} catch (cause) {
-			error = cause instanceof Error ? cause.message : 'Could not play this song from YouTube.'
+			error = cause instanceof Error ? cause.message : 'Could not play this song on YouTube.'
 		} finally {
 			resolvingVideo = false
 		}
@@ -268,7 +276,7 @@
 	{#if resolvingVideo}
 		<section class="mb-8 flex items-center gap-3 rounded-2xl bg-surfaceContainerLow px-4 py-4 text-body-sm text-onSurfaceVariant" aria-live="polite">
 			<Icon type="progress_activity" class="size-5 animate-spin" />
-			<span>Connecting to YouTube audio…</span>
+			<span>Connecting to YouTube…</span>
 		</section>
 	{/if}
 
@@ -347,7 +355,7 @@
 	</section>
 
 	<p class="mt-8 border-t border-outlineVariant/40 pt-4 text-body-sm text-onSurfaceVariant">
-		YouTube Music supplies song metadata and artwork. Audio plays through the existing full-screen player. Use Save to library only when you want an offline copy.
+		YouTube Music supplies song details and artwork. Playback uses the YouTube player inside Adi Music. Save to library when you want an offline copy.
 	</p>
 </main>
 
