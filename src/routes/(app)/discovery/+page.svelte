@@ -28,6 +28,7 @@
 		year?: string
 		releaseDate?: string
 		genre?: string
+		isExplicit: boolean
 	}
 
 	const player = usePlayer()
@@ -69,6 +70,7 @@
 		year: item.year,
 		releaseDate: item.releaseDate,
 		genre: item.genre,
+		isExplicit: item.isExplicit,
 	})
 
 	const fetchSongs = async (term: string): Promise<Song[]> =>
@@ -307,7 +309,7 @@
 			</div>
 			<div class="mt-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
 				{#each songs as song, index (song.trackId)}
-					<Card type="text" variant="outlined" image={song.artwork} headline={song.title} subhead={[song.artist, song.album, song.year].filter(Boolean).join(' · ')}>
+					<Card type="text" variant="outlined" image={song.artwork} headline={song.title} subhead={[song.artist, song.album, song.year, song.isExplicit ? 'E' : undefined].filter(Boolean).join(' · ')}>
 						{#snippet action()}
 							<div class="flex items-center justify-between gap-2">
 								<span class="text-label-sm text-onSurfaceVariant">#{index + 1}{#if song.duration} · {duration(song.duration)}{/if}</span>
