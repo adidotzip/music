@@ -76,21 +76,25 @@
 		(await searchInnerTube(term)).map(mapSong)
 
 	const refreshSavedStates = async (items: Song[]) => {
-		const db = await getDatabase()
-		const savedIds: string[] = []
-		const favoriteIds: string[] = []
-		await Promise.all(items.map(async (song) => {
-			const saved = await db.getFromIndex('tracks', 'uuid', `discovery:youtube:${song.videoId}`)
-			if (!saved) return
-			savedIds.push(song.trackId)
-			const favorite = await db.getFromIndex('playlistEntries', 'playlistTrack', [
-				FAVORITE_PLAYLIST_ID,
-				saved.id,
-			])
-			if (favorite) favoriteIds.push(song.trackId)
-		}))
-		addedTrackIds = savedIds
-		favoriteTrackIds = favoriteIds
+		try {
+			const db = await getDatabase()
+			const savedIds: string[] = []
+			const favoriteIds: string[] = []
+			await Promise.all(items.map(async (song) => {
+				const saved = await db.getFromIndex('tracks', 'uuid', `discovery:youtube:${song.videoId}`)
+				if (!saved) return
+				savedIds.push(song.trackId)
+				const favorite = await db.getFromIndex('playlistEntries', 'playlistTrack', [
+					FAVORITE_PLAYLIST_ID,
+					saved.id,
+				])
+				if (favorite) favoriteIds.push(song.trackId)
+			}))
+			addedTrackIds = savedIds
+			favoriteTrackIds = favoriteIds
+		} catch {
+			error = 'Could not check your saved Discovery tracks.'
+		}
 	}
 
 	const search = async (term: string) => {

@@ -60,6 +60,7 @@ export class PlayerStore {
 
 	readonly #controller: PlaybackController
 	#removeDatabaseListener: (() => void) | undefined
+	#removeOfflineListener: (() => void) | undefined
 	#externalTrack: (Track & { streamUrl?: string; youtubeVideoId?: string; artworkUrl: string }) | null = null
 	lastTrackId = $state<number | null>(null)
 
@@ -178,6 +179,7 @@ export class PlayerStore {
 		this.#controller = this.#createPlaybackController()
 		void this.#restoreLastTrack()
 		this.#setupQueueDatabaseListener()
+		this.#setupOfflinePlaybackGuard()
 
 		this.#setupPreloadEffect()
 		this.#setupVolumeEffect()
@@ -238,6 +240,7 @@ export class PlayerStore {
 					return { status: 'youtube', videoId: this.#externalTrack.youtubeVideoId, duration: this.#externalTrack.duration / 1000 }
 				}
 				if (this.#externalTrack.streamUrl) {
+					if (typeof navigator !== 'undefined' && !navigator.onLine) return { status: 'error' }
 					return { status: 'stream', url: this.#externalTrack.streamUrl, codec: 'mp4a', duration: this.#externalTrack.duration / 1000 }
 				}
 				return { status: 'error' }
@@ -342,6 +345,12 @@ export class PlayerStore {
 
 	/** Starts the current row, or explicitly activates the first queued row when idle. */
 	play = (): void => {
+		if (
+			(this.#externalTrack?.youtubeVideoId || this.#externalTrack?.streamUrl) &&
+			typeof navigator !== 'undefined' &&
+			!navigator.onLine
+		) return
+
 		const current = this.#queue.current
 		if (current !== null) {
 			void this.#controller.play(current.trackId)
@@ -412,6 +421,7 @@ export class PlayerStore {
 	}
 
 	playYouTubeTrack = (track: { videoId: string; name: string; artist: string; album: string; artwork: string; duration: number; genre: string; year?: string }): void => {
+		if (typeof navigator !== 'undefined' && !navigator.onLine) return
 		const id = -Date.now()
 		const external = {
 			id, name: track.name, album: track.album, artists: [track.artist], year: track.year ?? '',
@@ -427,6 +437,7 @@ export class PlayerStore {
 		this.#beginEntryPlayback(this.#queue.setSource([id], 0))
 	}
 	playExternalTrack = (track: { name: string; artist: string; album: string; artwork: string; duration: number; genre: string; streamUrl: string }): void => {
+		if (typeof navigator !== 'undefined' && !navigator.onLine) return
 		const id = -Date.now()
 		const external = {
 			id, name: track.name, album: track.album, artists: [track.artist], year: '',
@@ -487,6 +498,17 @@ export class PlayerStore {
 		})
 	}
 
+	#setupOfflinePlaybackGuard(): void {
+		if (typeof window === 'undefined') return
+		const handleOffline = () => {
+			if (this.#externalTrack?.youtubeVideoId || this.#externalTrack?.streamUrl) {
+				this.pause()
+			}
+		}
+		window.addEventListener('offline', handleOffline)
+		this.#removeOfflineListener = () => window.removeEventListener('offline', handleOffline)
+	}
+
 	#publishDiscordPresence(
 		track: Track | undefined | null,
 		playing: boolean,
@@ -519,6 +541,7 @@ export class PlayerStore {
 
 	dispose(): void {
 		this.#removeDatabaseListener?.()
+		this.#removeOfflineListener?.()
 		this.#controller.abort()
 		this.#graph.dispose()
 	}
