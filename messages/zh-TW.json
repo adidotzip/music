@@ -200,5 +200,6 @@
 	"validationMinLength": "至少需要 {min} 個字元",
 	"validationRequired": "必填欄位",
 	"year": "年份",
-	"playerLyricsNotFound": "Lyrics not found"
+	"playerLyricsNotFound": "Lyrics not found",
+	"discoveryExplicit": "露骨內容"
 }
