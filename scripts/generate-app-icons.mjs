@@ -23,18 +23,47 @@ const inner = (svg, name) => {
 }
 
 const renderedLayers = await Promise.all(
-	[...layers].reverse().map(async (layer) => {
+	[...layers].reverse().map(async (layer, index) => {
 		const name = layer['image-name']
 		if (!name) throw new Error('An icon layer is missing its image-name.')
 		const svg = await readFile(resolve(assets, name), 'utf8')
 		const scale = layer.position?.scale ?? 1
 		const [x = 0, y = 0] = layer.position?.['translation-in-points'] ?? [0, 0]
 		const transform = `translate(750 750) translate(${x} ${y}) scale(${scale}) translate(-750 -750)`
-		return `<g transform="${transform}">${inner(svg, name)}</g>`
+		const id = `icon-layer-${index}`
+		const artwork = `<g id="${id}" transform="${transform}">${inner(svg, name)}</g>`
+
+		// Apple's .icon metadata marks these layers as glass. Raster formats
+		// (PNG/ICNS) cannot carry that metadata, so reproduce its translucent
+		// surface and soft specular highlights before exporting those formats.
+		if (!layer.glass) return artwork
+		return `${artwork}
+			<mask id="glass-mask-${index}">
+				<use href="#${id}" />
+			</mask>
+			<rect width="1500" height="1500" fill="url(#glass-sheen)" mask="url(#glass-mask-${index})" opacity="0.42" />
+			<rect width="1500" height="1500" fill="url(#glass-edge)" mask="url(#glass-mask-${index})" opacity="0.2" />
+		`
 	}),
 )
 
-const artwork = `<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1500 1500">${renderedLayers.join('')}</svg>`
+const artwork = `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1024" height="1024" viewBox="0 0 1500 1500">
+	<defs>
+		<linearGradient id="glass-sheen" x1="0" y1="0" x2="0.85" y2="1">
+			<stop offset="0" stop-color="#fff" stop-opacity="0.78" />
+			<stop offset="0.28" stop-color="#fff" stop-opacity="0.2" />
+			<stop offset="0.58" stop-color="#fff" stop-opacity="0.015" />
+			<stop offset="1" stop-color="#fff" stop-opacity="0.22" />
+		</linearGradient>
+		<linearGradient id="glass-edge" x1="0" y1="0" x2="1" y2="1">
+			<stop offset="0" stop-color="#fff" stop-opacity="0.72" />
+			<stop offset="0.18" stop-color="#fff" stop-opacity="0.06" />
+			<stop offset="0.78" stop-color="#fff" stop-opacity="0" />
+			<stop offset="1" stop-color="#fff" stop-opacity="0.48" />
+		</linearGradient>
+	</defs>
+	${renderedLayers.join('')}
+</svg>`
 await mkdir(webOutput, { recursive: true })
 await writeFile(resolve(webOutput, 'adi-music.svg'), artwork)
 const sizes = [16, 32, 48, 64, 128, 192, 256, 512, 1024]
