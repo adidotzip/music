@@ -6,7 +6,9 @@
 	import Button from '#lib/components/Button.svelte'
 	import Icon from '#lib/components/icon/Icon.svelte'
 	import LibraryNavigation from '#lib/components/LibraryNavigation.svelte'
+	import { getDatabase } from '#lib/db/database.ts'
 	import { saveDiscoveryTrack } from '#lib/discovery/save-track.ts'
+	import { FAVORITE_PLAYLIST_ID, toggleFavoriteTrack } from '#lib/library/playlists-actions.ts'
 	import {
 		downloadInnerTubeTrack,
 		isDesktopApp,
@@ -38,6 +40,7 @@
 	let loadingTrending = $state(true)
 	let error = $state('')
 	let addedTrackIds = $state<string[]>([])
+	let favoriteTrackIds = $state<string[]>([])
 	let isOnline = $state(typeof navigator === 'undefined' ? true : navigator.onLine)
 	let requestId = 0
 
@@ -61,7 +64,7 @@
 		title: item.title,
 		artist: item.artist || 'Unknown artist',
 		album: item.album || 'Single',
-		artwork: item.thumbnail,
+		artwork: item.itunesTrackId && item.thumbnail ? item.thumbnail : '/icons/adi-music.svg',
 		duration: parseDuration(item.duration),
 		browseId: item.browseId,
 		year: item.year,
@@ -71,6 +74,24 @@
 
 	const fetchSongs = async (term: string): Promise<Song[]> =>
 		(await searchInnerTube(term)).map(mapSong)
+
+	const refreshSavedStates = async (items: Song[]) => {
+		const db = await getDatabase()
+		const savedIds: string[] = []
+		const favoriteIds: string[] = []
+		await Promise.all(items.map(async (song) => {
+			const saved = await db.getFromIndex('tracks', 'uuid', `discovery:youtube:${song.videoId}`)
+			if (!saved) return
+			savedIds.push(song.trackId)
+			const favorite = await db.getFromIndex('playlistEntries', 'playlistTrack', [
+				FAVORITE_PLAYLIST_ID,
+				saved.id,
+			])
+			if (favorite) favoriteIds.push(song.trackId)
+		}))
+		addedTrackIds = savedIds
+		favoriteTrackIds = favoriteIds
+	}
 
 	const search = async (term: string) => {
 		const clean = term.trim()
@@ -94,6 +115,7 @@
 			}
 			if (current !== requestId) return
 			songs = tracks.slice(0, 10)
+			void refreshSavedStates(songs)
 			if (!songs.length) error = 'No songs found.'
 		} catch (cause) {
 			if (current !== requestId) return
@@ -116,6 +138,7 @@
 			const tracks = await fetchSongs('top songs')
 			if (current !== requestId) return
 			songs = tracks.slice(0, 10)
+			void refreshSavedStates(songs)
 			if (!songs.length) error = 'No popular songs found.'
 		} catch (cause) {
 			if (current !== requestId) return
@@ -125,30 +148,49 @@
 		}
 	}
 
-	const addToLibrary = async (song: Song) => {
-		if (savingTrackIds.includes(song.trackId) || addedTrackIds.includes(song.trackId)) return
+	const toggleSongFavorite = async (song: Song) => {
+		if (savingTrackIds.includes(song.trackId)) return
+		const alreadyFavorite = favoriteTrackIds.includes(song.trackId)
+		if (!alreadyFavorite && (!isOnline || !navigator.onLine)) {
+			isOnline = false
+			error = 'Connect to the internet to save a new Discovery song.'
+			return
+		}
+
 		savingTrackIds = [...savingTrackIds, song.trackId]
 		error = ''
 		try {
-			const download = await downloadInnerTubeTrack(song.videoId)
-			await saveDiscoveryTrack({
-				id: song.videoId,
-				source: 'youtube',
-				name: song.title,
-				artist: song.artist,
-				album: song.album,
-				year: song.year,
-				genre: song.genre,
-				duration: download.durationSeconds || song.duration / 1000,
-				artwork: song.artwork,
-				audioData: download.data,
-				mimeType: download.mimeType,
-				extension: download.mimeType.includes('webm') ? 'webm' : 'm4a',
-			})
+			const db = await getDatabase()
+			let saved = await db.getFromIndex('tracks', 'uuid', `discovery:youtube:${song.videoId}`)
+			let trackId = saved?.id
+			if (trackId === undefined) {
+				const download = await downloadInnerTubeTrack(song.videoId)
+				trackId = await saveDiscoveryTrack({
+					id: song.videoId,
+					source: 'youtube',
+					name: song.title,
+					artist: song.artist,
+					album: song.album,
+					year: song.year,
+					genre: song.genre,
+					duration: download.durationSeconds || song.duration / 1000,
+					artwork: song.artwork,
+					audioData: download.data,
+					mimeType: download.mimeType,
+					extension: download.mimeType.includes('webm') ? 'webm' : 'm4a',
+				})
+				saved = await db.get('tracks', trackId)
+				if (!saved) throw new Error('The downloaded track could not be verified in your library.')
+			}
+
+			const success = await toggleFavoriteTrack(alreadyFavorite, trackId)
+			if (!success) throw new Error('Could not update Favourites.')
 			addedTrackIds = [...new Set([...addedTrackIds, song.trackId])]
-			localStorage.setItem('adi-music-discovery-library-v1', JSON.stringify(addedTrackIds))
+			favoriteTrackIds = alreadyFavorite
+				? favoriteTrackIds.filter((id) => id !== song.trackId)
+				: [...new Set([...favoriteTrackIds, song.trackId])]
 		} catch (cause) {
-			error = cause instanceof Error ? cause.message : 'Could not add this track to your library.'
+			error = cause instanceof Error ? cause.message : 'Could not save this track to Favourites.'
 		} finally {
 			savingTrackIds = savingTrackIds.filter((id) => id !== song.trackId)
 		}
@@ -194,8 +236,8 @@
 		window.addEventListener('online', handleOnline)
 		window.addEventListener('offline', handleOffline)
 		try {
-			const stored = localStorage.getItem('adi-music-discovery-library-v1')
-			if (stored) addedTrackIds = (JSON.parse(stored) as unknown[]).filter((id): id is string => typeof id === 'string')
+			addedTrackIds = []
+			favoriteTrackIds = []
 		} catch {
 			addedTrackIds = []
 		}
@@ -277,16 +319,14 @@
 								<Button
 									kind="toned-low"
 									class="size-10 !min-w-10 !rounded-full !p-0"
-									ariaLabel={addedTrackIds.includes(song.trackId) ? 'Added to library' : 'Add to library'}
-									disabled={!isOnline || savingTrackIds.includes(song.trackId) || addedTrackIds.includes(song.trackId)}
-									onclick={() => void addToLibrary(song)}
+									ariaLabel={favoriteTrackIds.includes(song.trackId) ? 'Remove from Favourites' : 'Save to Favourites and offline library'}
+									disabled={savingTrackIds.includes(song.trackId) || (!isOnline && !favoriteTrackIds.includes(song.trackId))}
+									onclick={() => void toggleSongFavorite(song)}
 								>
 									{#if savingTrackIds.includes(song.trackId)}
 										<Icon type="cached" class="size-5 animate-spin" />
-									{:else if addedTrackIds.includes(song.trackId)}
-										<Icon type="check" class="size-5" />
 									{:else}
-										<Icon type="plus" class="size-5" />
+										<Icon type={favoriteTrackIds.includes(song.trackId) ? 'favorite' : 'favoriteOutline'} class="size-5" />
 									{/if}
 								</Button>
 							</div>

@@ -2,6 +2,11 @@ import { AudioGraph } from '#lib/audio/audio-graph.svelte.ts'
 import { PlaybackController, type TrackLoader } from '#lib/audio/playback-controller.svelte.ts'
 import { onDatabaseChange } from '#lib/db/events.ts'
 import {
+	clearDiscordPresence,
+	isDiscordPresenceEnabled,
+	updateDiscordPresence,
+} from '#lib/discovery/discord-presence.ts'
+import {
 	createManagedArtwork,
 	getTrackManagedArtworkSource,
 } from '#lib/helpers/create-managed-artwork.svelte.ts'
@@ -178,6 +183,7 @@ export class PlayerStore {
 		this.#setupVolumeEffect()
 		this.#setupPlaybackRateEffect()
 		this.#setupPlayHistoryUpdateEffect()
+		this.#setupDiscordPresenceEffect()
 	}
 
 	async #restoreLastTrack(): Promise<void> {
@@ -228,6 +234,7 @@ export class PlayerStore {
 		const trackLoader: TrackLoader = async (trackId, reason) => {
 			if (this.#externalTrack?.id === trackId) {
 				if (this.#externalTrack.youtubeVideoId) {
+					if (typeof navigator !== 'undefined' && !navigator.onLine) return { status: 'error' }
 					return { status: 'youtube', videoId: this.#externalTrack.youtubeVideoId, duration: this.#externalTrack.duration / 1000 }
 				}
 				if (this.#externalTrack.streamUrl) {
@@ -352,6 +359,7 @@ export class PlayerStore {
 	seek = (time: number): void => {
 		this.#controller.seek(time)
 		this.#ms.updatePosition(time)
+		this.#publishDiscordPresence(this.activeTrack, this.playing, time, this.duration)
 	}
 
 	/**
@@ -476,6 +484,36 @@ export class PlayerStore {
 			const currentTime = this.currentTime
 			const duration = this.duration
 			untrack(() => this.#history.update(currentTime, duration))
+		})
+	}
+
+	#publishDiscordPresence(
+		track: Track | undefined | null,
+		playing: boolean,
+		positionSeconds: number,
+		durationSeconds: number,
+	): void {
+		if (!isDiscordPresenceEnabled() || !track) {
+			void clearDiscordPresence().catch(() => {})
+			return
+		}
+
+		void updateDiscordPresence({
+			title: track.name || 'Unknown title',
+			artist: track.artists?.filter(Boolean).join(', ') || 'Unknown artist',
+			album: track.album || undefined,
+			durationSeconds: durationSeconds || track.duration / 1000,
+			positionSeconds: Math.max(0, positionSeconds),
+			playing,
+		}).catch(() => {})
+	}
+
+	#setupDiscordPresenceEffect(): void {
+		$effect(() => {
+			const track = this.activeTrack
+			const playing = this.playing
+			const duration = this.duration
+			untrack(() => this.#publishDiscordPresence(track, playing, this.currentTime, duration))
 		})
 	}
 

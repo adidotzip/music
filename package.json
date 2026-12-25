@@ -10,10 +10,10 @@
 	},
 	"scripts": {
 		"prepare": "svelte-kit sync",
-		"dev": "vite dev",
+		"dev": "pnpm icons:generate && vite dev",
 		"tauri:dev": "pnpm icons:generate && pnpm dlx @tauri-apps/cli dev",
 		"tauri:build": "pnpm icons:generate && node scripts/tauri-build.mjs",
-		"build": "vite build",
+		"build": "pnpm icons:generate && vite build",
 		"preview": "vite preview",
 		"type-check": "svelte-kit sync && svelte-check",
 		"i18n-check": "node scripts/check-translations.ts",
