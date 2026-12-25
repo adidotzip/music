@@ -288,12 +288,45 @@ pub async fn search(query: &str) -> Result<Vec<MusicItem>, String> {
 
 pub async fn player(video_id: &str) -> Result<PlayerInfo, String> {
     let cfg = config().await?;
-    let response = post("player", json!({
+    let web_response = post("player", json!({
         "context": context(&cfg),
         "videoId": video_id,
         "contentCheckOk": true,
         "racyCheckOk": true
     }), &cfg).await?;
+
+    // WEB_REMIX increasingly returns SABR-only playback data without direct
+    // audio URLs. Try the Android InnerTube client as a fallback, which often
+    // exposes regular adaptive audio formats for desktop downloads.
+    let has_direct_audio = |response: &Value| {
+        response.pointer("/streamingData/adaptiveFormats")
+            .and_then(Value::as_array)
+            .is_some_and(|formats| formats.iter().any(|format| {
+                format.get("mimeType").and_then(Value::as_str).unwrap_or("").starts_with("audio/")
+                    && format.get("url").and_then(Value::as_str).is_some()
+            }))
+    };
+
+    let response = if has_direct_audio(&web_response) {
+        web_response
+    } else {
+        let android_context = json!({
+            "client": {
+                "clientName": "ANDROID",
+                "clientVersion": "20.10.38",
+                "androidSdkVersion": 30,
+                "hl": "en",
+                "gl": "US"
+            }
+        });
+        post("player", json!({
+            "context": android_context,
+            "videoId": video_id,
+            "contentCheckOk": true,
+            "racyCheckOk": true
+        }), &cfg).await.unwrap_or(web_response)
+    };
+
     let status = response.pointer("/playabilityStatus/status").and_then(Value::as_str).unwrap_or("UNKNOWN");
     if status != "OK" {
         let reason = response.pointer("/playabilityStatus/reason").and_then(Value::as_str).unwrap_or(status);
@@ -310,7 +343,6 @@ pub async fn player(video_id: &str) -> Result<PlayerInfo, String> {
     let title = response.pointer("/videoDetails/title").and_then(Value::as_str).unwrap_or("").to_string();
     Ok(PlayerInfo { video_id: video_id.to_string(), title, duration_seconds, audio_url, mime_type })
 }
-
 pub async fn browse(browse_id: &str) -> Result<Value, String> {
     let cfg = config().await?;
     post("browse", json!({ "context": context(&cfg), "browseId": browse_id }), &cfg).await
