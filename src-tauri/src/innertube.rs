@@ -23,6 +23,7 @@ pub struct MusicItem {
     pub album: String,
     pub duration: String,
     pub thumbnail: String,
+    pub explicit: bool,
     pub browse_id: Option<String>,
     pub year: Option<String>,
     pub release_date: Option<String>,
@@ -149,6 +150,12 @@ fn parse_item(renderer: &Value) -> Option<MusicItem> {
     let thumbnail = thumbnails.iter().filter_map(|v| v.as_array()).flat_map(|v| v.iter())
         .filter_map(|v| v.get("url").and_then(Value::as_str)).last().unwrap_or("").to_string();
     let browse_id = renderer.pointer("/navigationEndpoint/browseEndpoint/browseId").and_then(Value::as_str).map(str::to_string);
+    let mut badges = Vec::new();
+    walk(renderer, "musicInlineBadgeRenderer", &mut badges);
+    let explicit = badges.iter().any(|badge| {
+        let badge_text = badge.to_string().to_ascii_lowercase();
+        badge_text.contains("explicit") || badge_text.contains("music_explicit_badge")
+    });
     Some(MusicItem {
         video_id: video_id.to_string(),
         title,
@@ -156,6 +163,7 @@ fn parse_item(renderer: &Value) -> Option<MusicItem> {
         album,
         duration,
         thumbnail,
+        explicit,
         browse_id,
         year: None,
         release_date: None,
