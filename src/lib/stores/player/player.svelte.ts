@@ -486,7 +486,7 @@ export class PlayerStore {
 		this.#radioEnabled = false
 		this.#radioGeneration += 1
 		this.#radioSeenVideoIds.clear()
-		const id = -Date.now()
+		const id = this.#nextExternalTrackId--
 		const external = {
 			id, name: track.name, album: track.album, artists: [track.artist], year: '',
 			duration: Math.max(0, track.duration * 1000), genre: [track.genre],
