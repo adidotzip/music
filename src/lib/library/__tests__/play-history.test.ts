@@ -35,6 +35,26 @@ describe('play history actions', () => {
 		await clearDatabaseStores()
 	})
 
+	it('records external tracks with metadata without adding them to the library', async () => {
+		const snapshot = {
+			name: 'Discovery song',
+			artist: 'Artist',
+			album: 'Single',
+			artworkUrl: 'https://example.com/artwork.jpg',
+			duration: 180_000,
+			source: 'youtube' as const,
+			youtubeVideoId: 'video-123',
+		}
+
+		await dbAddToPlayHistory(-123, snapshot)
+
+		const db = await getDatabase()
+		const entries = await db.getAll('playHistory')
+		expect(entries).toHaveLength(1)
+		expect(entries[0]).toMatchObject({ trackId: -123, snapshot })
+		expect(await db.count('tracks')).toBe(0)
+	})
+
 	it('keeps only one entry per track id', async () => {
 		let now = 100
 		vi.spyOn(Date, 'now').mockImplementation(() => {

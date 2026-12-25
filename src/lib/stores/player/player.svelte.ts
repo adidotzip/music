@@ -1,7 +1,7 @@
 import { AudioGraph } from '#lib/audio/audio-graph.svelte.ts'
 import { PlaybackController, type TrackLoader } from '#lib/audio/playback-controller.svelte.ts'
 import { onDatabaseChange } from '#lib/db/events.ts'
-import { isDesktopApp } from '#lib/discovery/innertube.ts'
+import { isDesktopApp, searchInnerTube } from '#lib/discovery/innertube.ts'
 import {
 	clearDiscordPresence,
 	isDiscordPresenceEnabled,
@@ -64,6 +64,9 @@ export class PlayerStore {
 	#removeOfflineListener: (() => void) | undefined
 	#removeDiscordSettingListener: (() => void) | undefined
 	#externalTrack: (Track & { streamUrl?: string; youtubeVideoId?: string; artworkUrl: string }) | null = null
+	#radioEnabled = false
+	#radioGeneration = 0
+	#radioSeenVideoIds = new Set<string>()
 	lastTrackId = $state<number | null>(null)
 
 	repeat: PlayerRepeat = $state('none')
@@ -335,6 +338,17 @@ export class PlayerStore {
 		this.#history.complete()
 
 		const plan = this.#trackEndPlan
+		if (
+			plan.action === 'advance' &&
+			plan.nextTrackId === null &&
+			this.#radioEnabled &&
+			this.#queue.count('manual') === 0 &&
+			this.#queue.count('source') === 0 &&
+			this.#externalTrack?.youtubeVideoId
+		) {
+			void this.#playRadioNext(this.#externalTrack)
+			return
+		}
 		if (plan.action === 'pause') {
 			this.pause()
 			return
@@ -387,7 +401,20 @@ export class PlayerStore {
 		if (entry !== null) {
 			if (this.#externalTrack?.id !== entry.trackId) this.#externalTrack = null
 			this.lastTrackId = entry.trackId > 0 ? entry.trackId : null
-			this.#history.begin(entry.trackId)
+			const external = this.#externalTrack?.id === entry.trackId ? this.#externalTrack : null
+			if (external) {
+				this.#history.begin(entry.trackId, {
+					name: external.name,
+					artist: external.artists.join(', '),
+					album: external.album,
+					artworkUrl: external.artworkUrl,
+					duration: external.duration,
+					source: external.youtubeVideoId ? 'youtube' : 'stream',
+					...(external.youtubeVideoId ? { youtubeVideoId: external.youtubeVideoId } : {}),
+				})
+			} else {
+				this.#history.begin(entry.trackId)
+			}
 			void this.#controller.play(entry.trackId, { ...options, fromBeginning: true })
 		}
 	}
@@ -428,8 +455,17 @@ export class PlayerStore {
 		this.#beginEntryPlayback(this.#queue.playTrackId(id))
 	}
 
-	playYouTubeTrack = (track: { videoId: string; name: string; artist: string; album: string; artwork: string; duration: number; genre: string; year?: string }): void => {
+	playYouTubeTrack = (
+		track: { videoId: string; name: string; artist: string; album: string; artwork: string; duration: number; genre: string; year?: string },
+		options: { continueRadio?: boolean } = {},
+	): void => {
 		if (typeof navigator !== 'undefined' && !navigator.onLine) return
+		if (!options.continueRadio) {
+			this.#radioGeneration += 1
+			this.#radioSeenVideoIds.clear()
+			this.#radioEnabled = true
+		}
+		this.#radioSeenVideoIds.add(track.videoId)
 		const id = -Date.now()
 		const external = {
 			id, name: track.name, album: track.album, artists: [track.artist], year: track.year ?? '',
@@ -446,6 +482,9 @@ export class PlayerStore {
 	}
 	playExternalTrack = (track: { name: string; artist: string; album: string; artwork: string; duration: number; genre: string; streamUrl: string }): void => {
 		if (typeof navigator !== 'undefined' && !navigator.onLine) return
+		this.#radioEnabled = false
+		this.#radioGeneration += 1
+		this.#radioSeenVideoIds.clear()
 		const id = -Date.now()
 		const external = {
 			id, name: track.name, album: track.album, artists: [track.artist], year: '',
@@ -459,6 +498,79 @@ export class PlayerStore {
 		this.#externalTrack = external
 		this.lastTrackId = null
 		this.#beginEntryPlayback(this.#queue.setSource([id], 0))
+	}
+
+
+	#playRadioNext = async (current: Track & { youtubeVideoId?: string; artworkUrl: string }): Promise<void> => {
+		const generation = this.#radioGeneration
+		const currentVideoId = current.youtubeVideoId
+		if (!currentVideoId) {
+			this.pause()
+			return
+		}
+
+		const artist = current.artists?.filter(Boolean).join(', ') || 'Music'
+		const genre = current.genre?.filter(Boolean)[0] || ''
+		const title = current.name || ''
+		const queries = [
+			[artist, genre, 'songs'].filter(Boolean).join(' '),
+			['songs like', title, artist].filter(Boolean).join(' '),
+			[genre, 'popular songs'].filter(Boolean).join(' '),
+		].filter((query, index, all) => query.trim() && all.indexOf(query) === index)
+
+		try {
+			const resultSets = await Promise.all(queries.map((query) => searchInnerTube(query)))
+			if (generation !== this.#radioGeneration) return
+			if (this.#queue.count('manual') > 0 || this.#queue.count('source') > 0) return
+
+			const candidates = new Map<string, { videoId: string; title: string; artist: string; album: string; thumbnail: string; duration: string; genre?: string; year?: string; score: number }>()
+			for (const [queryIndex, results] of resultSets.entries()) {
+				for (const [rank, candidate] of results.entries()) {
+					if (!candidate.videoId || !candidate.title || !candidate.artist) continue
+					if (this.#radioSeenVideoIds.has(candidate.videoId) || candidate.videoId === currentVideoId) continue
+					const normalizedTitle = candidate.title.toLowerCase().replace(/[^a-z0-9]/g, '')
+					const normalizedCurrentTitle = title.toLowerCase().replace(/[^a-z0-9]/g, '')
+					const normalizedArtist = candidate.artist.toLowerCase().replace(/[^a-z0-9]/g, '')
+					const normalizedCurrentArtist = artist.toLowerCase().replace(/[^a-z0-9]/g, '')
+					if (normalizedTitle === normalizedCurrentTitle && normalizedArtist === normalizedCurrentArtist) continue
+
+					const sameArtist = normalizedArtist === normalizedCurrentArtist
+					const sameGenre = Boolean(genre && candidate.genre?.toLowerCase().includes(genre.toLowerCase()))
+					const durationSeconds = candidate.duration.split(':').reduce((total, part) => total * 60 + Number(part || 0), 0)
+					const reasonableDuration = durationSeconds >= 75 && durationSeconds <= 600
+					// Blend query relevance, genre affinity, artist variety, and track length.
+					// The rank bonus is deliberately small so one search endpoint cannot dominate.
+					const score =
+						(queryIndex === 0 ? 0.12 : queryIndex === 1 ? 0.2 : 0.08) +
+						(sameGenre ? 0.34 : genre ? 0 : 0.12) +
+						(sameArtist ? 0.08 : 0.22) +
+						(reasonableDuration ? 0.12 : 0) +
+						Math.max(0, 0.08 - rank * 0.008)
+					const existing = candidates.get(candidate.videoId)
+					if (!existing || score > existing.score) candidates.set(candidate.videoId, { ...candidate, score })
+				}
+			}
+
+			const next = [...candidates.values()].sort((a, b) => b.score - a.score)[0]
+			if (!next || generation !== this.#radioGeneration) {
+				this.pause()
+				return
+			}
+
+			this.#radioSeenVideoIds.add(next.videoId)
+			this.playYouTubeTrack({
+				videoId: next.videoId,
+				name: next.title,
+				artist: next.artist,
+				album: next.album || 'Single',
+				artwork: next.thumbnail || '',
+				duration: next.duration.split(':').reduce((total, part) => total * 60 + Number(part || 0), 0),
+				genre: next.genre || genre || 'Music',
+				year: next.year,
+			}, { continueRadio: true })
+		} catch {
+			if (generation === this.#radioGeneration) this.pause()
+		}
 	}
 
 	togglePlay = (): void => {

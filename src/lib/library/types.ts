@@ -116,10 +116,22 @@ export interface PlaylistEntry {
 	addedAt: number
 }
 
+export interface PlayHistorySnapshot {
+	name: string
+	artist: string
+	album: string
+	artworkUrl: string
+	duration: number
+	source: 'youtube' | 'stream'
+	youtubeVideoId?: string
+}
+
 export interface PlayHistoryEntry {
 	id: number
 	trackId: number
 	playedAt: number
+	/** Metadata for external tracks that are intentionally not part of the offline library. */
+	snapshot?: PlayHistorySnapshot
 }
 
 export interface Directory {

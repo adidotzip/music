@@ -33,6 +33,7 @@
 	}
 
 	const player = usePlayer()
+	const dialogs = useDialogsStore()
 	let query = $state('')
 	let expanded = $state(false)
 	let songs = $state<Song[]>([])
@@ -202,6 +203,47 @@
 		}
 	}
 
+	const addSongToPlaylist = async (song: Song) => {
+		if (savingTrackIds.includes(song.trackId)) return
+		if (!isOnline || !navigator.onLine) {
+			isOnline = false
+			error = 'Connect to the internet to add a Discovery song to a playlist.'
+			return
+		}
+
+		savingTrackIds = [...savingTrackIds, song.trackId]
+		error = ''
+		try {
+			const db = await getDatabase()
+			let saved = await db.getFromIndex('tracks', 'uuid', `discovery:youtube:${song.videoId}`)
+			let trackId = saved?.id
+			if (trackId === undefined) {
+				const download = await downloadInnerTubeTrack(song.videoId)
+				trackId = await saveDiscoveryTrack({
+					id: song.videoId,
+					source: 'youtube',
+					name: song.title,
+					artist: song.artist,
+					album: song.album,
+					year: song.year,
+					genre: song.genre,
+					duration: download.durationSeconds || song.duration / 1000,
+					artwork: song.artwork.startsWith('https://') ? song.artwork : undefined,
+					audioData: download.data,
+					mimeType: download.mimeType,
+					extension: download.mimeType.includes('webm') ? 'webm' : 'm4a',
+				})
+				saved = await db.get('tracks', trackId)
+				if (!saved) throw new Error('The downloaded track could not be verified in your library.')
+			}
+			dialogs.openDialog('addToPlaylist', [trackId])
+		} catch (cause) {
+			error = cause instanceof Error ? cause.message : 'Could not prepare this song for a playlist.'
+		} finally {
+			savingTrackIds = savingTrackIds.filter((id) => id !== song.trackId)
+		}
+	}
+
 	const downloadSong = async (song: Song) => {
 		if (downloadingTrackIds.includes(song.trackId)) return
 		if (!isOnline || !navigator.onLine) {
@@ -337,6 +379,15 @@
 							<div class="flex items-center justify-between gap-2">
 								<span class="text-label-sm text-onSurfaceVariant">#{index + 1}{#if song.duration} · {duration(song.duration)}{/if}</span>
 								<div class="flex items-center gap-2">
+								<Button
+									kind="toned-low"
+									class="size-10 !min-w-10 !rounded-full !p-0"
+									ariaLabel="Add to playlist"
+									disabled={savingTrackIds.includes(song.trackId) || !isOnline}
+									onclick={() => void addSongToPlaylist(song)}
+								>
+									<Icon type="addPlaylist" class="size-5" />
+								</Button>
 								<Button
 									kind="toned-low"
 									class="size-10 !min-w-10 !rounded-full !p-0"

@@ -6,7 +6,7 @@ import type { LayoutLoad } from './$types.ts'
 import { getLayoutProps } from './layout-props.ts'
 
 interface LoadResult {
-	historyTrackIds: PageQueryResult<number[]>
+	historyTrackIds: PageQueryResult<import('#lib/library/types.ts').PlayHistoryEntry[]>
 	noPlayerOverlay: boolean
 	htmlOverflow: 'auto'
 }
@@ -18,7 +18,7 @@ const createPlayHistoryQuery = () =>
 			const db = await getDatabase()
 			const entries = await db.getAllFromIndex('playHistory', 'playedAt')
 
-			return entries.map((entry) => entry.trackId).reverse()
+			return entries.reverse()
 		},
 		onDatabaseChange: (changes, actions) => {
 			for (const change of changes) {
