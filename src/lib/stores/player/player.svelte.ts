@@ -537,8 +537,11 @@ export class PlayerStore {
 			title: track.name || 'Unknown title',
 			artist: track.artists?.filter(Boolean).join(', ') || 'Unknown artist',
 			album: track.album || undefined,
-			// YouTube/stream artwork is publicly reachable; local IndexedDB artwork is not.
-			artworkUrl: this.#externalTrack?.id === track.id ? this.#externalTrack.artworkUrl : undefined,
+			// Saved Discovery tracks retain their public YouTube/iTunes cover URL in IndexedDB.
+			// This remains available even when the audio itself is played fully offline.
+			artworkUrl: this.#externalTrack?.id === track.id
+				? this.#externalTrack.artworkUrl
+				: track.artworkUrl,
 			durationSeconds: durationSeconds || track.duration / 1000,
 			positionSeconds: Math.max(0, positionSeconds),
 			playing,
