@@ -1,6 +1,7 @@
 import { AudioGraph } from '#lib/audio/audio-graph.svelte.ts'
 import { PlaybackController, type TrackLoader } from '#lib/audio/playback-controller.svelte.ts'
 import { onDatabaseChange } from '#lib/db/events.ts'
+import { isDesktopApp } from '#lib/discovery/innertube.ts'
 import {
 	clearDiscordPresence,
 	isDiscordPresenceEnabled,
@@ -515,8 +516,13 @@ export class PlayerStore {
 		positionSeconds: number,
 		durationSeconds: number,
 	): void {
+		if (!isDesktopApp()) return
 		if (!isDiscordPresenceEnabled() || !track) {
-			void clearDiscordPresence().catch(() => {})
+			try {
+				void clearDiscordPresence().catch(() => {})
+			} catch {
+				// The player can be disposed while the desktop bridge is shutting down.
+			}
 			return
 		}
 
@@ -540,6 +546,7 @@ export class PlayerStore {
 	}
 
 	dispose(): void {
+		this.#publishDiscordPresence(null, false, 0, 0)
 		this.#removeDatabaseListener?.()
 		this.#removeOfflineListener?.()
 		this.#controller.abort()
