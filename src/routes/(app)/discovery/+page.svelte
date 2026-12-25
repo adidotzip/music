@@ -11,6 +11,7 @@
 	import { FAVORITE_PLAYLIST_ID, toggleFavoriteTrack } from '#lib/library/playlists-actions.ts'
 	import {
 		downloadInnerTubeTrack,
+		downloadInnerTubeFile,
 		isDesktopApp,
 		searchInnerTube,
 		type InnerTubeSong,
@@ -37,6 +38,7 @@
 	let songs = $state<Song[]>([])
 	let resolvingVideo = $state(false)
 	let savingTrackIds = $state<string[]>([])
+	let downloadingTrackIds = $state<string[]>([])
 	let loading = $state(false)
 	let loadingTrending = $state(true)
 	let error = $state('')
@@ -198,6 +200,25 @@
 		}
 	}
 
+	const downloadSong = async (song: Song) => {
+		if (downloadingTrackIds.includes(song.trackId)) return
+		if (!isOnline || !navigator.onLine) {
+			isOnline = false
+			error = 'Connect to the internet to download a Discovery song.'
+			return
+		}
+		downloadingTrackIds = [...downloadingTrackIds, song.trackId]
+		error = ''
+		try {
+			const result = await downloadInnerTubeFile(song.videoId, song.title, song.artist)
+			if (!result.bytes) throw new Error('The downloaded file was empty.')
+		} catch (cause) {
+			error = cause instanceof Error ? cause.message : 'Could not download this song.'
+		} finally {
+			downloadingTrackIds = downloadingTrackIds.filter((id) => id !== song.trackId)
+		}
+	}
+
 	const play = (song: Song) => {
 		if (!isOnline || !navigator.onLine) {
 			isOnline = false
@@ -313,6 +334,20 @@
 						{#snippet action()}
 							<div class="flex items-center justify-between gap-2">
 								<span class="text-label-sm text-onSurfaceVariant">#{index + 1}{#if song.duration} · {duration(song.duration)}{/if}</span>
+								<div class="flex items-center gap-2">
+								<Button
+									kind="toned-low"
+									class="size-10 !min-w-10 !rounded-full !p-0"
+									ariaLabel="Download song to your computer"
+									disabled={downloadingTrackIds.includes(song.trackId) || !isOnline}
+									onclick={() => void downloadSong(song)}
+								>
+									{#if downloadingTrackIds.includes(song.trackId)}
+										<Icon type="cached" class="size-5 animate-spin" />
+									{:else}
+										<Icon type="download" class="size-5" />
+									{/if}
+								</Button>
 								<Button
 									kind="toned-low"
 									class="size-10 !min-w-10 !rounded-full !p-0"
@@ -326,6 +361,7 @@
 										<Icon type={favoriteTrackIds.includes(song.trackId) ? 'favorite' : 'favoriteOutline'} class="size-5" />
 									{/if}
 								</Button>
+								</div>
 							</div>
 						{/snippet}
 					</Card>
