@@ -74,7 +74,7 @@
 	const fetchSongs = async (term: string): Promise<Song[]> =>
 		(await searchInnerTube(term)).map(mapSong)
 
-	const refreshSavedStates = async (items: Song[]) => {
+	const refreshSavedStates = async (items: Song[], request: number) => {
 		try {
 			const db = await getDatabase()
 			const favoriteIds: string[] = []
@@ -87,6 +87,7 @@
 				])
 				if (favorite) favoriteIds.push(song.trackId)
 			}))
+			if (request !== requestId) return
 			favoriteTrackIds = favoriteIds
 		} catch {
 			error = 'Could not check your saved Discovery tracks.'
@@ -115,7 +116,7 @@
 			}
 			if (current !== requestId) return
 			songs = tracks.slice(0, 10)
-			void refreshSavedStates(songs)
+			await refreshSavedStates(songs, current)
 			if (!songs.length) error = 'No songs found.'
 		} catch (cause) {
 			if (current !== requestId) return
