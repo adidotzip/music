@@ -140,35 +140,36 @@ export interface AddTracksToPlaylistOptions {
 	trackIds: readonly number[]
 }
 
-export const dbAddTracksToPlaylistsWithTx = (
+export const dbAddTracksToPlaylistsWithTx = async (
 	store: DbPlaylistEntriesStore,
 	options: AddTracksToPlaylistOptions,
-) => {
-	const promises = options.trackIds.flatMap((trackId) =>
-		options.playlistIds.map(async (playlistId) => {
+): Promise<DatabaseChangeDetails[]> => {
+	const changes: DatabaseChangeDetails[] = []
+	const playlistTrackIndex = store.index('playlistTrack')
+
+	// A playlist is a set from the user's perspective. Avoid duplicate rows when
+	// the same Discovery track is added twice or is already present.
+	for (const trackId of new Set(options.trackIds)) {
+		for (const playlistId of new Set(options.playlistIds)) {
+			const existing = await playlistTrackIndex.get([playlistId, trackId])
+			if (existing) continue
+
 			const playlistEntry: Omit<PlaylistEntry, 'id'> = {
 				playlistId,
 				trackId,
 				addedAt: Date.now(),
 			}
-
 			const playlistEntryId = await store.add(playlistEntry as PlaylistEntry)
-
-			const change: DatabaseChangeDetails = {
+			changes.push({
 				storeName: 'playlistEntries',
 				key: playlistEntryId,
 				operation: 'add',
-				value: {
-					...playlistEntry,
-					id: playlistEntryId,
-				},
-			}
+				value: { ...playlistEntry, id: playlistEntryId },
+			})
+		}
+	}
 
-			return change
-		}),
-	)
-
-	return Promise.all(promises)
+	return changes
 }
 
 interface RemoveTracksFromPlaylistOptions {
