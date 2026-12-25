@@ -521,7 +521,9 @@ export class PlayerStore {
 
 		try {
 			// One failed recommendation query must not kill the entire radio queue.
-			const settledResults = await Promise.allSettled(queries.map((query) => searchInnerTube(query)))
+			const settledResults = await Promise.allSettled(
+				queries.map((query) => searchInnerTube(query)),
+			)
 			if (generation !== this.#radioGeneration) return
 			if (this.#queue.count('manual') > 0 || this.#queue.count('source') > 0) {
 				this.#beginEntryPlayback(this.#queue.advance(false))
