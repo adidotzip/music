@@ -133,26 +133,51 @@ fn runs_text(value: &Value) -> String {
 }
 
 fn parse_item(renderer: &Value) -> Option<MusicItem> {
-    let columns = renderer.get("flexColumns")?.as_array()?;
-    let title = runs_text(columns.first()?.pointer("/musicResponsiveListItemFlexColumnRenderer/text")?);
-    if title.is_empty() { return None; }
+    let columns = renderer.get("flexColumns").and_then(Value::as_array);
+    let title = columns
+        .and_then(|columns| columns.first())
+        .and_then(|column| column.pointer("/musicResponsiveListItemFlexColumnRenderer/text"))
+        .map(runs_text)
+        .filter(|value| !value.trim().is_empty())
+        .or_else(|| renderer.pointer("/title/runs/0/text").and_then(Value::as_str).map(str::to_string))
+        .or_else(|| renderer.pointer("/title/simpleText").and_then(Value::as_str).map(str::to_string))
+        .or_else(|| renderer.pointer("/musicTwoRowItemRenderer/title/runs/0/text").and_then(Value::as_str).map(str::to_string))?;
+    if title.trim().is_empty() { return None; }
+
     let mut video_ids = Vec::new();
     walk(renderer, "videoId", &mut video_ids);
     let video_id = renderer.pointer("/playlistItemData/videoId").and_then(Value::as_str)
         .or_else(|| renderer.pointer("/navigationEndpoint/watchEndpoint/videoId").and_then(Value::as_str))
         .or_else(|| renderer.pointer("/overlay/musicItemThumbnailOverlayRenderer/content/musicPlayButtonRenderer/playNavigationEndpoint/watchEndpoint/videoId").and_then(Value::as_str))
         .or_else(|| video_ids.into_iter().find_map(Value::as_str))?;
-    let metadata = columns.get(1).map(|column| runs_text(&column["musicResponsiveListItemFlexColumnRenderer"]["text"])).unwrap_or_default();
-    let parts: Vec<&str> = metadata.split(" • ").collect();
+
+    let metadata = columns
+        .and_then(|columns| columns.get(1))
+        .map(|column| runs_text(&column["musicResponsiveListItemFlexColumnRenderer"]["text"]))
+        .filter(|value| !value.trim().is_empty())
+        .or_else(|| renderer.get("subtitle").map(runs_text))
+        .or_else(|| renderer.get("longBylineText").map(runs_text))
+        .or_else(|| renderer.get("shortBylineText").map(runs_text))
+        .unwrap_or_default();
+    let parts: Vec<&str> = metadata.split(" • ").map(str::trim).filter(|part| !part.is_empty()).collect();
     let artist = parts.first().copied().unwrap_or("Unknown artist").to_string();
     let album = parts.get(1).copied().unwrap_or("Single").to_string();
+
     let duration = renderer.get("fixedColumns").and_then(Value::as_array)
-        .and_then(|v| v.first()).map(|v| runs_text(&v["musicResponsiveListItemFixedColumnRenderer"]["text"])).unwrap_or_default();
+        .and_then(|values| values.first())
+        .map(|value| runs_text(&value["musicResponsiveListItemFixedColumnRenderer"]["text"]))
+        .filter(|value| !value.is_empty())
+        .or_else(|| renderer.get("lengthText").map(runs_text))
+        .or_else(|| renderer.get("duration").map(runs_text))
+        .unwrap_or_default();
+
     let mut thumbnails = Vec::new();
     walk(renderer, "thumbnails", &mut thumbnails);
-    let thumbnail = thumbnails.iter().filter_map(|v| v.as_array()).flat_map(|v| v.iter())
-        .filter_map(|v| v.get("url").and_then(Value::as_str)).last().unwrap_or("").to_string();
-    let browse_id = renderer.pointer("/navigationEndpoint/browseEndpoint/browseId").and_then(Value::as_str).map(str::to_string);
+    let thumbnail = thumbnails.iter().filter_map(|value| value.as_array()).flat_map(|values| values.iter())
+        .filter_map(|value| value.get("url").and_then(Value::as_str)).last().unwrap_or("").to_string();
+    let browse_id = renderer.pointer("/navigationEndpoint/browseEndpoint/browseId")
+        .and_then(Value::as_str).map(str::to_string);
+
     let mut explicit_badges = Vec::new();
     walk(renderer, "musicExplicitBadgeRenderer", &mut explicit_badges);
     let mut accessibility = Vec::new();
@@ -161,6 +186,7 @@ fn parse_item(renderer: &Value) -> Option<MusicItem> {
         data.get("label").and_then(Value::as_str)
             .is_some_and(|label| label.eq_ignore_ascii_case("explicit"))
     });
+
     Some(MusicItem {
         video_id: video_id.to_string(),
         title,
@@ -176,7 +202,6 @@ fn parse_item(renderer: &Value) -> Option<MusicItem> {
         is_explicit,
     })
 }
-
 
 fn normalize_metadata(value: &str) -> String {
     value.chars()
@@ -254,10 +279,13 @@ async fn enrich_with_itunes(query: &str, items: &mut [MusicItem]) {
 fn parse_search_items(response: &Value) -> Vec<MusicItem> {
     let mut renderers = Vec::new();
     walk(response, "musicResponsiveListItemRenderer", &mut renderers);
+    // Some YouTube Music shelves use compact two-row song cards instead of
+    // responsive list rows. They still carry a playable videoId.
+    walk(response, "musicTwoRowItemRenderer", &mut renderers);
+
     let mut items = Vec::new();
     for renderer in renderers {
         if let Some(item) = parse_item(renderer) {
-            // Keep individual playable tracks, not charts, playlists, or mixes.
             let title = item.title.to_lowercase();
             let album = item.album.to_lowercase();
             let chart_terms = [
@@ -268,12 +296,6 @@ fn parse_search_items(response: &Value) -> Vec<MusicItem> {
             if chart_terms.iter().any(|term| title.contains(term) || album.contains(term)) {
                 continue;
             }
-            if item.artist.trim().is_empty()
-                || item.artist.eq_ignore_ascii_case("various artists")
-                || item.duration.is_empty()
-            {
-                continue;
-            }
             if !items.iter().any(|existing: &MusicItem| existing.video_id == item.video_id) {
                 items.push(item);
             }
@@ -281,34 +303,40 @@ fn parse_search_items(response: &Value) -> Vec<MusicItem> {
     }
     items
 }
-
 pub async fn search(query: &str) -> Result<Vec<MusicItem>, String> {
     let query = query.trim();
     if query.is_empty() { return Ok(Vec::new()); }
     let cfg = config().await?;
-    // Current YouTube Music "Songs" filter. The previous parameter silently
-    // returned an empty shelf for anonymous WEB_REMIX clients.
-    let response = post("search", json!({
+
+    // Try the Songs-filtered shelf first. Some anonymous WEB_REMIX sessions
+    // reject this filter entirely, so a failed request must not abort search.
+    let filtered = post("search", json!({
         "context": context(&cfg),
         "query": query,
         "params": "EgWKAQIIAWoKEAoQAxAEEAkQBQ%3D%3D"
-    }), &cfg).await?;
-    let mut items = parse_search_items(&response);
+    }), &cfg).await;
+    let mut items = filtered.as_ref().map(parse_search_items).unwrap_or_default();
 
-    // YouTube Music occasionally omits the filtered shelf for anonymous
-    // clients. Retry without a filter and retain only playable song rows.
+    // Always retry with the unfiltered response when the filtered shelf fails
+    // or cannot be decoded into playable songs.
     if items.is_empty() {
         let fallback = post("search", json!({
             "context": context(&cfg),
             "query": query
-        }), &cfg).await?;
+        }), &cfg).await.map_err(|fallback_error| {
+            match &filtered {
+                Err(filtered_error) => format!(
+                    "YouTube Music search failed. Filtered request: {filtered_error}. Fallback request: {fallback_error}"
+                ),
+                Ok(_) => fallback_error,
+            }
+        })?;
         items = parse_search_items(&fallback);
     }
 
     enrich_with_itunes(query, &mut items).await;
     Ok(items)
 }
-
 pub async fn player(video_id: &str) -> Result<PlayerInfo, String> {
     let cfg = config().await?;
     let web_response = post("player", json!({
@@ -407,4 +435,48 @@ pub async fn get_queue(video_id: &str) -> Result<Value, String> {
         "context": context(&cfg),
         "videoIds": [video_id]
     }), &cfg).await
+}
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn parses_sparse_playable_song_rows_without_duration() {
+        let response = json!({
+            "musicShelfRenderer": {
+                "contents": [{
+                    "musicResponsiveListItemRenderer": {
+                        "flexColumns": [
+                            {"musicResponsiveListItemFlexColumnRenderer": {"text": {"runs": [{"text": "STFU"}]}}},
+                            {"musicResponsiveListItemFlexColumnRenderer": {"text": {"runs": [{"text": "Drake"}]}}}
+                        ],
+                        "playlistItemData": {"videoId": "video-123"}
+                    }
+                }]
+            }
+        });
+        let songs = parse_search_items(&response);
+        assert_eq!(songs.len(), 1);
+        assert_eq!(songs[0].video_id, "video-123");
+        assert_eq!(songs[0].title, "STFU");
+        assert_eq!(songs[0].artist, "Drake");
+        assert_eq!(songs[0].duration, "");
+    }
+
+    #[test]
+    fn parses_two_row_song_cards() {
+        let response = json!({
+            "musicTwoRowItemRenderer": {
+                "title": {"runs": [{"text": "Example Song"}]},
+                "subtitle": {"runs": [{"text": "Example Artist"}, {"text": " • "}, {"text": "Example Album"}]},
+                "navigationEndpoint": {"watchEndpoint": {"videoId": "video-456"}}
+            }
+        });
+        let songs = parse_search_items(&response);
+        assert_eq!(songs.len(), 1);
+        assert_eq!(songs[0].video_id, "video-456");
+        assert_eq!(songs[0].title, "Example Song");
+        assert_eq!(songs[0].artist, "Example Artist");
+        assert_eq!(songs[0].album, "Example Album");
+    }
 }
