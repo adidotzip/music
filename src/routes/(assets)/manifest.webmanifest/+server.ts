@@ -1,4 +1,4 @@
-import { asset } from '$app/paths'
+import { base } from '$app/paths'
 import { APP_DESCRIPTION_EN, APP_NAME_EN, APP_NAME_SHORT_EN } from '#lib/app-metadata.ts'
 import { THEME_PALLETTE_DARK } from '#lib/server/theme-colors.ts'
 
@@ -16,22 +16,22 @@ const manifest = {
 	description: APP_DESCRIPTION_EN,
 	icons: [
 		{
-			src: asset('/icons/adi.png'),
-			sizes: '6250x6250',
+			src: `${base}/icons/adi-music-192.png`,
+			sizes: '192x192',
 			type: 'image/png',
 			purpose: 'any',
 		},
 		{
-			src: asset('/icons/adi.svg'),
+			src: `${base}/icons/adi-music-512.png`,
+			sizes: '512x512',
+			type: 'image/png',
+			purpose: 'any maskable',
+		},
+		{
+			src: `${base}/icons/adi-music.svg`,
 			type: 'image/svg+xml',
 			sizes: 'any',
 			purpose: 'any',
-		},
-		{
-			src: asset('/icons/adi.svg'),
-			type: 'image/svg+xml',
-			sizes: 'any',
-			purpose: 'maskable',
 		},
 	],
 }
