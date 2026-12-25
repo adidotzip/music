@@ -66,7 +66,9 @@
 		title: item.title,
 		artist: item.artist || 'Unknown artist',
 		album: item.album || 'Single',
-		artwork: item.itunesTrackId && item.thumbnail ? item.thumbnail : '/icons/adi-music.svg',
+		// Exact iTunes matches already replace thumbnail with the iTunes cover in the Rust metadata fallback.
+		// Otherwise keep YouTube Music's own thumbnail instead of the generic app icon.
+		artwork: item.thumbnail || '/icons/adi-music.svg',
 		duration: parseDuration(item.duration),
 		browseId: item.browseId,
 		year: item.year,
@@ -179,7 +181,7 @@
 					year: song.year,
 					genre: song.genre,
 					duration: download.durationSeconds || song.duration / 1000,
-					artwork: song.artwork,
+					artwork: song.artwork.startsWith('https://') ? song.artwork : undefined,
 					audioData: download.data,
 					mimeType: download.mimeType,
 					extension: download.mimeType.includes('webm') ? 'webm' : 'm4a',
