@@ -200,5 +200,6 @@
 	"validationMinLength": "कम से कम {min} वर्ण आवश्यक हैं",
 	"validationRequired": "यह फ़ील्ड आवश्यक है",
 	"year": "वर्ष",
-	"playerLyricsNotFound": "Lyrics not found"
+	"playerLyricsNotFound": "Lyrics not found",
+	"discoveryExplicit": "स्पष्ट"
 }
