@@ -2,7 +2,7 @@
 	import { goto } from '$app/navigation'
 	import { resolve } from '$app/paths'
 	import { page } from '$app/state'
-import { sharedAxisTransition } from 'm3-svelte'
+import { fade } from 'svelte/transition'
 	import BackButton from '#lib/components/BackButton.svelte'
 	import Button from '#lib/components/Button.svelte'
 	import Header from '#lib/components/Header.svelte'
@@ -126,7 +126,7 @@ import { sharedAxisTransition } from 'm3-svelte'
 				{#if isAudioControlsOpen}
 					<div
 						class="flex min-h-38 flex-col justify-center gap-2 px-4"
-						transition:sharedAxisTransition={{ direction: 'Y', rightSeam: false }}
+						in:fade={{ duration: 140 }}
 					>
 						{#if player.canChangeVolume}
 							<div
@@ -167,7 +167,7 @@ import { sharedAxisTransition } from 'm3-svelte'
 				{:else}
 					<div
 						class="flex flex-col gap-6 px-4 py-5"
-						transition:sharedAxisTransition={{ direction: 'Y', rightSeam: true }}
+						in:fade={{ duration: 140 }}
 					>
 						<Timeline class="w-full" />
 
