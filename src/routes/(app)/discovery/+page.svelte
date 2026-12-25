@@ -139,7 +139,7 @@
 			const tracks = await fetchSongs('top songs')
 			if (current !== requestId) return
 			songs = tracks.slice(0, 10)
-			void refreshSavedStates(songs)
+			await refreshSavedStates(songs, current)
 			if (!songs.length) error = 'No popular songs found.'
 		} catch (cause) {
 			if (current !== requestId) return
