@@ -3,11 +3,16 @@ use base64::Engine;
 use reqwest::header::{HeaderMap, HeaderValue, ACCEPT, CONTENT_TYPE, USER_AGENT as USER_AGENT_HEADER};
 use serde::Serialize;
 use serde_json::{json, Value};
+use std::sync::OnceLock;
 use std::time::Duration;
+use tokio::sync::OnceCell;
 
 pub const USER_AGENT: &str = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
 const HOME: &str = "https://music.youtube.com/";
 const API: &str = "https://music.youtube.com/youtubei/v1";
+
+static HTTP_CLIENT: OnceLock<reqwest::Client> = OnceLock::new();
+static CLIENT_CONFIG: OnceCell<ClientConfig> = OnceCell::const_new();
 
 #[derive(Clone, Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -43,22 +48,26 @@ struct ClientConfig {
 }
 
 fn client() -> reqwest::Client {
-    reqwest::Client::builder()
-        .user_agent(USER_AGENT)
-        .timeout(Duration::from_secs(25))
-        .build()
-        .expect("valid HTTP client")
+    HTTP_CLIENT.get_or_init(|| {
+        reqwest::Client::builder()
+            .user_agent(USER_AGENT)
+            .timeout(Duration::from_secs(25))
+            .build()
+            .expect("valid HTTP client")
+    }).clone()
 }
 
 async fn config() -> Result<ClientConfig, String> {
-    let html = client().get(HOME).header("Accept-Language", "en-US,en;q=0.9").send().await
-        .map_err(|e| format!("Could not load YouTube Music client config: {e}"))?
-        .error_for_status().map_err(|e| e.to_string())?
-        .text().await.map_err(|e| e.to_string())?;
-    let key = extract_string(&html, "INNERTUBE_API_KEY").ok_or("YouTube Music did not expose its InnerTube API key.")?;
-    let version = extract_string(&html, "INNERTUBE_CLIENT_VERSION").ok_or("YouTube Music did not expose its client version.")?;
-    let visitor_data = extract_string(&html, "VISITOR_DATA");
-    Ok(ClientConfig { key, version, visitor_data })
+    CLIENT_CONFIG.get_or_try_init(|| async {
+        let html = client().get(HOME).header("Accept-Language", "en-US,en;q=0.9").send().await
+            .map_err(|e| format!("Could not load YouTube Music client config: {e}"))?
+            .error_for_status().map_err(|e| e.to_string())?
+            .text().await.map_err(|e| e.to_string())?;
+        let key = extract_string(&html, "INNERTUBE_API_KEY").ok_or("YouTube Music did not expose its InnerTube API key.")?;
+        let version = extract_string(&html, "INNERTUBE_CLIENT_VERSION").ok_or("YouTube Music did not expose its client version.")?;
+        let visitor_data = extract_string(&html, "VISITOR_DATA");
+        Ok(ClientConfig { key, version, visitor_data })
+    }).await.cloned()
 }
 
 fn extract_string(source: &str, key: &str) -> Option<String> {
