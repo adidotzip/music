@@ -29,9 +29,11 @@ pub fn discord_presence_update(
     state: tauri::State<'_, DiscordPresence>,
     payload: PresencePayload,
 ) -> Result<(), String> {
+    // Keep the app ID available in local builds as well as CI builds.
+    const DEFAULT_DISCORD_CLIENT_ID: &str = "1219911045926223914";
     let client_id = option_env!("DISCORD_CLIENT_ID")
         .filter(|id| !id.trim().is_empty())
-        .ok_or_else(|| "Discord Rich Presence is not configured in this build.".to_string())?;
+        .unwrap_or(DEFAULT_DISCORD_CLIENT_ID);
 
     let title = payload.title.trim();
     let artist = payload.artist.trim();
