@@ -200,5 +200,6 @@
 	"validationMinLength": "At least {min} characters are required",
 	"validationRequired": "Field is required",
 	"year": "Year",
-	"playerLyricsNotFound": "Lyrics not found"
+	"playerLyricsNotFound": "Lyrics not found",
+	"discoveryExplicit": "Explicit"
 }

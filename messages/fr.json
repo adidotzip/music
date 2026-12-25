@@ -200,5 +200,6 @@
 	"validationMinLength": "{min} caractères minimum requis",
 	"validationRequired": "Champ obligatoire",
 	"year": "Année",
-	"playerLyricsNotFound": "Lyrics not found"
+	"playerLyricsNotFound": "Lyrics not found",
+	"discoveryExplicit": "Explicite"
 }
