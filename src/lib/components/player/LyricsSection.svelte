@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { onMount } from 'svelte'
 	import { formatArtists } from '#lib/helpers/utils/text.ts'
+	import { getInnerTubeLyrics, isDesktopApp } from '#lib/discovery/innertube.ts'
 	import Loading from '../Loading.svelte'
 
 	const player = usePlayer()
@@ -85,6 +86,20 @@
 		).join('')}</div></body></tt>`
 	}
 
+	const durationSeconds = (activeTrack: NonNullable<typeof track>) => {
+		// Discovery tracks store duration in milliseconds; library tracks store seconds.
+		const isYouTubeTrack = Boolean((activeTrack as typeof activeTrack & { youtubeVideoId?: string }).youtubeVideoId)
+		return isYouTubeTrack ? activeTrack.duration / 1000 : activeTrack.duration
+	}
+
+	const toLrcTimestamp = (milliseconds: number) => {
+		const centiseconds = Math.max(0, Math.floor(milliseconds / 10))
+		const minutes = Math.floor(centiseconds / 6000)
+		const seconds = Math.floor((centiseconds % 6000) / 100)
+		const fraction = centiseconds % 100
+		return `[${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}.${String(fraction).padStart(2, '0')}]`
+	}
+
 	$effect(() => {
 		const activeTrack = track
 		if (!activeTrack) {
@@ -93,35 +108,70 @@
 		}
 
 		let cancelled = false
+		const youtubeVideoId = (activeTrack as typeof activeTrack & { youtubeVideoId?: string }).youtubeVideoId
+		const seconds = durationSeconds(activeTrack)
 		const params = new URLSearchParams({
 			track: activeTrack.name,
 			artist: formatArtists(activeTrack.artists),
 			prefer: 'word'
 		})
-		if (activeTrack.album && !activeTrack.album.startsWith('~')) params.set('album', activeTrack.album)
-		if (activeTrack.duration > 0) params.set('duration', String(Math.round(activeTrack.duration)))
+		// "Single" is only a Discovery placeholder, not a useful album match.
+		if (activeTrack.album && !activeTrack.album.startsWith('~') && activeTrack.album.toLowerCase() !== 'single') {
+			params.set('album', activeTrack.album)
+		}
+		if (seconds > 0) params.set('duration', String(Math.round(seconds)))
 
 		loading = true
 		error = false
 		lyricsData = null
-		fetch(`https://lyrics.adi.rest/api/lyrics?${params.toString()}`)
-			.then(async response => {
-				if (!response.ok) throw new Error(`Lyrics API returned ${response.status}`)
-				return await response.json() as LyricsResponse
-			})
-			.then(data => {
+
+		void (async () => {
+			try {
+				let data: LyricsResponse | null = null
+				try {
+					const response = await fetch(`https://lyrics.adi.rest/api/lyrics?${params.toString()}`)
+					if (!response.ok) throw new Error(`Lyrics API returned ${response.status}`)
+					const result = await response.json() as LyricsResponse
+					if (result.lyrics && (result.found !== false)) data = result
+				} catch (cause) {
+					console.warn('Adi Lyrics lookup failed; trying the YouTube Music transcript:', cause)
+				}
+
+				// Discovery is a YouTube stream, so use its native transcript endpoint as a fallback.
+				if (!data?.lyrics && youtubeVideoId && isDesktopApp()) {
+					const result = await getInnerTubeLyrics(youtubeVideoId) as {
+						cues?: Array<{ startOffsetMs?: number; text?: string }>
+					}
+					const cues = (result.cues ?? []).filter(cue =>
+						typeof cue.startOffsetMs === 'number' && typeof cue.text === 'string' && cue.text.trim()
+					)
+					if (cues.length) {
+						data = {
+							found: true,
+							lyrics: {
+								track: activeTrack.name,
+								artist: formatArtists(activeTrack.artists),
+								syncedLyrics: cues.map(cue => `${toLrcTimestamp(cue.startOffsetMs!)}${cue.text!.trim()}`).join('\n'),
+								provider: 'YouTube Music'
+							},
+							sources: ['YouTube Music']
+						}
+					}
+				}
 				if (!cancelled) {
 					lyricsData = data
-					if (!data.found || !data.lyrics) error = true
+					error = !data?.lyrics
 				}
-			})
-			.catch((cause: unknown) => {
+			} catch (cause) {
 				if (!cancelled) {
-					console.error('Lyrics provider search failed:', cause)
+					console.error('Lyrics lookup failed:', cause)
+					lyricsData = null
 					error = true
 				}
-			})
-			.finally(() => { if (!cancelled) loading = false })
+			} finally {
+				if (!cancelled) loading = false
+			}
+		})()
 
 		return () => { cancelled = true }
 	})
@@ -145,12 +195,13 @@
 		const playing = player.playing
 		if (!element || !activeTrack || !data) return
 
-		const ttml = toTtml(data, activeTrack.duration * 1000)
+		const durationMs = durationSeconds(activeTrack) * 1000
+		const ttml = toTtml(data, durationMs)
 		element.songTitle = activeTrack.name
 		element.songArtist = formatArtists(activeTrack.artists)
 		element.songAlbum = activeTrack.album
-		element.songDurationMs = activeTrack.duration * 1000
-		element.duration = activeTrack.duration * 1000
+		element.songDurationMs = durationMs
+		element.duration = durationMs
 		element.currentTime = currentTime * 1000
 		element.paused = !playing
 		element.ttml = ttml
@@ -188,11 +239,11 @@
 			<am-lyrics
 				bind:this={lyricsElement}
 				class="block size-full overflow-hidden"
-				ttml={toTtml(lyricsData.lyrics, track.duration * 1000)}
+				ttml={toTtml(lyricsData.lyrics, durationSeconds(track) * 1000)}
 				song-title={track.name}
 				song-artist={formatArtists(track.artists)}
 				current-time={player.currentTime * 1000}
-				duration={track.duration * 1000}
+				duration={durationSeconds(track) * 1000}
 				paused={!player.playing}
 				highlight-color="var(--color-primary)"
 				font-family="var(--font-sans)"
