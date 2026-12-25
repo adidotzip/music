@@ -537,6 +537,8 @@ export class PlayerStore {
 			title: track.name || 'Unknown title',
 			artist: track.artists?.filter(Boolean).join(', ') || 'Unknown artist',
 			album: track.album || undefined,
+			// YouTube/stream artwork is publicly reachable; local IndexedDB artwork is not.
+			artworkUrl: this.#externalTrack?.id === track.id ? this.#externalTrack.artworkUrl : undefined,
 			durationSeconds: durationSeconds || track.duration / 1000,
 			positionSeconds: Math.max(0, positionSeconds),
 			playing,
