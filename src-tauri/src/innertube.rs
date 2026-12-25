@@ -3,11 +3,16 @@ use base64::Engine;
 use reqwest::header::{HeaderMap, HeaderValue, ACCEPT, CONTENT_TYPE, USER_AGENT as USER_AGENT_HEADER};
 use serde::Serialize;
 use serde_json::{json, Value};
+use std::sync::OnceLock;
 use std::time::Duration;
+use tokio::sync::OnceCell;
 
 pub const USER_AGENT: &str = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
 const HOME: &str = "https://music.youtube.com/";
 const API: &str = "https://music.youtube.com/youtubei/v1";
+
+static HTTP_CLIENT: OnceLock<reqwest::Client> = OnceLock::new();
+static CLIENT_CONFIG: OnceCell<ClientConfig> = OnceCell::const_new();
 
 #[derive(Clone, Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -43,22 +48,26 @@ struct ClientConfig {
 }
 
 fn client() -> reqwest::Client {
-    reqwest::Client::builder()
-        .user_agent(USER_AGENT)
-        .timeout(Duration::from_secs(25))
-        .build()
-        .expect("valid HTTP client")
+    HTTP_CLIENT.get_or_init(|| {
+        reqwest::Client::builder()
+            .user_agent(USER_AGENT)
+            .timeout(Duration::from_secs(25))
+            .build()
+            .expect("valid HTTP client")
+    }).clone()
 }
 
 async fn config() -> Result<ClientConfig, String> {
-    let html = client().get(HOME).header("Accept-Language", "en-US,en;q=0.9").send().await
-        .map_err(|e| format!("Could not load YouTube Music client config: {e}"))?
-        .error_for_status().map_err(|e| e.to_string())?
-        .text().await.map_err(|e| e.to_string())?;
-    let key = extract_string(&html, "INNERTUBE_API_KEY").ok_or("YouTube Music did not expose its InnerTube API key.")?;
-    let version = extract_string(&html, "INNERTUBE_CLIENT_VERSION").ok_or("YouTube Music did not expose its client version.")?;
-    let visitor_data = extract_string(&html, "VISITOR_DATA");
-    Ok(ClientConfig { key, version, visitor_data })
+    CLIENT_CONFIG.get_or_try_init(|| async {
+        let html = client().get(HOME).header("Accept-Language", "en-US,en;q=0.9").send().await
+            .map_err(|e| format!("Could not load YouTube Music client config: {e}"))?
+            .error_for_status().map_err(|e| e.to_string())?
+            .text().await.map_err(|e| e.to_string())?;
+        let key = extract_string(&html, "INNERTUBE_API_KEY").ok_or("YouTube Music did not expose its InnerTube API key.")?;
+        let version = extract_string(&html, "INNERTUBE_CLIENT_VERSION").ok_or("YouTube Music did not expose its client version.")?;
+        let visitor_data = extract_string(&html, "VISITOR_DATA");
+        Ok(ClientConfig { key, version, visitor_data })
+    }).await.cloned()
 }
 
 fn extract_string(source: &str, key: &str) -> Option<String> {
@@ -82,8 +91,7 @@ fn context(cfg: &ClientConfig) -> Value {
     json!({ "client": client })
 }
 
-async fn post(endpoint: &str, body: Value) -> Result<Value, String> {
-    let cfg = config().await?;
+async fn post(endpoint: &str, body: Value, cfg: &ClientConfig) -> Result<Value, String> {
     let url = format!("{API}/{endpoint}?key={}&prettyPrint=false", cfg.key);
     let mut headers = HeaderMap::new();
     headers.insert(CONTENT_TYPE, HeaderValue::from_static("application/json"));
@@ -169,7 +177,7 @@ async fn enrich_with_itunes(query: &str, items: &mut [MusicItem]) {
         "https://itunes.apple.com/search?term={}&entity=song&limit=30&country=us",
         urlencoding::encode(query)
     );
-    let response = match client().get(url).send().await {
+    let response = match client().get(url).timeout(Duration::from_secs(5)).send().await {
         Ok(response) if response.status().is_success() => response,
         _ => return,
     };
@@ -222,7 +230,7 @@ pub async fn search(query: &str) -> Result<Vec<MusicItem>, String> {
         "context": context(&cfg),
         "query": query,
         "params": "EgWKAQIIAWoKEAkQBRAKEAMQBA%3D%3D"
-    })).await?;
+    }), &cfg).await?;
     let mut renderers = Vec::new();
     walk(&response, "musicResponsiveListItemRenderer", &mut renderers);
     let mut items = Vec::new();
@@ -244,7 +252,7 @@ pub async fn player(video_id: &str) -> Result<PlayerInfo, String> {
         "videoId": video_id,
         "contentCheckOk": true,
         "racyCheckOk": true
-    })).await?;
+    }), &cfg).await?;
     let status = response.pointer("/playabilityStatus/status").and_then(Value::as_str).unwrap_or("UNKNOWN");
     if status != "OK" {
         let reason = response.pointer("/playabilityStatus/reason").and_then(Value::as_str).unwrap_or(status);
@@ -264,12 +272,12 @@ pub async fn player(video_id: &str) -> Result<PlayerInfo, String> {
 
 pub async fn browse(browse_id: &str) -> Result<Value, String> {
     let cfg = config().await?;
-    post("browse", json!({ "context": context(&cfg), "browseId": browse_id })).await
+    post("browse", json!({ "context": context(&cfg), "browseId": browse_id }), &cfg).await
 }
 
 pub async fn next(video_id: &str) -> Result<Value, String> {
     let cfg = config().await?;
-    post("next", json!({ "context": context(&cfg), "videoId": video_id })).await
+    post("next", json!({ "context": context(&cfg), "videoId": video_id }), &cfg).await
 }
 
 pub async fn lyrics(video_id: &str) -> Result<Value, String> {
@@ -278,7 +286,7 @@ pub async fn lyrics(video_id: &str) -> Result<Value, String> {
     let response = post("get_transcript", json!({
         "context": context(&cfg),
         "params": params
-    })).await?;
+    }), &cfg).await?;
     let mut groups = Vec::new();
     walk(&response, "transcriptCueGroupRenderer", &mut groups);
     let cues: Vec<Value> = groups.iter().filter_map(|group| {
@@ -302,5 +310,5 @@ pub async fn get_queue(video_id: &str) -> Result<Value, String> {
     post("music/get_queue", json!({
         "context": context(&cfg),
         "videoIds": [video_id]
-    })).await
+    }), &cfg).await
 }

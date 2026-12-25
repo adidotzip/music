@@ -8,7 +8,7 @@
 	import LibraryNavigation from '#lib/components/LibraryNavigation.svelte'
 	import { saveDiscoveryTrack } from '#lib/discovery/save-track.ts'
 	import {
-		getInnerTubePlayer,
+		downloadInnerTubeTrack,
 		isDesktopApp,
 		searchInnerTube,
 		type InnerTubeSong,
@@ -120,20 +120,20 @@
 		savingTrackIds = [...savingTrackIds, song.trackId]
 		error = ''
 		try {
-			const details = await getInnerTubePlayer(song.videoId)
-			if (!details.audioUrl) {
-				throw new Error('This track is not available for offline download.')
-			}
+			const download = await downloadInnerTubeTrack(song.videoId)
 			await saveDiscoveryTrack({
 				id: song.videoId,
 				source: 'youtube',
 				name: song.title,
 				artist: song.artist,
 				album: song.album,
-				duration: details.durationSeconds || song.duration / 1000,
+				year: song.year,
+				genre: song.genre,
+				duration: download.durationSeconds || song.duration / 1000,
 				artwork: song.artwork,
-				downloadUrl: details.audioUrl,
-				extension: details.mimeType?.includes('webm') ? 'webm' : 'm4a',
+				audioData: download.data,
+				mimeType: download.mimeType,
+				extension: download.mimeType.includes('webm') ? 'webm' : 'm4a',
 			})
 			addedTrackIds = [...new Set([...addedTrackIds, song.trackId])]
 			localStorage.setItem('adi-music-discovery-library-v1', JSON.stringify(addedTrackIds))

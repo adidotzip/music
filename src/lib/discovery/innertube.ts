@@ -24,6 +24,13 @@ export type InnerTubePlayer = {
 	mimeType?: string | null
 }
 
+export type InnerTubeDownload = {
+	data: string
+	bytes: number
+	durationSeconds: number
+	mimeType: string
+}
+
 const invoke = <T>(command: string, args?: Record<string, unknown>): Promise<T> => {
 	const tauri = (window as TauriWindow).__TAURI__?.core
 	if (!tauri?.invoke) throw new Error('Discovery is available in the Adi Music desktop app.')
@@ -51,5 +58,5 @@ export const getInnerTubeQueue = (videoId: string) =>
 export const getInnerTubeLyrics = (videoId: string) =>
 	invoke<Record<string, unknown>>('innertube_lyrics', { videoId })
 
-export const downloadInnerTubeTrack = (videoId: string, title: string, artist: string) =>
-	invoke<{ path: string; bytes: number }>('download_track', { videoId, title, artist })
+export const downloadInnerTubeTrack = (videoId: string) =>
+	invoke<InnerTubeDownload>('download_track_bytes', { videoId })

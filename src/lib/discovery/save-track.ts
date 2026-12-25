@@ -20,10 +20,12 @@ export interface DiscoveryDownload {
 	name: string
 	artist: string
 	album?: string
+	year?: string
 	genre?: string
 	duration: number
 	artwork?: string
-	downloadUrl: string
+	audioData: string
+	mimeType: string
 	extension: 'mp3' | 'm4a' | 'webm'
 	previewOnly?: boolean
 }
@@ -38,32 +40,30 @@ const safeFilePart = (value: string): string =>
 export const discoveryTrackUuid = (item: Pick<DiscoveryDownload, 'id' | 'source'>): string =>
 	`discovery:${item.source}:${item.id}`
 
+const decodeAudio = (encoded: string, mimeType: string): Blob => {
+	const binary = atob(encoded)
+	const bytes = new Uint8Array(binary.length)
+	for (let offset = 0; offset < binary.length; offset += 32_768) {
+		const end = Math.min(offset + 32_768, binary.length)
+		for (let index = offset; index < end; index++) bytes[index] = binary.charCodeAt(index)
+	}
+	return new Blob([bytes], { type: mimeType })
+}
+
 export const saveDiscoveryTrack = async (item: DiscoveryDownload): Promise<number> => {
 	const db = await getDatabase()
 	const uuid = discoveryTrackUuid(item)
 	const existing = await db.getFromIndex('tracks', 'uuid', uuid)
-	if (existing) {
-		return existing.id
-	}
+	if (existing) return existing.id
 
-	const response = await fetch(item.downloadUrl)
-	if (!response.ok) {
-		throw new Error(`The audio download failed (${response.status}).`)
-	}
+	const audio = decodeAudio(item.audioData, item.mimeType)
+	if (!audio.size) throw new Error('The provider returned an empty audio file.')
+	if (audio.size > 300 * 1024 * 1024) throw new Error('This track is too large to store in the offline library.')
 
-	const audio = await response.blob()
-	if (!audio.size) {
-		throw new Error('The provider returned an empty audio file.')
-	}
-	if (audio.size > 300 * 1024 * 1024) {
-		throw new Error('This track is too large to store in the offline library.')
-	}
-
-	const mimeType = item.extension === 'mp3' ? 'audio/mpeg' : item.extension === 'webm' ? 'audio/webm' : 'audio/mp4'
 	const file = new File(
 		[audio],
 		`${safeFilePart(item.artist)} - ${safeFilePart(item.name)} [${safeFilePart(item.id)}].${item.extension}`,
-		{ type: mimeType, lastModified: Date.now() },
+		{ type: item.mimeType, lastModified: Date.now() },
 	)
 
 	let imageRecord: ImageRecord | undefined
@@ -82,16 +82,12 @@ export const saveDiscoveryTrack = async (item: DiscoveryDownload): Promise<numbe
 		}
 	}
 
-	const artists = item.artist
-		.split(ARTIST_SEPARATOR)
-		.map((artist) => artist.trim())
-		.filter(Boolean)
-
+	const artists = item.artist.split(ARTIST_SEPARATOR).map((artist) => artist.trim()).filter(Boolean)
 	const metadata: UnknownTrack = {
 		name: item.name,
 		album: item.album || UNKNOWN_ITEM,
 		artists: artists.length > 0 ? artists : [UNKNOWN_ITEM],
-		year: UNKNOWN_ITEM,
+		year: item.year || UNKNOWN_ITEM,
 		duration: item.previewOnly ? 30 : item.duration || 0,
 		genre: item.genre ? [item.genre] : [],
 		trackNo: 0,
