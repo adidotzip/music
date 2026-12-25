@@ -1,5 +1,5 @@
 import 'fake-indexeddb/auto'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it } from 'vitest'
 import { getDatabase } from '#lib/db/database.ts'
 import { clearDatabaseStores } from '#lib/helpers/test-helpers.ts'
 import { saveDiscoveryTrack, type DiscoveryDownload } from '#lib/discovery/save-track.ts'
@@ -20,10 +20,6 @@ const createDownload = (overrides: Partial<DiscoveryDownload> = {}): DiscoveryDo
 describe('saveDiscoveryTrack', () => {
 	beforeEach(async () => {
 		await clearDatabaseStores()
-	})
-
-	afterEach(() => {
-		// IndexedDB is reset by the shared test helper before the next test.
 	})
 
 	it('refreshes metadata and album membership for an already-saved Discovery track', async () => {
