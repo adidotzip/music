@@ -339,7 +339,8 @@ export class PlayerStore {
 
 		const plan = this.#trackEndPlan
 		if (
-			plan.action === 'pause' &&
+			plan.action === 'advance' &&
+			plan.nextTrackId === null &&
 			this.#radioEnabled &&
 			this.#queue.count('manual') === 0 &&
 			this.#queue.count('source') === 0 &&
@@ -520,6 +521,7 @@ export class PlayerStore {
 		try {
 			const resultSets = await Promise.all(queries.map((query) => searchInnerTube(query)))
 			if (generation !== this.#radioGeneration) return
+			if (this.#queue.count('manual') > 0 || this.#queue.count('source') > 0) return
 
 			const candidates = new Map<string, { videoId: string; title: string; artist: string; album: string; thumbnail: string; duration: string; genre?: string; year?: string; score: number }>()
 			for (const [queryIndex, results] of resultSets.entries()) {
