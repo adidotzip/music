@@ -159,12 +159,6 @@
 	const toggleSongFavorite = async (song: Song) => {
 		if (savingTrackIds.includes(song.trackId)) return
 		const alreadyFavorite = favoriteTrackIds.includes(song.trackId)
-		if (!alreadyFavorite && (!isOnline || !navigator.onLine)) {
-			isOnline = false
-			error = 'Connect to the internet to save a new Discovery song.'
-			return
-		}
-
 		savingTrackIds = [...savingTrackIds, song.trackId]
 		error = ''
 		try {
@@ -172,6 +166,10 @@
 			let saved = await db.getFromIndex('tracks', 'uuid', `discovery:youtube:${song.videoId}`)
 			let trackId = saved?.id
 			if (trackId === undefined) {
+				if (!isOnline || !navigator.onLine) {
+					isOnline = false
+					throw new Error('Connect to the internet to download a new Discovery song.')
+				}
 				const download = await downloadInnerTubeTrack(song.videoId)
 				trackId = await saveDiscoveryTrack({
 					id: song.videoId,
@@ -205,12 +203,6 @@
 
 	const addSongToPlaylist = async (song: Song) => {
 		if (savingTrackIds.includes(song.trackId)) return
-		if (!isOnline || !navigator.onLine) {
-			isOnline = false
-			error = 'Connect to the internet to add a Discovery song to a playlist.'
-			return
-		}
-
 		savingTrackIds = [...savingTrackIds, song.trackId]
 		error = ''
 		try {
@@ -218,6 +210,10 @@
 			let saved = await db.getFromIndex('tracks', 'uuid', `discovery:youtube:${song.videoId}`)
 			let trackId = saved?.id
 			if (trackId === undefined) {
+				if (!isOnline || !navigator.onLine) {
+					isOnline = false
+					throw new Error('Connect to the internet to download a new Discovery song.')
+				}
 				const download = await downloadInnerTubeTrack(song.videoId)
 				trackId = await saveDiscoveryTrack({
 					id: song.videoId,
