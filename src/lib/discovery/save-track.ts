@@ -87,7 +87,7 @@ export const saveDiscoveryTrack = async (item: DiscoveryDownload): Promise<numbe
 			artworkUrl: artworkUrl ?? existing.artworkUrl,
 			primaryColor: imageRecord?.primaryColor ?? existing.primaryColor,
 			metadataVersion: CURRENT_METADATA_VERSION,
-			format: { codec: item.extension.toUpperCase() },
+			format: existing.format ?? { codec: item.extension.toUpperCase() },
 		}
 		await dbImportTrack(updated, existing.id, imageRecord)
 		return existing.id
