@@ -151,7 +151,7 @@
 							lyrics: {
 								track: activeTrack.name,
 								artist: formatArtists(activeTrack.artists),
-								syncedLyrics: cues.map(cue => `${toLrcTimestamp(cue.startOffsetMs!)}${cue.text!.trim()}`).join('\\n'),
+								syncedLyrics: cues.map(cue => `${toLrcTimestamp(cue.startOffsetMs!)}${cue.text!.trim()}`).join('\n'),
 								provider: 'YouTube Music'
 							},
 							sources: ['YouTube Music']
