@@ -1,7 +1,6 @@
 <script lang="ts">
 	import { onMount } from 'svelte'
 	import { goto } from '$app/navigation'
-	import { base } from '$app/paths'
 	import { Carousel, CarouselItem, Card } from 'noph-ui'
 	import { Search } from 'noph-ui'
 	import Button from '#lib/components/Button.svelte'
@@ -64,7 +63,7 @@
 		title: item.title,
 		artist: item.artist || 'Unknown artist',
 		album: item.album || 'Single',
-		artwork: item.itunesTrackId && item.thumbnail ? item.thumbnail : `${base}/icons/adi-music.svg`,
+		artwork: item.itunesTrackId && item.thumbnail ? item.thumbnail : '/icons/adi-music.svg',
 		duration: parseDuration(item.duration),
 		browseId: item.browseId,
 		year: item.year,
