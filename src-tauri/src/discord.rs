@@ -19,6 +19,7 @@ pub struct PresencePayload {
     title: String,
     artist: String,
     album: Option<String>,
+    artwork_url: Option<String>,
     duration_seconds: f64,
     position_seconds: f64,
     playing: bool,
@@ -66,9 +67,14 @@ pub fn discord_presence_update(
     } else {
         artist.to_string()
     });
-    let mut assets = Assets::new()
-        .large_image("adi_music")
-        .large_text("Adi Music");
+    // Discord can fetch public HTTPS artwork URLs directly. Never send local blob/file URLs.
+    let artwork_url = payload.artwork_url.as_deref()
+        .map(str::trim)
+        .filter(|url| url.starts_with("https://") && url.len() <= 2048);
+    let mut assets = Assets::new();
+    if let Some(url) = artwork_url {
+        assets = assets.large_image(url).large_text(title);
+    }
     let album_text = payload
         .album
         .as_deref()
