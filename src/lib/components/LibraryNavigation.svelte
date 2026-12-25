@@ -33,16 +33,24 @@
 	const props: Props = $props()
 	const main = useMainStore()
 	const isHandHeldDevice = isMobile()
-
 	const desktopApp = isDesktopApp()
+	let isOnline = $state(typeof navigator === 'undefined' ? true : navigator.onLine)
+
 	const navItems: NavItem[] = $derived([
 		{ slug: 'tracks', title: m.tracks(), icon: 'musicNote' },
 		{ slug: 'albums', title: m.albums(), icon: 'album' },
 		{ slug: 'artists', title: m.artists(), icon: 'person' },
 		{ slug: 'playlists', title: m.playlists(), icon: 'playlist' },
-		...(desktopApp ? [{ slug: 'discovery' as const, title: 'Discover', icon: 'compass' as const }] : []),
+		...(desktopApp && isOnline
+			? [{ slug: 'discovery' as const, title: 'Discover', icon: 'compass' as const }]
+			: []),
 	])
 </script>
+
+<svelte:window
+	ononline={() => (isOnline = true)}
+	onoffline={() => (isOnline = false)}
+/>
 
 {#snippet items(className: string)}
 	{#each navItems as item}

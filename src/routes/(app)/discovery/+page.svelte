@@ -38,6 +38,7 @@
 	let loadingTrending = $state(true)
 	let error = $state('')
 	let addedTrackIds = $state<string[]>([])
+	let isOnline = $state(typeof navigator === 'undefined' ? true : navigator.onLine)
 	let requestId = 0
 
 	const duration = (milliseconds = 0) => {
@@ -74,6 +75,10 @@
 	const search = async (term: string) => {
 		const clean = term.trim()
 		if (!clean) return
+		if (!isOnline) {
+			error = 'Connect to the internet to search Discovery.'
+			return
+		}
 		const current = ++requestId
 		query = clean
 		loading = true
@@ -99,6 +104,11 @@
 	}
 
 	const loadTrending = async () => {
+		if (!isOnline) {
+			loadingTrending = false
+			error = 'Connect to the internet to use Discovery.'
+			return
+		}
 		const current = ++requestId
 		loadingTrending = true
 		error = ''
@@ -145,6 +155,11 @@
 	}
 
 	const play = (song: Song) => {
+		if (!isOnline || !navigator.onLine) {
+			isOnline = false
+			error = 'Connect to the internet to stream Discovery songs.'
+			return
+		}
 		error = ''
 		player.playYouTubeTrack({
 			videoId: song.videoId,
@@ -158,18 +173,41 @@
 		})
 	}
 
+	const handleOnline = () => {
+		isOnline = true
+		if (!query) void loadTrending()
+	}
+	const handleOffline = () => {
+		isOnline = false
+		requestId += 1
+		loading = false
+		loadingTrending = false
+		songs = []
+		error = 'Discovery is unavailable offline.'
+	}
+
 	onMount(() => {
 		if (!isDesktopApp()) {
 			void goto('/library/tracks', { replaceState: true })
 			return
 		}
+		window.addEventListener('online', handleOnline)
+		window.addEventListener('offline', handleOffline)
 		try {
 			const stored = localStorage.getItem('adi-music-discovery-library-v1')
 			if (stored) addedTrackIds = (JSON.parse(stored) as unknown[]).filter((id): id is string => typeof id === 'string')
 		} catch {
 			addedTrackIds = []
 		}
-		void loadTrending()
+		if (isOnline) void loadTrending()
+		else {
+			loadingTrending = false
+			error = 'Discovery is unavailable offline.'
+		}
+		return () => {
+			window.removeEventListener('online', handleOnline)
+			window.removeEventListener('offline', handleOffline)
+		}
 	})
 </script>
 
@@ -193,6 +231,12 @@
 			<Icon type="cached" class="size-4 animate-spin" />
 			Playing…
 		</div>
+	{/if}
+
+	{#if !isOnline}
+		<p class="mb-5 rounded-2xl bg-surfaceContainerLow px-4 py-5 text-body-md text-onSurfaceVariant" role="status">
+			Discovery needs an internet connection. Your downloaded library remains available offline.
+		</p>
 	{/if}
 
 	<section aria-labelledby="top-ten-heading">
@@ -219,6 +263,7 @@
 							image={song.artwork}
 							aspectRatio={1}
 							onclick={() => void play(song)}
+							disabled={!isOnline}
 						/>
 					{/each}
 				</Carousel>
@@ -233,17 +278,17 @@
 									kind="toned-low"
 									class="size-10 !min-w-10 !rounded-full !p-0"
 									ariaLabel={addedTrackIds.includes(song.trackId) ? 'Added to library' : 'Add to library'}
-									disabled={savingTrackIds.includes(song.trackId) || addedTrackIds.includes(song.trackId)}
+									disabled={!isOnline || savingTrackIds.includes(song.trackId) || addedTrackIds.includes(song.trackId)}
 									onclick={() => void addToLibrary(song)}
 								>
-								{#if savingTrackIds.includes(song.trackId)}
-									<Icon type="cached" class="size-5 animate-spin" />
-								{:else if addedTrackIds.includes(song.trackId)}
-									<Icon type="check" class="size-5" />
-								{:else}
-									<Icon type="plus" class="size-5" />
-								{/if}
-							</Button>
+									{#if savingTrackIds.includes(song.trackId)}
+										<Icon type="cached" class="size-5 animate-spin" />
+									{:else if addedTrackIds.includes(song.trackId)}
+										<Icon type="check" class="size-5" />
+									{:else}
+										<Icon type="plus" class="size-5" />
+									{/if}
+								</Button>
 							</div>
 						{/snippet}
 					</Card>
