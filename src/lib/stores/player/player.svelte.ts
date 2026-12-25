@@ -62,6 +62,7 @@ export class PlayerStore {
 	readonly #controller: PlaybackController
 	#removeDatabaseListener: (() => void) | undefined
 	#removeOfflineListener: (() => void) | undefined
+	#removeDiscordSettingListener: (() => void) | undefined
 	#externalTrack: (Track & { streamUrl?: string; youtubeVideoId?: string; artworkUrl: string }) | null = null
 	lastTrackId = $state<number | null>(null)
 
@@ -543,6 +544,15 @@ export class PlayerStore {
 	}
 
 	#setupDiscordPresenceEffect(): void {
+		if (typeof window !== 'undefined') {
+			const handleSettingChange = () => {
+				this.#publishDiscordPresence(this.activeTrack, this.playing, this.currentTime, this.duration)
+			}
+			window.addEventListener('adi-discord-presence-setting-change', handleSettingChange)
+			this.#removeDiscordSettingListener = () =>
+				window.removeEventListener('adi-discord-presence-setting-change', handleSettingChange)
+		}
+
 		$effect(() => {
 			const track = this.activeTrack
 			const playing = this.playing
@@ -555,6 +565,7 @@ export class PlayerStore {
 		this.#publishDiscordPresence(null, false, 0, 0)
 		this.#removeDatabaseListener?.()
 		this.#removeOfflineListener?.()
+		this.#removeDiscordSettingListener?.()
 		this.#controller.abort()
 		this.#graph.dispose()
 	}
