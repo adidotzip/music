@@ -200,5 +200,6 @@
 	"validationMinLength": "Es sind mindestens {min} Zeichen erforderlich",
 	"validationRequired": "Eingabe erforderlich",
 	"year": "Jahr",
-	"playerLyricsNotFound": "Lyrics not found"
+	"playerLyricsNotFound": "Lyrics not found",
+	"discoveryExplicit": "Explizit"
 }
