@@ -136,9 +136,12 @@ fn parse_item(renderer: &Value) -> Option<MusicItem> {
     let columns = renderer.get("flexColumns")?.as_array()?;
     let title = runs_text(columns.first()?.pointer("/musicResponsiveListItemFlexColumnRenderer/text")?);
     if title.is_empty() { return None; }
+    let mut video_ids = Vec::new();
+    walk(renderer, "videoId", &mut video_ids);
     let video_id = renderer.pointer("/playlistItemData/videoId").and_then(Value::as_str)
         .or_else(|| renderer.pointer("/navigationEndpoint/watchEndpoint/videoId").and_then(Value::as_str))
-        .or_else(|| renderer.pointer("/overlay/musicItemThumbnailOverlayRenderer/content/musicPlayButtonRenderer/playNavigationEndpoint/watchEndpoint/videoId").and_then(Value::as_str))?;
+        .or_else(|| renderer.pointer("/overlay/musicItemThumbnailOverlayRenderer/content/musicPlayButtonRenderer/playNavigationEndpoint/watchEndpoint/videoId").and_then(Value::as_str))
+        .or_else(|| video_ids.into_iter().find_map(Value::as_str))?;
     let metadata = columns.get(1).map(|column| runs_text(&column["musicResponsiveListItemFlexColumnRenderer"]["text"])).unwrap_or_default();
     let parts: Vec<&str> = metadata.split(" • ").collect();
     let artist = parts.first().copied().unwrap_or("Unknown artist").to_string();
@@ -248,22 +251,13 @@ async fn enrich_with_itunes(query: &str, items: &mut [MusicItem]) {
     }
 }
 
-pub async fn search(query: &str) -> Result<Vec<MusicItem>, String> {
-    let query = query.trim();
-    if query.is_empty() { return Ok(Vec::new()); }
-    let cfg = config().await?;
-    let response = post("search", json!({
-        "context": context(&cfg),
-        "query": query,
-        "params": "EgWKAQIIAWoKEAkQBRAKEAMQBA%3D%3D"
-    }), &cfg).await?;
+fn parse_search_items(response: &Value) -> Vec<MusicItem> {
     let mut renderers = Vec::new();
-    walk(&response, "musicResponsiveListItemRenderer", &mut renderers);
+    walk(response, "musicResponsiveListItemRenderer", &mut renderers);
     let mut items = Vec::new();
     for renderer in renderers {
         if let Some(item) = parse_item(renderer) {
-            // Search results must be individual playable tracks, not chart
-            // compilations, playlists, or generic worldwide Top 100 entries.
+            // Keep individual playable tracks, not charts, playlists, or mixes.
             let title = item.title.to_lowercase();
             let album = item.album.to_lowercase();
             let chart_terms = [
@@ -285,6 +279,32 @@ pub async fn search(query: &str) -> Result<Vec<MusicItem>, String> {
             }
         }
     }
+    items
+}
+
+pub async fn search(query: &str) -> Result<Vec<MusicItem>, String> {
+    let query = query.trim();
+    if query.is_empty() { return Ok(Vec::new()); }
+    let cfg = config().await?;
+    // Current YouTube Music "Songs" filter. The previous parameter silently
+    // returned an empty shelf for anonymous WEB_REMIX clients.
+    let response = post("search", json!({
+        "context": context(&cfg),
+        "query": query,
+        "params": "EgWKAQIIAWoKEAoQAxAEEAkQBQ%3D%3D"
+    }), &cfg).await?;
+    let mut items = parse_search_items(&response);
+
+    // YouTube Music occasionally omits the filtered shelf for anonymous
+    // clients. Retry without a filter and retain only playable song rows.
+    if items.is_empty() {
+        let fallback = post("search", json!({
+            "context": context(&cfg),
+            "query": query
+        }), &cfg).await?;
+        items = parse_search_items(&fallback);
+    }
+
     enrich_with_itunes(query, &mut items).await;
     Ok(items)
 }
