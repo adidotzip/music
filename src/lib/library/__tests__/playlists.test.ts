@@ -229,6 +229,26 @@ describe('playlists', () => {
 			expect(playlist2Entries).toHaveLength(2)
 		})
 
+		it('does not add duplicate track entries to a playlist', async () => {
+			const trackId = await dbImportTestTrack()
+			const playlistId = await dbCreatePlaylist('No Duplicates', '')
+
+			let store = await getPlaylistEntriesDatabaseStore()
+			await dbAddTracksToPlaylistsWithTx(store, {
+				playlistIds: [playlistId],
+				trackIds: [trackId],
+			})
+
+			store = await getPlaylistEntriesDatabaseStore()
+			const changes = await dbAddTracksToPlaylistsWithTx(store, {
+				playlistIds: [playlistId, playlistId],
+				trackIds: [trackId, trackId],
+			})
+
+			expect(changes).toHaveLength(0)
+			await dbGetAllAndExpectLength('playlistEntries', 1)
+		})
+
 		it('removes tracks from specific playlists', async () => {
 			const track1Id = await dbImportTestTrack({ name: 'Track 1' })
 			const track2Id = await dbImportTestTrack({ name: 'Track 2' })
