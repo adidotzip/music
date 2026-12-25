@@ -19,7 +19,7 @@ jobs:
           require-lockfile: true
       - name: Build generated files
         run: pnpm run build
-      - run: pnpm run type-check
       - run: pnpm test
+      - run: pnpm run type-check
       - run: pnpm run knip
       - run: pnpm run biome-check
