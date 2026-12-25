@@ -229,6 +229,26 @@ describe('playlists', () => {
 			expect(playlist2Entries).toHaveLength(2)
 		})
 
+		it('does not add duplicate track entries to a playlist', async () => {
+			const trackId = await dbImportTestTrack()
+			const playlistId = await dbCreatePlaylist('No Duplicates', '')
+
+			let store = await getPlaylistEntriesDatabaseStore()
+			await dbAddTracksToPlaylistsWithTx(store, {
+				playlistIds: [playlistId],
+				trackIds: [trackId],
+			})
+
+			store = await getPlaylistEntriesDatabaseStore()
+			const changes = await dbAddTracksToPlaylistsWithTx(store, {
+				playlistIds: [playlistId, playlistId],
+				trackIds: [trackId, trackId],
+			})
+
+			expect(changes).toHaveLength(0)
+			await dbGetAllAndExpectLength('playlistEntries', 1)
+		})
+
 		it('removes tracks from specific playlists', async () => {
 			const track1Id = await dbImportTestTrack({ name: 'Track 1' })
 			const track2Id = await dbImportTestTrack({ name: 'Track 2' })
@@ -361,17 +381,18 @@ describe('playlists', () => {
 
 			const store = await getPlaylistEntriesDatabaseStore()
 
-			vi.mocked(Date.now).mockReturnValueOnce(1000)
+			vi.mocked(Date.now).mockReturnValue(1000)
 			await dbAddTracksToPlaylistsWithTx(store, {
 				playlistIds: [playlistId],
 				trackIds: [track1Id],
 			})
 
-			vi.mocked(Date.now).mockReturnValueOnce(2000)
+			vi.mocked(Date.now).mockReturnValue(2000)
 			await dbAddTracksToPlaylistsWithTx(store, {
 				playlistIds: [playlistId],
 				trackIds: [track2Id],
 			})
+			vi.mocked(Date.now).mockReturnValue(1_234_567_890)
 
 			const db = await getDatabase()
 			const entries = await db.getAll('playlistEntries')

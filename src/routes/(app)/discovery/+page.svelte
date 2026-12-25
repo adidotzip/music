@@ -53,8 +53,16 @@
 		return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, '0')}`
 	}
 
-	const normalize = (value: string) => value.toLowerCase().replace(/\\(.*?\\)|\\[.*?\\]/g, ' ').replace(/\\b(official audio|official video|lyrics video|lyric video|lyrics|visualizer|audio|video|hd|4k)\\b/g, ' ').replace(/[^a-z0-9 ]/g, ' ').replace(/\\s+/g, ' ').trim()
-	const normalizeArtist = (value: string) => normalize(value.replace(/\\s+-\\s+(topic|vevo)$/i, ''))
+	const normalize = (value: string) =>
+		value
+			.toLowerCase()
+			.replace(/\([^)]*\)|\[[^\]]*\]/g, ' ')
+			.replace(/\b(official audio|official video|lyrics video|lyric video|lyrics|visualizer|audio|video|hd|4k)\b/g, ' ')
+			.replace(/[^a-z0-9 ]/g, ' ')
+			.replace(/\s+/g, ' ')
+			.trim()
+	const normalizeArtist = (value: string) =>
+		normalize(value.replace(/\s+-\s+(topic|vevo)$/i, ''))
 	const parseDuration = (value: string) => {
 		const parts = value.split(':').map(Number)
 		if (!parts.length || parts.some((part) => !Number.isFinite(part))) return 0
@@ -159,19 +167,33 @@
 	const toggleSongFavorite = async (song: Song) => {
 		if (savingTrackIds.includes(song.trackId)) return
 		const alreadyFavorite = favoriteTrackIds.includes(song.trackId)
-		if (!alreadyFavorite && (!isOnline || !navigator.onLine)) {
-			isOnline = false
-			error = 'Connect to the internet to save a new Discovery song.'
-			return
-		}
-
 		savingTrackIds = [...savingTrackIds, song.trackId]
 		error = ''
 		try {
 			const db = await getDatabase()
 			let saved = await db.getFromIndex('tracks', 'uuid', `discovery:youtube:${song.videoId}`)
 			let trackId = saved?.id
+			if (saved) {
+				await saveDiscoveryTrack({
+					id: song.videoId,
+					source: 'youtube',
+					name: song.title,
+					artist: song.artist,
+					album: song.album,
+					year: song.year,
+					genre: song.genre,
+					duration: song.duration / 1000,
+					artwork: song.artwork.startsWith('https://') ? song.artwork : undefined,
+					audioData: '',
+					mimeType: 'audio/mp4',
+					extension: 'm4a',
+				})
+			}
 			if (trackId === undefined) {
+				if (!isOnline || !navigator.onLine) {
+					isOnline = false
+					throw new Error('Connect to the internet to download a new Discovery song.')
+				}
 				const download = await downloadInnerTubeTrack(song.videoId)
 				trackId = await saveDiscoveryTrack({
 					id: song.videoId,
@@ -205,19 +227,33 @@
 
 	const addSongToPlaylist = async (song: Song) => {
 		if (savingTrackIds.includes(song.trackId)) return
-		if (!isOnline || !navigator.onLine) {
-			isOnline = false
-			error = 'Connect to the internet to add a Discovery song to a playlist.'
-			return
-		}
-
 		savingTrackIds = [...savingTrackIds, song.trackId]
 		error = ''
 		try {
 			const db = await getDatabase()
 			let saved = await db.getFromIndex('tracks', 'uuid', `discovery:youtube:${song.videoId}`)
 			let trackId = saved?.id
+			if (saved) {
+				await saveDiscoveryTrack({
+					id: song.videoId,
+					source: 'youtube',
+					name: song.title,
+					artist: song.artist,
+					album: song.album,
+					year: song.year,
+					genre: song.genre,
+					duration: song.duration / 1000,
+					artwork: song.artwork.startsWith('https://') ? song.artwork : undefined,
+					audioData: '',
+					mimeType: 'audio/mp4',
+					extension: 'm4a',
+				})
+			}
 			if (trackId === undefined) {
+				if (!isOnline || !navigator.onLine) {
+					isOnline = false
+					throw new Error('Connect to the internet to download a new Discovery song.')
+				}
 				const download = await downloadInnerTubeTrack(song.videoId)
 				trackId = await saveDiscoveryTrack({
 					id: song.videoId,
