@@ -200,5 +200,6 @@
 	"validationMinLength": "{min} 文字以上入力してください",
 	"validationRequired": "この項目は必須です",
 	"year": "年",
-	"playerLyricsNotFound": "Lyrics not found"
+	"playerLyricsNotFound": "Lyrics not found",
+	"discoveryExplicit": "露骨な表現"
 }
