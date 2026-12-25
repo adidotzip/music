@@ -82,8 +82,7 @@ fn context(cfg: &ClientConfig) -> Value {
     json!({ "client": client })
 }
 
-async fn post(endpoint: &str, body: Value) -> Result<Value, String> {
-    let cfg = config().await?;
+async fn post(endpoint: &str, body: Value, cfg: &ClientConfig) -> Result<Value, String> {
     let url = format!("{API}/{endpoint}?key={}&prettyPrint=false", cfg.key);
     let mut headers = HeaderMap::new();
     headers.insert(CONTENT_TYPE, HeaderValue::from_static("application/json"));
@@ -169,7 +168,7 @@ async fn enrich_with_itunes(query: &str, items: &mut [MusicItem]) {
         "https://itunes.apple.com/search?term={}&entity=song&limit=30&country=us",
         urlencoding::encode(query)
     );
-    let response = match client().get(url).send().await {
+    let response = match client().get(url).timeout(Duration::from_secs(5)).send().await {
         Ok(response) if response.status().is_success() => response,
         _ => return,
     };
@@ -222,7 +221,7 @@ pub async fn search(query: &str) -> Result<Vec<MusicItem>, String> {
         "context": context(&cfg),
         "query": query,
         "params": "EgWKAQIIAWoKEAkQBRAKEAMQBA%3D%3D"
-    })).await?;
+    }), &cfg).await?;
     let mut renderers = Vec::new();
     walk(&response, "musicResponsiveListItemRenderer", &mut renderers);
     let mut items = Vec::new();
@@ -244,7 +243,7 @@ pub async fn player(video_id: &str) -> Result<PlayerInfo, String> {
         "videoId": video_id,
         "contentCheckOk": true,
         "racyCheckOk": true
-    })).await?;
+    }), &cfg).await?;
     let status = response.pointer("/playabilityStatus/status").and_then(Value::as_str).unwrap_or("UNKNOWN");
     if status != "OK" {
         let reason = response.pointer("/playabilityStatus/reason").and_then(Value::as_str).unwrap_or(status);
@@ -264,12 +263,12 @@ pub async fn player(video_id: &str) -> Result<PlayerInfo, String> {
 
 pub async fn browse(browse_id: &str) -> Result<Value, String> {
     let cfg = config().await?;
-    post("browse", json!({ "context": context(&cfg), "browseId": browse_id })).await
+    post("browse", json!({ "context": context(&cfg), "browseId": browse_id }), &cfg).await
 }
 
 pub async fn next(video_id: &str) -> Result<Value, String> {
     let cfg = config().await?;
-    post("next", json!({ "context": context(&cfg), "videoId": video_id })).await
+    post("next", json!({ "context": context(&cfg), "videoId": video_id }), &cfg).await
 }
 
 pub async fn lyrics(video_id: &str) -> Result<Value, String> {
@@ -278,7 +277,7 @@ pub async fn lyrics(video_id: &str) -> Result<Value, String> {
     let response = post("get_transcript", json!({
         "context": context(&cfg),
         "params": params
-    })).await?;
+    }), &cfg).await?;
     let mut groups = Vec::new();
     walk(&response, "transcriptCueGroupRenderer", &mut groups);
     let cues: Vec<Value> = groups.iter().filter_map(|group| {
@@ -302,5 +301,5 @@ pub async fn get_queue(video_id: &str) -> Result<Value, String> {
     post("music/get_queue", json!({
         "context": context(&cfg),
         "videoIds": [video_id]
-    })).await
+    }), &cfg).await
 }
