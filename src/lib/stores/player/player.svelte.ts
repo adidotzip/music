@@ -387,7 +387,16 @@ export class PlayerStore {
 		if (entry !== null) {
 			if (this.#externalTrack?.id !== entry.trackId) this.#externalTrack = null
 			this.lastTrackId = entry.trackId > 0 ? entry.trackId : null
-			this.#history.begin(entry.trackId)
+			const external = this.#externalTrack?.id === entry.trackId ? this.#externalTrack : null
+			this.#history.begin(entry.trackId, external ? {
+				name: external.name,
+				artist: external.artists.join(', '),
+				album: external.album,
+				artworkUrl: external.artworkUrl,
+				duration: external.duration,
+				source: external.youtubeVideoId ? 'youtube' : 'stream',
+				...(external.youtubeVideoId ? { youtubeVideoId: external.youtubeVideoId } : {}),
+			} : undefined)
 			void this.#controller.play(entry.trackId, { ...options, fromBeginning: true })
 		}
 	}
