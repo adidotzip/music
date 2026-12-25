@@ -34,7 +34,13 @@ export const dbAddToPlayHistory = async (
 		...(snapshot ? { snapshot } : {}),
 	}
 
-	const existingKey = await store.index('trackId').getKey(trackId)
+	// External YouTube plays get a fresh runtime id each time. Reuse the
+	// existing history row for the same video so repeat listens do not crowd out
+	// other songs in the 100-entry history.
+	const existingExternal = snapshot?.youtubeVideoId
+		? (await store.getAll()).find((entry) => entry.snapshot?.youtubeVideoId === snapshot.youtubeVideoId)
+		: undefined
+	const existingKey = existingExternal?.id ?? (await store.index('trackId').getKey(trackId))
 	if (existingKey === undefined) {
 		await store.add(newEntry as PlayHistoryEntry)
 	} else {
