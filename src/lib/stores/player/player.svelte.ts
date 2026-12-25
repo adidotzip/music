@@ -146,7 +146,8 @@ export class PlayerStore {
 	})
 	readonly activeTrack = $derived.by(() => {
 		const currentTrackId = this.#queue.current?.trackId
-		if (this.#externalTrack?.id === currentTrackId) return this.#externalTrack
+		const externalTrack = this.#externalTrack
+		if (externalTrack && externalTrack.id === currentTrackId) return externalTrack
 		const track = this.#activeTrackQuery.value
 		return track?.id === currentTrackId ? track : undefined
 	})
@@ -154,7 +155,12 @@ export class PlayerStore {
 	readonly #artwork = createManagedArtwork(() =>
 		getTrackManagedArtworkSource(this.activeTrack, 'full'),
 	)
-	readonly artworkSrc = $derived.by(() => this.#externalTrack?.id === this.#queue.current?.trackId ? this.#externalTrack.artworkUrl : this.#artwork())
+	readonly artworkSrc = $derived.by(() => {
+		const externalTrack = this.#externalTrack
+		return externalTrack && externalTrack.id === this.#queue.current?.trackId
+			? externalTrack.artworkUrl
+			: this.#artwork()
+	})
 
 	get volume() {
 		return this.canChangeVolume ? this.#volume : 100
