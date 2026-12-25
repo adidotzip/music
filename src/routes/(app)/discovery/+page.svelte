@@ -39,7 +39,6 @@
 	let loading = $state(false)
 	let loadingTrending = $state(true)
 	let error = $state('')
-	let addedTrackIds = $state<string[]>([])
 	let favoriteTrackIds = $state<string[]>([])
 	let isOnline = $state(typeof navigator === 'undefined' ? true : navigator.onLine)
 	let requestId = 0
@@ -78,19 +77,16 @@
 	const refreshSavedStates = async (items: Song[]) => {
 		try {
 			const db = await getDatabase()
-			const savedIds: string[] = []
 			const favoriteIds: string[] = []
 			await Promise.all(items.map(async (song) => {
 				const saved = await db.getFromIndex('tracks', 'uuid', `discovery:youtube:${song.videoId}`)
 				if (!saved) return
-				savedIds.push(song.trackId)
 				const favorite = await db.getFromIndex('playlistEntries', 'playlistTrack', [
 					FAVORITE_PLAYLIST_ID,
 					saved.id,
 				])
 				if (favorite) favoriteIds.push(song.trackId)
 			}))
-			addedTrackIds = savedIds
 			favoriteTrackIds = favoriteIds
 		} catch {
 			error = 'Could not check your saved Discovery tracks.'
@@ -189,7 +185,6 @@
 
 			const success = await toggleFavoriteTrack(alreadyFavorite, trackId)
 			if (!success) throw new Error('Could not update Favourites.')
-			addedTrackIds = [...new Set([...addedTrackIds, song.trackId])]
 			favoriteTrackIds = alreadyFavorite
 				? favoriteTrackIds.filter((id) => id !== song.trackId)
 				: [...new Set([...favoriteTrackIds, song.trackId])]
@@ -239,12 +234,7 @@
 		}
 		window.addEventListener('online', handleOnline)
 		window.addEventListener('offline', handleOffline)
-		try {
-			addedTrackIds = []
-			favoriteTrackIds = []
-		} catch {
-			addedTrackIds = []
-		}
+		favoriteTrackIds = []
 		if (isOnline) void loadTrending()
 		else {
 			loadingTrending = false
