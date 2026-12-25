@@ -381,17 +381,18 @@ describe('playlists', () => {
 
 			const store = await getPlaylistEntriesDatabaseStore()
 
-			vi.mocked(Date.now).mockReturnValueOnce(1000)
+			vi.mocked(Date.now).mockReturnValue(1000)
 			await dbAddTracksToPlaylistsWithTx(store, {
 				playlistIds: [playlistId],
 				trackIds: [track1Id],
 			})
 
-			vi.mocked(Date.now).mockReturnValueOnce(2000)
+			vi.mocked(Date.now).mockReturnValue(2000)
 			await dbAddTracksToPlaylistsWithTx(store, {
 				playlistIds: [playlistId],
 				trackIds: [track2Id],
 			})
+			vi.mocked(Date.now).mockReturnValue(1_234_567_890)
 
 			const db = await getDatabase()
 			const entries = await db.getAll('playlistEntries')
