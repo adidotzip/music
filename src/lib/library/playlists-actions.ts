@@ -151,13 +151,14 @@ export const dbAddTracksToPlaylistsWithTx = async (
 	// the same Discovery track is added twice or is already present.
 	for (const trackId of new Set(options.trackIds)) {
 		for (const playlistId of new Set(options.playlistIds)) {
+			const addedAt = Date.now()
 			const existing = await playlistTrackIndex.get([playlistId, trackId])
 			if (existing) continue
 
 			const playlistEntry: Omit<PlaylistEntry, 'id'> = {
 				playlistId,
 				trackId,
-				addedAt: Date.now(),
+				addedAt,
 			}
 			const playlistEntryId = await store.add(playlistEntry as PlaylistEntry)
 			changes.push({
