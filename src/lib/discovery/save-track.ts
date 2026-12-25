@@ -77,8 +77,9 @@ export const saveDiscoveryTrack = async (item: DiscoveryDownload): Promise<numbe
 		const updated: UnknownTrack = {
 			...existing,
 			name: item.name || existing.name,
-			album: item.album || existing.album,
-			artists: artists.length > 0 ? artists : existing.artists,
+			album: item.album && item.album !== 'Single' ? item.album : existing.album,
+			artists:
+				artists.length > 0 && item.artist !== 'Unknown artist' ? artists : existing.artists,
 			year: item.year || existing.year,
 			duration: item.previewOnly ? 30 : item.duration || existing.duration,
 			genre: item.genre ? [item.genre] : existing.genre,
