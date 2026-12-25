@@ -11,15 +11,19 @@ const notifyPlayHistoryChange = () => {
 	})
 }
 
-export const dbAddToPlayHistory = async (trackId: number): Promise<void> => {
+export const dbAddToPlayHistory = async (
+	trackId: number,
+	snapshot?: PlayHistoryEntry['snapshot'],
+): Promise<void> => {
 	const db = await getDatabase()
 	const tx = db.transaction(['tracks', 'playHistory'], 'readwrite')
 	const tracksStore = tx.objectStore('tracks')
 	const store = tx.objectStore('playHistory')
 
-	// Don't add orphaned history records for tracks that are no longer in library.
-	const trackExists = (await tracksStore.count(trackId)) > 0
-	if (!trackExists) {
+	// Local tracks must still exist. External tracks carry their own history snapshot
+	// and deliberately do not become library entries just because they were played.
+	const trackExists = trackId > 0 && (await tracksStore.count(trackId)) > 0
+	if (!trackExists && !snapshot) {
 		await tx.done
 		return
 	}
@@ -27,6 +31,7 @@ export const dbAddToPlayHistory = async (trackId: number): Promise<void> => {
 	const newEntry: Omit<PlayHistoryEntry, 'id'> = {
 		trackId,
 		playedAt: Date.now(),
+		...(snapshot ? { snapshot } : {}),
 	}
 
 	const existingKey = await store.index('trackId').getKey(trackId)
