@@ -61,3 +61,12 @@ export const getInnerTubeLyrics = (videoId: string) =>
 
 export const downloadInnerTubeTrack = (videoId: string) =>
 	invoke<InnerTubeDownload>('download_track_bytes', { videoId })
+
+ 
+export type InnerTubeFileDownload = {
+	path: string
+	bytes: number
+}
+
+export const downloadInnerTubeFile = (videoId: string, title: string, artist: string) =>
+	invoke<InnerTubeFileDownload>('download_track', { videoId, title, artist })
