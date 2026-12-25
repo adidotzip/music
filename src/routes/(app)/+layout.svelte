@@ -15,6 +15,7 @@
 	import WelcomeScreen from '#lib/components/WelcomeScreen.svelte'
 	import SnackbarRenderer from '#lib/components/snackbar/SnackbarRenderer.svelte'
 	import { isElementTextInput } from '#lib/helpers/input.ts'
+	import { registerServiceWorker } from '#lib/helpers/register-sw.ts'
 	import { isMobile } from '#lib/helpers/utils/ua.ts'
 	import { importLegacyFiles } from '#lib/library/scan-actions/directories.ts'
 	import { DialogsStore } from '#lib/stores/dialogs/store.svelte.ts'
@@ -30,6 +31,13 @@
 	import { setupTheme } from './layout/setup-theme.svelte.ts'
 	import { clearDiscordPresence, isDiscordPresenceEnabled, updateDiscordPresence } from '#lib/discovery/discord-presence.ts'
 	import { isDesktopApp } from '#lib/discovery/innertube.ts'
+
+	onMount(() => {
+		if (!browser || isDesktopApp()) return
+		void registerServiceWorker().catch((error: unknown) => {
+			console.error('[Adi Music] Service worker registration failed:', error)
+		})
+	})
 
 	// These context are in different files from their implementation
 	// to allow better trees shaking and inlining
