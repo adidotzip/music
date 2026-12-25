@@ -21,5 +21,8 @@ jobs:
         run: pnpm run build
       - run: pnpm test
       - run: pnpm run type-check
+        if: always()
       - run: pnpm run knip
+        if: always()
       - run: pnpm run biome-check
+        if: always()
