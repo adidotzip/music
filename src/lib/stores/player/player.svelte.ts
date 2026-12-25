@@ -67,6 +67,7 @@ export class PlayerStore {
 	#radioEnabled = false
 	#radioGeneration = 0
 	#radioSeenVideoIds = new Set<string>()
+	#nextExternalTrackId = -1
 	lastTrackId = $state<number | null>(null)
 
 	repeat: PlayerRepeat = $state('none')
@@ -466,7 +467,7 @@ export class PlayerStore {
 			this.#radioEnabled = true
 		}
 		this.#radioSeenVideoIds.add(track.videoId)
-		const id = -Date.now()
+		const id = this.#nextExternalTrackId--
 		const external = {
 			id, name: track.name, album: track.album, artists: [track.artist], year: track.year ?? '',
 			duration: Math.max(0, track.duration * 1000), genre: [track.genre],
@@ -519,14 +520,25 @@ export class PlayerStore {
 		].filter((query, index, all) => query.trim() && all.indexOf(query) === index)
 
 		try {
-			const resultSets = await Promise.all(queries.map((query) => searchInnerTube(query)))
+			// One failed recommendation query must not kill the entire radio queue.
+			const settledResults = await Promise.allSettled(queries.map((query) => searchInnerTube(query)))
 			if (generation !== this.#radioGeneration) return
-			if (this.#queue.count('manual') > 0 || this.#queue.count('source') > 0) return
+			if (this.#queue.count('manual') > 0 || this.#queue.count('source') > 0) {
+				this.#beginEntryPlayback(this.#queue.advance(false))
+				return
+			}
+			const resultSets = settledResults.flatMap((result) =>
+				result.status === 'fulfilled' ? [result.value] : [],
+			)
+			if (resultSets.length === 0) {
+				this.pause()
+				return
+			}
 
 			const candidates = new Map<string, { videoId: string; title: string; artist: string; album: string; thumbnail: string; duration: string; genre?: string; year?: string; score: number }>()
 			for (const [queryIndex, results] of resultSets.entries()) {
 				for (const [rank, candidate] of results.entries()) {
-					if (!candidate.videoId || !candidate.title || !candidate.artist) continue
+					if (!candidate.videoId || !candidate.title) continue
 					if (this.#radioSeenVideoIds.has(candidate.videoId) || candidate.videoId === currentVideoId) continue
 					const normalizedTitle = candidate.title.toLowerCase().replace(/[^a-z0-9]/g, '')
 					const normalizedCurrentTitle = title.toLowerCase().replace(/[^a-z0-9]/g, '')
@@ -551,7 +563,19 @@ export class PlayerStore {
 				}
 			}
 
-			const next = [...candidates.values()].sort((a, b) => b.score - a.score)[0]
+			const ranked = [...candidates.values()].sort((a, b) => b.score - a.score)
+			// Keep the strongest matches, then add a little variety instead of
+			// repeatedly choosing the exact same highest-ranked search result.
+			const shortlist = ranked.slice(0, 5)
+			const totalWeight = shortlist.reduce(
+				(total, candidate, index) => total + Math.max(0.05, candidate.score) / (1 + index * 0.2),
+				0,
+			)
+			let roll = Math.random() * totalWeight
+			const next = shortlist.find((candidate, index) => {
+				roll -= Math.max(0.05, candidate.score) / (1 + index * 0.2)
+				return roll <= 0
+			}) ?? shortlist[0]
 			if (!next || generation !== this.#radioGeneration) {
 				this.pause()
 				return
@@ -561,7 +585,7 @@ export class PlayerStore {
 			this.playYouTubeTrack({
 				videoId: next.videoId,
 				name: next.title,
-				artist: next.artist,
+				artist: next.artist || 'Unknown artist',
 				album: next.album || 'Single',
 				artwork: next.thumbnail || '',
 				duration: next.duration.split(':').reduce((total, part) => total * 60 + Number(part || 0), 0),
