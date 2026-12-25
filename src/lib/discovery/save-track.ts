@@ -54,7 +54,13 @@ export const saveDiscoveryTrack = async (item: DiscoveryDownload): Promise<numbe
 	const db = await getDatabase()
 	const uuid = discoveryTrackUuid(item)
 	const existing = await db.getFromIndex('tracks', 'uuid', uuid)
-	if (existing) return existing.id
+	if (existing) {
+		const artworkUrl = item.artwork?.startsWith('https://') ? item.artwork : undefined
+		if (artworkUrl && existing.artworkUrl !== artworkUrl) {
+			await db.put('tracks', { ...existing, artworkUrl })
+		}
+		return existing.id
+	}
 
 	const audio = decodeAudio(item.audioData, item.mimeType)
 	if (!audio.size) throw new Error('The provider returned an empty audio file.')
@@ -95,6 +101,7 @@ export const saveDiscoveryTrack = async (item: DiscoveryDownload): Promise<numbe
 		discNo: 0,
 		discOf: 0,
 		imageHash: imageRecord?.hash,
+		artworkUrl: item.artwork?.startsWith('https://') ? item.artwork : undefined,
 		primaryColor: imageRecord?.primaryColor,
 		metadataVersion: CURRENT_METADATA_VERSION,
 		format: { codec: item.extension.toUpperCase() },
