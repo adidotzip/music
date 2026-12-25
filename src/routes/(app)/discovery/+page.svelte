@@ -386,7 +386,7 @@
 									disabled={savingTrackIds.includes(song.trackId) || !isOnline}
 									onclick={() => void addSongToPlaylist(song)}
 								>
-									<Icon type="playlistAdd" class="size-5" />
+									<Icon type="addPlaylist" class="size-5" />
 								</Button>
 								<Button
 									kind="toned-low"
