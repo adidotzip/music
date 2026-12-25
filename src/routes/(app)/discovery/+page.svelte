@@ -165,6 +165,22 @@
 			const db = await getDatabase()
 			let saved = await db.getFromIndex('tracks', 'uuid', `discovery:youtube:${song.videoId}`)
 			let trackId = saved?.id
+			if (saved) {
+				await saveDiscoveryTrack({
+					id: song.videoId,
+					source: 'youtube',
+					name: song.title,
+					artist: song.artist,
+					album: song.album,
+					year: song.year,
+					genre: song.genre,
+					duration: song.duration / 1000,
+					artwork: song.artwork.startsWith('https://') ? song.artwork : undefined,
+					audioData: '',
+					mimeType: 'audio/mp4',
+					extension: 'm4a',
+				})
+			}
 			if (trackId === undefined) {
 				if (!isOnline || !navigator.onLine) {
 					isOnline = false
@@ -209,6 +225,22 @@
 			const db = await getDatabase()
 			let saved = await db.getFromIndex('tracks', 'uuid', `discovery:youtube:${song.videoId}`)
 			let trackId = saved?.id
+			if (saved) {
+				await saveDiscoveryTrack({
+					id: song.videoId,
+					source: 'youtube',
+					name: song.title,
+					artist: song.artist,
+					album: song.album,
+					year: song.year,
+					genre: song.genre,
+					duration: song.duration / 1000,
+					artwork: song.artwork.startsWith('https://') ? song.artwork : undefined,
+					audioData: '',
+					mimeType: 'audio/mp4',
+					extension: 'm4a',
+				})
+			}
 			if (trackId === undefined) {
 				if (!isOnline || !navigator.onLine) {
 					isOnline = false
