@@ -374,10 +374,13 @@
 			</div>
 			<div class="mt-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
 				{#each songs as song, index (song.trackId)}
-					<Card type="text" variant="outlined" image={song.artwork} headline={song.title} subhead={[song.artist, song.album, song.year, song.isExplicit ? 'E' : undefined].filter(Boolean).join(' · ')}>
+					<Card type="text" variant="outlined" image={song.artwork} headline={song.title} subhead={[song.artist, song.album, song.year].filter(Boolean).join(' · ')}>
 						{#snippet action()}
 							<div class="flex items-center justify-between gap-2">
-								<span class="text-label-sm text-onSurfaceVariant">#{index + 1}{#if song.duration} · {duration(song.duration)}{/if}</span>
+								<div class="flex items-center gap-2 text-label-sm text-onSurfaceVariant">
+									<span>#{index + 1}{#if song.duration} · {duration(song.duration)}{/if}</span>
+									{#if song.isExplicit}<span class="rounded-md bg-surfaceContainerHigh px-1.5 py-0.5 font-semibold text-onSurface" role="img" aria-label={m.discoveryExplicit()} title={m.discoveryExplicit()}>E</span>{/if}
+								</div>
 								<div class="flex items-center gap-2">
 								<Button
 									kind="toned-low"
