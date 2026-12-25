@@ -41,6 +41,7 @@ const { MockPlaybackController, mockHistory, controllerRef, databaseChange } = v
 			this.currentTime = time
 		})
 		setPlaybackRate = vi.fn()
+		setVolume = vi.fn()
 		preloadNext = vi.fn(() => Promise.resolve())
 		abortNext = vi.fn()
 		abort = vi.fn(() => {
