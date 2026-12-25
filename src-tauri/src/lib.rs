@@ -1,6 +1,8 @@
 mod innertube;
 mod discord;
 
+use base64::engine::general_purpose::STANDARD as BASE64;
+use base64::Engine;
 use serde::Serialize;
 use std::path::PathBuf;
 use tauri_plugin_dialog::DialogExt;
@@ -13,6 +15,15 @@ struct YoutubeEmbedPort(u16);
 struct DownloadResult {
     path: String,
     bytes: u64,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct DownloadBytes {
+    data: String,
+    bytes: u64,
+    duration_seconds: u64,
+    mime_type: String,
 }
 
 #[tauri::command]
@@ -90,6 +101,46 @@ async fn download_track(app: tauri::AppHandle, video_id: String, title: String, 
     Ok(DownloadResult { path: path.to_string_lossy().into_owned(), bytes: downloaded })
 }
 
+
+#[tauri::command]
+async fn download_track_bytes(video_id: String) -> Result<DownloadBytes, String> {
+    let player = innertube::player(&video_id).await?;
+    let stream_url = player.audio_url.ok_or_else(|| {
+        "YouTube Music did not provide a directly accessible audio stream for this track.".to_string()
+    })?;
+    let mime_type = player.mime_type.unwrap_or_else(|| "audio/mp4".to_string());
+    let response = reqwest::Client::new()
+        .get(stream_url)
+        .header("User-Agent", innertube::USER_AGENT)
+        .send()
+        .await
+        .map_err(|error| format!("Could not start the audio download: {error}"))?;
+    if !response.status().is_success() {
+        return Err(format!("Audio download failed: HTTP {}", response.status()));
+    }
+    if response.content_length().is_some_and(|length| length > 300 * 1024 * 1024) {
+        return Err("This track is too large to store in the offline library.".into());
+    }
+    let mut response = response;
+    let mut audio = Vec::new();
+    while let Some(chunk) = response.chunk().await.map_err(|error| error.to_string())? {
+        if audio.len() + chunk.len() > 300 * 1024 * 1024 {
+            return Err("This track is too large to store in the offline library.".into());
+        }
+        audio.extend_from_slice(&chunk);
+    }
+    if audio.is_empty() {
+        return Err("The audio source returned an empty file.".into());
+    }
+    let bytes = audio.len() as u64;
+    Ok(DownloadBytes {
+        data: BASE64.encode(audio),
+        bytes,
+        duration_seconds: player.duration_seconds,
+        mime_type,
+    })
+}
+
 pub fn run() {
     let youtube_port = portpicker::pick_unused_port().expect("Could not reserve a local port for YouTube playback");
 
@@ -108,6 +159,7 @@ pub fn run() {
             innertube_get_queue,
             innertube_lyrics,
             download_track,
+            download_track_bytes,
             discord::discord_presence_update,
             discord::discord_presence_clear
         ])
