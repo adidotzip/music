@@ -8,6 +8,7 @@ export type InnerTubeSong = {
 	artist: string
 	album: string
 	duration: string
+	explicit: boolean
 	thumbnail: string
 	browseId?: string
 	year?: string
