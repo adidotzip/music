@@ -200,6 +200,17 @@ async fn enrich_with_itunes(query: &str, items: &mut [MusicItem]) {
     };
 
     for item in items {
+        // YouTube Music is the primary metadata source. Only use iTunes to fill
+        // gaps, never replace complete YouTube Music metadata with another match.
+        let needs_fallback = item.album.is_empty()
+            || item.album == "Single"
+            || item.thumbnail.is_empty()
+            || item.year.is_none()
+            || item.genre.is_none()
+            || item.duration.is_empty();
+        if !needs_fallback {
+            continue;
+        }
         let title = normalize_metadata(&item.title);
         let artist = normalize_metadata(&item.artist);
         let matched = results.iter().find(|result| {
@@ -248,6 +259,24 @@ pub async fn search(query: &str) -> Result<Vec<MusicItem>, String> {
     let mut items = Vec::new();
     for renderer in renderers {
         if let Some(item) = parse_item(renderer) {
+            // Search results must be individual playable tracks, not chart
+            // compilations, playlists, or generic worldwide Top 100 entries.
+            let title = item.title.to_lowercase();
+            let album = item.album.to_lowercase();
+            let chart_terms = [
+                "top 100", "top 50", "top songs", "global top", "worldwide",
+                "global chart", "viral chart", "music chart", "daily chart",
+                "weekly chart", "charts", "playlist", "mix", "radio",
+            ];
+            if chart_terms.iter().any(|term| title.contains(term) || album.contains(term)) {
+                continue;
+            }
+            if item.artist.trim().is_empty()
+                || item.artist.eq_ignore_ascii_case("various artists")
+                || item.duration.is_empty()
+            {
+                continue;
+            }
             if !items.iter().any(|existing: &MusicItem| existing.video_id == item.video_id) {
                 items.push(item);
             }
