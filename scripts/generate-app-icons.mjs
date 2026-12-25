@@ -7,6 +7,7 @@ const root = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const iconSet = resolve(root, 'ios icons/music.icon')
 const assets = resolve(iconSet, 'Assets')
 const output = resolve(root, 'src-tauri/icons')
+const webOutput = resolve(root, 'static/icons')
 const definition = JSON.parse(await readFile(resolve(iconSet, 'icon.json'), 'utf8'))
 const layers = definition.groups?.[0]?.layers
 
@@ -34,7 +35,9 @@ const renderedLayers = await Promise.all(
 )
 
 const artwork = `<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1500 1500">${renderedLayers.join('')}</svg>`
-const sizes = [16, 32, 48, 64, 128, 256, 512, 1024]
+await mkdir(webOutput, { recursive: true })
+await writeFile(resolve(webOutput, 'adi-music.svg'), artwork)
+const sizes = [16, 32, 48, 64, 128, 192, 256, 512, 1024]
 const pngs = new Map()
 
 await mkdir(output, { recursive: true })
@@ -47,6 +50,8 @@ for (const size of sizes) {
 		await writeFile(resolve(output, `icon-${size}.png`), png)
 	}
 }
+await writeFile(resolve(webOutput, 'adi-music-192.png'), pngs.get(192))
+await writeFile(resolve(webOutput, 'adi-music-512.png'), pngs.get(512))
 
 const icnsTypes = new Map([
 	[16, 'icp4'], [32, 'icp5'], [64, 'icp6'], [128, 'ic07'],

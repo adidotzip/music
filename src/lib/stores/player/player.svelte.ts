@@ -1,6 +1,12 @@
 import { AudioGraph } from '#lib/audio/audio-graph.svelte.ts'
 import { PlaybackController, type TrackLoader } from '#lib/audio/playback-controller.svelte.ts'
 import { onDatabaseChange } from '#lib/db/events.ts'
+import { isDesktopApp } from '#lib/discovery/innertube.ts'
+import {
+	clearDiscordPresence,
+	isDiscordPresenceEnabled,
+	updateDiscordPresence,
+} from '#lib/discovery/discord-presence.ts'
 import {
 	createManagedArtwork,
 	getTrackManagedArtworkSource,
@@ -55,6 +61,8 @@ export class PlayerStore {
 
 	readonly #controller: PlaybackController
 	#removeDatabaseListener: (() => void) | undefined
+	#removeOfflineListener: (() => void) | undefined
+	#removeDiscordSettingListener: (() => void) | undefined
 	#externalTrack: (Track & { streamUrl?: string; youtubeVideoId?: string; artworkUrl: string }) | null = null
 	lastTrackId = $state<number | null>(null)
 
@@ -139,7 +147,8 @@ export class PlayerStore {
 	})
 	readonly activeTrack = $derived.by(() => {
 		const currentTrackId = this.#queue.current?.trackId
-		if (this.#externalTrack?.id === currentTrackId) return this.#externalTrack
+		const externalTrack = this.#externalTrack
+		if (externalTrack && externalTrack.id === currentTrackId) return externalTrack
 		const track = this.#activeTrackQuery.value
 		return track?.id === currentTrackId ? track : undefined
 	})
@@ -147,7 +156,12 @@ export class PlayerStore {
 	readonly #artwork = createManagedArtwork(() =>
 		getTrackManagedArtworkSource(this.activeTrack, 'full'),
 	)
-	readonly artworkSrc = $derived.by(() => this.#externalTrack?.id === this.#queue.current?.trackId ? this.#externalTrack.artworkUrl : this.#artwork())
+	readonly artworkSrc = $derived.by(() => {
+		const externalTrack = this.#externalTrack
+		return externalTrack && externalTrack.id === this.#queue.current?.trackId
+			? externalTrack.artworkUrl
+			: this.#artwork()
+	})
 
 	get volume() {
 		return this.canChangeVolume ? this.#volume : 100
@@ -173,11 +187,13 @@ export class PlayerStore {
 		this.#controller = this.#createPlaybackController()
 		void this.#restoreLastTrack()
 		this.#setupQueueDatabaseListener()
+		this.#setupOfflinePlaybackGuard()
 
 		this.#setupPreloadEffect()
 		this.#setupVolumeEffect()
 		this.#setupPlaybackRateEffect()
 		this.#setupPlayHistoryUpdateEffect()
+		this.#setupDiscordPresenceEffect()
 	}
 
 	async #restoreLastTrack(): Promise<void> {
@@ -228,9 +244,11 @@ export class PlayerStore {
 		const trackLoader: TrackLoader = async (trackId, reason) => {
 			if (this.#externalTrack?.id === trackId) {
 				if (this.#externalTrack.youtubeVideoId) {
+					if (typeof navigator !== 'undefined' && !navigator.onLine) return { status: 'error' }
 					return { status: 'youtube', videoId: this.#externalTrack.youtubeVideoId, duration: this.#externalTrack.duration / 1000 }
 				}
 				if (this.#externalTrack.streamUrl) {
+					if (typeof navigator !== 'undefined' && !navigator.onLine) return { status: 'error' }
 					return { status: 'stream', url: this.#externalTrack.streamUrl, codec: 'mp4a', duration: this.#externalTrack.duration / 1000 }
 				}
 				return { status: 'error' }
@@ -335,6 +353,12 @@ export class PlayerStore {
 
 	/** Starts the current row, or explicitly activates the first queued row when idle. */
 	play = (): void => {
+		if (
+			(this.#externalTrack?.youtubeVideoId || this.#externalTrack?.streamUrl) &&
+			typeof navigator !== 'undefined' &&
+			!navigator.onLine
+		) return
+
 		const current = this.#queue.current
 		if (current !== null) {
 			void this.#controller.play(current.trackId)
@@ -352,6 +376,7 @@ export class PlayerStore {
 	seek = (time: number): void => {
 		this.#controller.seek(time)
 		this.#ms.updatePosition(time)
+		this.#publishDiscordPresence(this.activeTrack, this.playing, time, this.duration)
 	}
 
 	/**
@@ -404,6 +429,7 @@ export class PlayerStore {
 	}
 
 	playYouTubeTrack = (track: { videoId: string; name: string; artist: string; album: string; artwork: string; duration: number; genre: string; year?: string }): void => {
+		if (typeof navigator !== 'undefined' && !navigator.onLine) return
 		const id = -Date.now()
 		const external = {
 			id, name: track.name, album: track.album, artists: [track.artist], year: track.year ?? '',
@@ -419,6 +445,7 @@ export class PlayerStore {
 		this.#beginEntryPlayback(this.#queue.setSource([id], 0))
 	}
 	playExternalTrack = (track: { name: string; artist: string; album: string; artwork: string; duration: number; genre: string; streamUrl: string }): void => {
+		if (typeof navigator !== 'undefined' && !navigator.onLine) return
 		const id = -Date.now()
 		const external = {
 			id, name: track.name, album: track.album, artists: [track.artist], year: '',
@@ -479,8 +506,66 @@ export class PlayerStore {
 		})
 	}
 
+	#setupOfflinePlaybackGuard(): void {
+		if (typeof window === 'undefined') return
+		const handleOffline = () => {
+			if (this.#externalTrack?.youtubeVideoId || this.#externalTrack?.streamUrl) {
+				this.pause()
+			}
+		}
+		window.addEventListener('offline', handleOffline)
+		this.#removeOfflineListener = () => window.removeEventListener('offline', handleOffline)
+	}
+
+	#publishDiscordPresence(
+		track: Track | undefined | null,
+		playing: boolean,
+		positionSeconds: number,
+		durationSeconds: number,
+	): void {
+		if (!isDesktopApp()) return
+		if (!isDiscordPresenceEnabled() || !track) {
+			try {
+				void clearDiscordPresence().catch(() => {})
+			} catch {
+				// The player can be disposed while the desktop bridge is shutting down.
+			}
+			return
+		}
+
+		void updateDiscordPresence({
+			title: track.name || 'Unknown title',
+			artist: track.artists?.filter(Boolean).join(', ') || 'Unknown artist',
+			album: track.album || undefined,
+			durationSeconds: durationSeconds || track.duration / 1000,
+			positionSeconds: Math.max(0, positionSeconds),
+			playing,
+		}).catch(() => {})
+	}
+
+	#setupDiscordPresenceEffect(): void {
+		if (typeof window !== 'undefined') {
+			const handleSettingChange = () => {
+				this.#publishDiscordPresence(this.activeTrack, this.playing, this.currentTime, this.duration)
+			}
+			window.addEventListener('adi-discord-presence-setting-change', handleSettingChange)
+			this.#removeDiscordSettingListener = () =>
+				window.removeEventListener('adi-discord-presence-setting-change', handleSettingChange)
+		}
+
+		$effect(() => {
+			const track = this.activeTrack
+			const playing = this.playing
+			const duration = this.duration
+			untrack(() => this.#publishDiscordPresence(track, playing, this.currentTime, duration))
+		})
+	}
+
 	dispose(): void {
+		this.#publishDiscordPresence(null, false, 0, 0)
 		this.#removeDatabaseListener?.()
+		this.#removeOfflineListener?.()
+		this.#removeDiscordSettingListener?.()
 		this.#controller.abort()
 		this.#graph.dispose()
 	}

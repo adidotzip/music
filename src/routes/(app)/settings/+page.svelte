@@ -21,7 +21,6 @@
 	import InstallAppBanner from './components/InstallAppBanner.svelte'
 	import MissingFsApiBanner from './components/MissingFsApiBanner.svelte'
 	import { isDesktopApp } from '#lib/discovery/innertube.ts'
-	import { clearDiscordPresence, updateDiscordPresence } from '#lib/discovery/discord-presence.ts'
 	import SettingsListItem from './components/SettingsListItem.svelte'
 	import SettingsSelectListItem from './components/SettingsSelectListItem.svelte'
 	import SettingsSwitchListItem from './components/SettingsSwitchListItem.svelte'
@@ -183,7 +182,7 @@
 		{#if desktopApp}
 			<SettingsSwitchListItem
 				title="Discord Rich Presence"
-				description="Show track artwork, title, artist and playback progress on Discord. Requires Discord desktop and a build configured with an application ID."
+				description="Show the track you're listening to on Discord. Requires the Discord desktop app to be running."
 				bind:checked={discordPresenceEnabled}
 				bottomDivider
 			/>

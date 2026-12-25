@@ -1,9 +1,10 @@
-import { asset } from '$app/paths'
 import { formatArtists, formatNameOrUnknown } from '#lib/helpers/utils/text.ts'
-import type { TrackData } from '#lib/library/get/value.ts'
+import type { Track } from '#lib/library/types.ts'
+
+type MediaSessionTrack = Pick<Track, 'name' | 'artists' | 'album'>
 
 interface PlayerImpl {
-	activeTrack: TrackData | undefined
+	activeTrack: MediaSessionTrack | undefined
 	artworkSrc: string | undefined
 	playing: boolean
 	currentTime: number
@@ -69,7 +70,7 @@ export class MediaSessionController {
 				return
 			}
 
-			const fallbackArtworkSrc = new URL(asset('/artwork.svg'), location.origin).toString()
+			const fallbackArtworkSrc = new URL('/icons/adi-music.svg', location.origin).toString()
 			ms.metadata = new MediaMetadata({
 				title: track.name,
 				artist: formatArtists(track.artists),

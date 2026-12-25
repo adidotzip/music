@@ -196,8 +196,10 @@ async fn enrich_with_itunes(query: &str, items: &mut [MusicItem]) {
             let result_title = result.get("trackName").and_then(Value::as_str).map(normalize_metadata).unwrap_or_default();
             let result_artist = result.get("artistName").and_then(Value::as_str).map(normalize_metadata).unwrap_or_default();
             result_title == title
+                && !title.is_empty()
                 && !artist.is_empty()
-                && (result_artist == artist || result_artist.contains(&artist) || artist.contains(&result_artist))
+                && !result_artist.is_empty()
+                && result_artist == artist
         });
         let Some(result) = matched else {
             continue;
