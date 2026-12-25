@@ -2,8 +2,10 @@ import { asset } from '$app/paths'
 import { formatArtists, formatNameOrUnknown } from '#lib/helpers/utils/text.ts'
 import type { TrackData } from '#lib/library/get/value.ts'
 
+type MediaSessionTrack = Pick<TrackData, 'name' | 'artists' | 'album'>
+
 interface PlayerImpl {
-	activeTrack: TrackData | undefined
+	activeTrack: MediaSessionTrack | undefined
 	artworkSrc: string | undefined
 	playing: boolean
 	currentTime: number
