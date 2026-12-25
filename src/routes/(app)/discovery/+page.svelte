@@ -24,6 +24,7 @@
 		album: string
 		artwork: string
 		duration: number
+		explicit: boolean
 		browseId?: string
 		year?: string
 		releaseDate?: string
@@ -65,6 +66,7 @@
 		album: item.album || 'Single',
 		artwork: item.itunesTrackId && item.thumbnail ? item.thumbnail : '/icons/adi-music.svg',
 		duration: parseDuration(item.duration),
+		explicit: item.explicit,
 		browseId: item.browseId,
 		year: item.year,
 		releaseDate: item.releaseDate,
@@ -310,7 +312,10 @@
 					<Card type="text" variant="outlined" image={song.artwork} headline={song.title} subhead={[song.artist, song.album, song.year].filter(Boolean).join(' · ')}>
 						{#snippet action()}
 							<div class="flex items-center justify-between gap-2">
-								<span class="text-label-sm text-onSurfaceVariant">#{index + 1}{#if song.duration} · {duration(song.duration)}{/if}</span>
+								<div class="flex items-center gap-2 text-label-sm text-onSurfaceVariant">
+									<span>#{index + 1}{#if song.duration} · {duration(song.duration)}{/if}</span>
+									{#if song.explicit}<span class="rounded-md bg-surfaceContainerHigh px-1.5 py-0.5 font-semibold text-onSurface" title="Explicit" aria-label="Explicit">E</span>{/if}
+								</div>
 								<Button
 									kind="toned-low"
 									class="size-10 !min-w-10 !rounded-full !p-0"
