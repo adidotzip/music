@@ -1,8 +1,8 @@
 import { asset } from '$app/paths'
 import { formatArtists, formatNameOrUnknown } from '#lib/helpers/utils/text.ts'
-import type { TrackData } from '#lib/library/get/value.ts'
+import type { Track } from '#lib/library/types.ts'
 
-type MediaSessionTrack = Pick<TrackData, 'name' | 'artists' | 'album'>
+type MediaSessionTrack = Pick<Track, 'name' | 'artists' | 'album'>
 
 interface PlayerImpl {
 	activeTrack: MediaSessionTrack | undefined
