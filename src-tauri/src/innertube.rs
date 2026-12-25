@@ -225,10 +225,10 @@ async fn enrich_with_itunes(query: &str, items: &mut [MusicItem]) {
 
         // iTunes remains a metadata fallback, not a replacement for complete
         // YouTube Music metadata.
-        if (item.album.is_empty() || item.album == "Single")
-            && let Some(album) = result.get("collectionName").and_then(Value::as_str)
-        {
-            item.album = album.to_string();
+        if item.album.is_empty() || item.album == "Single" {
+            if let Some(album) = result.get("collectionName").and_then(Value::as_str) {
+                item.album = album.to_string();
+            }
         }
         if item.year.is_none() {
             if let Some(release_date) = result.get("releaseDate").and_then(Value::as_str) {
