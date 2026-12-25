@@ -200,17 +200,9 @@ async fn enrich_with_itunes(query: &str, items: &mut [MusicItem]) {
     };
 
     for item in items {
-        // YouTube Music is the primary metadata source. Only use iTunes to fill
-        // gaps, never replace complete YouTube Music metadata with another match.
-        let needs_fallback = item.album.is_empty()
-            || item.album == "Single"
-            || item.thumbnail.is_empty()
-            || item.year.is_none()
-            || item.genre.is_none()
-            || item.duration.is_empty();
-        if !needs_fallback {
-            continue;
-        }
+        // Only accept a strict title + artist match from iTunes. When it is
+        // the same recording, prefer its canonical cover art even if YouTube
+        // already supplied complete metadata. Keep YouTube metadata otherwise.
         let title = normalize_metadata(&item.title);
         let artist = normalize_metadata(&item.artist);
         let matched = results.iter().find(|result| {
@@ -226,21 +218,32 @@ async fn enrich_with_itunes(query: &str, items: &mut [MusicItem]) {
             continue;
         };
 
-        if let Some(album) = result.get("collectionName").and_then(Value::as_str) {
-            item.album = album.to_string();
-        }
         if let Some(artwork) = result.get("artworkUrl100").and_then(Value::as_str) {
             item.thumbnail = artwork.replace("100x100bb", "600x600bb");
         }
-        if let Some(release_date) = result.get("releaseDate").and_then(Value::as_str) {
-            item.year = release_date.get(..4).map(str::to_string);
-            item.release_date = Some(release_date.to_string());
-        }
-        item.genre = result.get("primaryGenreName").and_then(Value::as_str).map(str::to_string);
         item.itunes_track_id = result.get("trackId").and_then(Value::as_u64);
-        if let Some(milliseconds) = result.get("trackTimeMillis").and_then(Value::as_u64) {
-            let seconds = milliseconds / 1000;
-            item.duration = format!("{}:{:02}", seconds / 60, seconds % 60);
+
+        // iTunes remains a metadata fallback, not a replacement for complete
+        // YouTube Music metadata.
+        if item.album.is_empty() || item.album == "Single" {
+            if let Some(album) = result.get("collectionName").and_then(Value::as_str) {
+                item.album = album.to_string();
+            }
+        }
+        if item.year.is_none() {
+            if let Some(release_date) = result.get("releaseDate").and_then(Value::as_str) {
+                item.year = release_date.get(..4).map(str::to_string);
+                item.release_date = Some(release_date.to_string());
+            }
+        }
+        if item.genre.is_none() {
+            item.genre = result.get("primaryGenreName").and_then(Value::as_str).map(str::to_string);
+        }
+        if item.duration.is_empty() {
+            if let Some(milliseconds) = result.get("trackTimeMillis").and_then(Value::as_u64) {
+                let seconds = milliseconds / 1000;
+                item.duration = format!("{}:{:02}", seconds / 60, seconds % 60);
+            }
         }
     }
 }

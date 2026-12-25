@@ -54,6 +54,8 @@ export interface ParsedTrackData {
 	discOf: number
 	language?: string
 	imageHash?: string
+	/** Public source artwork URL retained for Discord Rich Presence when a Discovery track is saved offline. */
+	artworkUrl?: string
 	/** @legacy Legacy inline artwork blobs. Present only on tracks scanned before metadata v2. */
 	image?: {
 		optimized: boolean
