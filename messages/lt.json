@@ -200,5 +200,6 @@
 	"validationMinLength": "Reikalinga bent {min} simbolių",
 	"validationRequired": "Laukas yra privalomas",
 	"year": "Metai",
-	"playerLyricsNotFound": "Lyrics not found"
+	"playerLyricsNotFound": "Lyrics not found",
+	"discoveryExplicit": "Atviras turinys"
 }
