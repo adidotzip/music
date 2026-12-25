@@ -28,6 +28,7 @@ pub struct MusicItem {
     pub release_date: Option<String>,
     pub genre: Option<String>,
     pub itunes_track_id: Option<u64>,
+    pub is_explicit: bool,
 }
 
 #[derive(Clone, Debug, Serialize)]
@@ -149,6 +150,14 @@ fn parse_item(renderer: &Value) -> Option<MusicItem> {
     let thumbnail = thumbnails.iter().filter_map(|v| v.as_array()).flat_map(|v| v.iter())
         .filter_map(|v| v.get("url").and_then(Value::as_str)).last().unwrap_or("").to_string();
     let browse_id = renderer.pointer("/navigationEndpoint/browseEndpoint/browseId").and_then(Value::as_str).map(str::to_string);
+    let mut explicit_badges = Vec::new();
+    walk(renderer, "musicExplicitBadgeRenderer", &mut explicit_badges);
+    let mut accessibility = Vec::new();
+    walk(renderer, "accessibilityData", &mut accessibility);
+    let is_explicit = !explicit_badges.is_empty() || accessibility.iter().any(|data| {
+        data.get("label").and_then(Value::as_str)
+            .is_some_and(|label| label.eq_ignore_ascii_case("explicit"))
+    });
     Some(MusicItem {
         video_id: video_id.to_string(),
         title,
@@ -161,6 +170,7 @@ fn parse_item(renderer: &Value) -> Option<MusicItem> {
         release_date: None,
         genre: None,
         itunes_track_id: None,
+        is_explicit,
     })
 }
 

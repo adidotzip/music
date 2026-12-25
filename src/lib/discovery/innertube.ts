@@ -14,6 +14,7 @@ export type InnerTubeSong = {
 	releaseDate?: string
 	genre?: string
 	itunesTrackId?: number
+	isExplicit: boolean
 }
 
 export type InnerTubePlayer = {
