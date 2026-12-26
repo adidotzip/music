@@ -72,6 +72,7 @@ pub struct YtdlpDownloadOptions {
     pub album: Option<String>,
     pub year: Option<String>,
     pub genre: Option<String>,
+    pub artwork_url: Option<String>,
     pub format: Option<String>,
     pub save_to_music_dir: Option<bool>,
 }
@@ -396,6 +397,87 @@ fn quote_ffmpeg_metadata(value: &str) -> String {
     format!("'{}'", value.replace('\'', r#"'\''"#))
 }
 
+/// Embed a verified album-cover image without ever using the YouTube video frame.
+async fn embed_album_artwork(
+    ffmpeg_bin: &Path,
+    audio_path: &Path,
+    artwork_url: &str,
+    temp_dir: &Path,
+) -> Option<PathBuf> {
+    let parsed = reqwest::Url::parse(artwork_url).ok()?;
+    if parsed.scheme() != "https" {
+        return None;
+    }
+    let host = parsed.host_str()?.to_ascii_lowercase();
+    if host == "ytimg.com"
+        || host.ends_with(".ytimg.com")
+        || host == "youtube.com"
+        || host.ends_with(".youtube.com")
+        || host == "googlevideo.com"
+        || host.ends_with(".googlevideo.com")
+    {
+        return None;
+    }
+
+    let client = reqwest::Client::builder()
+        .timeout(std::time::Duration::from_secs(15))
+        .user_agent("Adi Music/0.1 album artwork")
+        .build()
+        .ok()?;
+    let response = client.get(parsed).send().await.ok()?;
+    if !response.status().is_success()
+        || response.content_length().is_some_and(|length| length > 12 * 1024 * 1024)
+    {
+        return None;
+    }
+    let image = response.bytes().await.ok()?;
+    if image.is_empty() || image.len() > 12 * 1024 * 1024 {
+        return None;
+    }
+
+    let cover_path = temp_dir.join("album-cover-image");
+    tokio::fs::write(&cover_path, &image).await.ok()?;
+
+    let extension = audio_path.extension()?.to_str()?;
+    let output_path = temp_dir.join(format!("track-with-artwork.{extension}"));
+    let mut command = Command::new(ffmpeg_bin);
+    command.args([
+        "-hide_banner",
+        "-loglevel", "error",
+        "-i",
+    ]).arg(audio_path).args([
+        "-i",
+    ]).arg(&cover_path).args([
+        "-map", "0:a:0",
+        "-map", "1:v:0",
+        "-map_metadata", "0",
+        "-c:a", "copy",
+        "-c:v", "mjpeg",
+        "-disposition:v:0", "attached_pic",
+        "-metadata:s:v:0", "title=Album cover",
+        "-metadata:s:v:0", "comment=Cover (front)",
+        "-y",
+    ]).arg(&output_path)
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null());
+    #[cfg(windows)]
+    command.creation_flags(0x08000000);
+
+    let output = tokio::time::timeout(std::time::Duration::from_secs(30), command.output())
+        .await
+        .ok()?
+        .ok()?;
+    if output.status.success() {
+        let metadata = tokio::fs::metadata(&output_path).await.ok()?;
+        if metadata.len() > 0 {
+            return Some(output_path);
+        }
+    }
+    let _ = tokio::fs::remove_file(&output_path).await;
+    None
+}
+
 fn mime_for_extension(ext: &str) -> &'static str {
     match ext {
         "mp3" => "audio/mpeg",
@@ -516,9 +598,6 @@ async fn run_ytdlp_download(
             "--audio-quality".into(),
             "0".into(),
             "--embed-metadata".into(),
-            "--embed-thumbnail".into(),
-            "--convert-thumbnails".into(),
-            "jpg".into(),
         ]);
 
         let mut ff_meta = Vec::new();
@@ -619,12 +698,23 @@ async fn run_ytdlp_download(
         return Err(friendly_ytdlp_error(&stderr_text));
     }
 
-    let actual_path = match downloaded_filepath {
+    let mut actual_path = match downloaded_filepath {
         Some(p) if p.is_file() => p,
         _ => find_downloaded_file(temp_dir)
             .await
             .ok_or_else(|| "yt-dlp finished without producing an audio file.".to_string())?,
     };
+
+    if let (Some(ffmpeg), Some(artwork_url)) =
+        (ffmpeg_bin, options.artwork_url.as_deref().filter(|url| !url.trim().is_empty()))
+    {
+        emit_embedding_progress(app, clean_id);
+        if let Some(artwork_path) =
+            embed_album_artwork(ffmpeg, &actual_path, artwork_url, temp_dir).await
+        {
+            actual_path = artwork_path;
+        }
+    }
 
     let bytes_data = tokio::fs::read(&actual_path)
         .await
@@ -709,6 +799,21 @@ async fn run_ytdlp_download(
         extension: ext,
         saved_path,
     })
+}
+
+fn emit_embedding_progress(app: &AppHandle, video_id: &str) {
+    let _ = app.emit(
+        "discovery://download-progress",
+        YtdlpDownloadProgress {
+            video_id: video_id.to_string(),
+            stage: "embedding".to_string(),
+            progress: 96.0,
+            downloaded_bytes: None,
+            total_bytes: None,
+            speed: None,
+            eta: None,
+        },
+    );
 }
 
 async fn find_downloaded_file(dir: &Path) -> Option<PathBuf> {
