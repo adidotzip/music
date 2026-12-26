@@ -50,6 +50,19 @@
 		return () => { active = false }
 	})
 
+	function lyricsSourceLabel(data: LyricsResponse | null): string | null {
+		const isStorageLabel = (value: string) =>
+			['local', 'cache', 'cached'].includes(value.trim().toLowerCase())
+
+		const provider = data?.lyrics?.provider?.trim()
+		if (provider && !isStorageLabel(provider)) return provider
+
+		// "Local" describes where lyrics were read from, not who supplied them.
+		// Prefer the original provider recorded in the API response.
+		const source = data?.sources?.find(value => value.trim() && !isStorageLabel(value))
+		return source?.trim() || null
+	}
+
 	function escapeXml(value: string) {
 		return value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
 			.replace(/"/g, '&quot;').replace(/'/g, '&apos;')
@@ -250,9 +263,9 @@
 				autoscroll
 				interpolate
 			></am-lyrics>
-			{#if lyricsData.lyrics.provider || lyricsData.sources?.length}
+			{#if lyricsSourceLabel(lyricsData)}
 				<div class="pointer-events-none absolute bottom-2 right-3 z-10 text-label-sm text-onSurface/60">
-					{lyricsData.lyrics.provider || lyricsData.sources?.filter(source => !['local', 'cache', 'cached'].includes(source.toLowerCase())).join(' · ')}
+					{lyricsSourceLabel(lyricsData)}
 				</div>
 			{/if}
 		</div>
