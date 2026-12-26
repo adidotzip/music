@@ -86,7 +86,7 @@ export const updateNativeMediaSession = async (
 export const clearNativeMediaSession = async (): Promise<void> => {
 	updateGeneration += 1
 	const invoke = getTauri()?.core?.invoke
-	if (invoke) await invoke<void>('native_media_clear')
+	if (invoke) await invoke<void>('native_media_clear', { generation: updateGeneration })
 }
 
 export const listenNativeMediaControls = async (
