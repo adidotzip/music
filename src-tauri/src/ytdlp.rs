@@ -707,6 +707,12 @@ mod tests {
     use super::*;
 
     #[test]
+    fn quotes_ffmpeg_metadata_values() {
+        assert_eq!(quote_ffmpeg_metadata("Blinding Lights"), "'Blinding Lights'");
+        assert_eq!(quote_ffmpeg_metadata("Guns N' Roses"), r#"'Guns '\'' Roses'"#);
+    }
+
+    #[test]
     fn validates_youtube_video_ids() {
         assert!(validate_video_id("ApXoWvfEYVU").is_ok());
         assert!(validate_video_id("dQw4w9WgXcQ").is_ok());
