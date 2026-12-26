@@ -16,9 +16,11 @@ export type NativeMediaAction = {
 	seconds?: number
 }
 
+type TauriInvoke = <T>(command: string, args?: Record<string, unknown>) => Promise<T>
+
 type TauriWindow = Window & {
 	__TAURI__?: {
-		core?: { invoke?: <T>(command: string, args?: Record<string, unknown>) => Promise<T> }
+		core?: { invoke?: TauriInvoke }
 		event?: {
 			listen?: <T>(
 				event: string,
@@ -41,7 +43,7 @@ let pendingNativeOperation: NativeOperation | null = null
 let nativeOperationPromise: Promise<void> | null = null
 
 const enqueueNativeOperation = (
-	invoke: NonNullable<NonNullable<TauriWindow['__TAURI__']>['core']>['invoke'],
+	invoke: TauriInvoke,
 	operation: NativeOperation,
 ): Promise<void> => {
 	pendingNativeOperation = operation
