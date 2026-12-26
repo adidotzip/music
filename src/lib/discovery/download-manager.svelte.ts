@@ -43,6 +43,8 @@ export interface EnsureTrackSavedResult {
 	savedPath?: string | null
 }
 
+const MAX_DOWNLOAD_STATES = 200
+
 const VALID_EXTENSIONS = new Set<DiscoveryDownload['extension']>([
 	'mp3',
 	'm4a',
@@ -76,6 +78,18 @@ class DiscoveryDownloadManager {
 	preferredFormat = $state<YtdlpAudioFormat>('m4a')
 
 	readonly #inFlight = new Map<string, Promise<EnsureTrackSavedResult>>()
+
+	#setState(videoId: string, state: TrackDownloadState): void {
+		if (!this.states.has(videoId) && this.states.size >= MAX_DOWNLOAD_STATES) {
+			for (const [id, existing] of this.states) {
+				if (!this.isDownloading(id) && existing.stage !== 'saving') {
+					this.states.delete(id)
+					break
+				}
+			}
+		}
+		this.states.set(videoId, state)
+	}
 	#listenerInitialized = false
 	#statusPromise: Promise<YtdlpStatus> | null = null
 
@@ -90,7 +104,7 @@ class DiscoveryDownloadManager {
 				if (current?.stage === 'completed' || current?.stage === 'saving') {
 					return
 				}
-				this.states.set(payload.videoId, {
+				this.#setState(payload.videoId, {
 					stage:
 						payload.stage === 'resolving' ||
 						payload.stage === 'downloading' ||
@@ -201,7 +215,7 @@ class DiscoveryDownloadManager {
 		}
 
 		await this.ensureListener()
-		this.states.set(song.videoId, { stage: 'resolving', progress: 0 })
+		this.#setState(song.videoId, { stage: 'resolving', progress: 0 })
 
 		try {
 			let resolvedSong = song
