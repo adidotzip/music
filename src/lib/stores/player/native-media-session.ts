@@ -7,6 +7,7 @@ type NativeMediaPayload = {
 	playing: boolean
 	artworkData?: string
 	artworkMimeType?: string
+	artworkUrl?: string
 	generation: number
 }
 
@@ -80,6 +81,7 @@ export const updateNativeMediaSession = async (
 		payload: {
 			...payload,
 			generation,
+			...(artworkSource?.startsWith('https://') ? { artworkUrl: artworkSource } : {}),
 			...(artwork ? { artworkData: artwork.data, artworkMimeType: artwork.mimeType } : {}),
 		},
 	})
