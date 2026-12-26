@@ -81,16 +81,16 @@ export class MediaSessionController {
 					// Invalid artwork URLs fall back to the app icon.
 				}
 			}
+			const coverSrc = artworkSrc && !isVideoThumbnail ? artworkSrc : fallbackArtworkSrc
 			ms.metadata = new MediaMetadata({
 				title: track.name,
 				artist: formatArtists(track.artists),
 				album: formatNameOrUnknown(track.album),
-				artwork: [
-					{
-						// Never expose a YouTube video frame as the OS album cover.
-						src: artworkSrc && !isVideoThumbnail ? artworkSrc : fallbackArtworkSrc,
-					},
-				],
+				// Supply several standard sizes. macOS and Windows media surfaces
+				// select the closest representation they can render.
+				artwork: ['96x96', '128x128', '192x192', '256x256', '384x384', '512x512'].map(
+					(sizes) => ({ src: coverSrc, sizes }),
+				),
 			})
 		})
 	}
