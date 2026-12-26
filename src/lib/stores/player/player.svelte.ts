@@ -3,6 +3,7 @@ import { AudioGraph } from '#lib/audio/audio-graph.svelte.ts'
 import { PlaybackController, type TrackLoader } from '#lib/audio/playback-controller.svelte.ts'
 import { onDatabaseChange } from '#lib/db/events.ts'
 import { isDesktopApp, searchInnerTube } from '#lib/discovery/innertube.ts'
+import { saveDiscoveryTrack } from '#lib/discovery/save-track.ts'
 import {
 	clearDiscordPresence,
 	isDiscordPresenceEnabled,
@@ -276,6 +277,13 @@ export class PlayerStore {
 				return { status: 'error' }
 			}
 			const track = await getLibraryValue('tracks', trackId)
+			const discoveryVideoId = track.uuid.startsWith('discovery:youtube:')
+				? track.uuid.slice('discovery:youtube:'.length)
+				: undefined
+			if (discoveryVideoId) {
+				if (typeof navigator !== 'undefined' && !navigator.onLine) return { status: 'error' }
+				return { status: 'youtube', videoId: discoveryVideoId, duration: track.duration }
+			}
 
 			const result = await resolveTrackFile({
 				directoryId: track.directory,
@@ -545,7 +553,7 @@ export class PlayerStore {
 		this.#beginEntryPlayback(this.#queue.setSource([id], 0))
 	}
 
-	playYouTubeQueue = (
+	playYouTubeQueue = async (
 		tracks: readonly {
 			videoId: string
 			name: string
@@ -566,7 +574,20 @@ export class PlayerStore {
 		for (const track of tracks) {
 			this.#radioSeenVideoIds.add(track.videoId)
 		}
-		const ids = tracks.map((track) => this.#registerExternalYouTubeTrack(track))
+		const ids = await Promise.all(tracks.map((track) => saveDiscoveryTrack({
+			id: track.videoId,
+			source: 'youtube',
+			name: track.name,
+			artist: track.artist,
+			album: track.album,
+			year: track.year,
+			genre: track.genre,
+			duration: track.duration,
+			artwork: track.artwork.startsWith('https://') ? track.artwork : undefined,
+			audioData: '',
+			mimeType: 'audio/mp4',
+			extension: 'm4a',
+		})))
 		const clampedIndex = Math.max(0, Math.min(startIndex, ids.length - 1))
 		this.lastTrackId = null
 		this.#beginEntryPlayback(this.#queue.setSource(ids, clampedIndex))
@@ -586,12 +607,21 @@ export class PlayerStore {
 		position: 'next' | 'end' = 'end',
 	): void => {
 		if (typeof navigator !== 'undefined' && !navigator.onLine) return
-		const id = this.#registerExternalYouTubeTrack(track)
-		if (position === 'next') {
-			this.#queue.addNext(id)
-		} else {
-			this.#queue.addToEnd(id)
-		}
+		void saveDiscoveryTrack({
+			id: track.videoId,
+			source: 'youtube',
+			name: track.name,
+			artist: track.artist,
+			album: track.album,
+			year: track.year,
+			genre: track.genre,
+			duration: track.duration,
+			artwork: track.artwork.startsWith('https://') ? track.artwork : undefined,
+			audioData: '',
+			mimeType: 'audio/mp4',
+			extension: 'm4a',
+		}).then((id) => this.#queue.enqueue([id], position === 'next' ? 'next' : 'last'))
+			.catch((error) => console.error('[discovery queue] Could not save track metadata:', error))
 	}
 
 	playExternalTrack = (track: {
