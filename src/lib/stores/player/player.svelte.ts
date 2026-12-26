@@ -429,7 +429,7 @@ export class PlayerStore {
 
 		const currentExternal = this.#currentExternalTrack()
 		const active = this.activeTrack
-		const videoId = currentExternal?.youtubeVideoId ?? (active?.uuid.startsWith('discovery:youtube:')
+		const videoId = currentExternal?.youtubeVideoId ?? (active?.uuid?.startsWith('discovery:youtube:')
 			? active.uuid.slice('discovery:youtube:'.length)
 			: undefined)
 		const radioTrack = currentExternal ?? (active && videoId
