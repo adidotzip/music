@@ -600,7 +600,7 @@ export class PlayerStore {
 		this.#beginEntryPlayback(this.#queue.setSource(ids, clampedIndex))
 	}
 
-	queueYouTubeTrack = (
+	queueYouTubeTrack = async (
 		track: {
 			videoId: string
 			name: string
@@ -612,9 +612,9 @@ export class PlayerStore {
 			year?: string
 		},
 		position: 'next' | 'end' = 'end',
-	): void => {
+	): Promise<void> => {
 		if (typeof navigator !== 'undefined' && !navigator.onLine) return
-		void saveDiscoveryTrack({
+		const id = await saveDiscoveryTrack({
 			id: track.videoId,
 			source: 'youtube',
 			name: track.name,
@@ -627,8 +627,8 @@ export class PlayerStore {
 			audioData: '',
 			mimeType: 'audio/mp4',
 			extension: 'm4a',
-		}).then((id) => this.#queue.enqueue([id], position === 'next' ? 'next' : 'last'))
-			.catch((error) => console.error('[discovery queue] Could not save track metadata:', error))
+		})
+		this.#queue.enqueue([id], position === 'next' ? 'next' : 'last')
 	}
 
 	playExternalTrack = (track: {
