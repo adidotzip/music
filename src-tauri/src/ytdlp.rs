@@ -390,6 +390,12 @@ fn parse_progress_line(video_id: &str, line: &str) -> Option<YtdlpDownloadProgre
     })
 }
 
+// yt-dlp passes postprocessor arguments as a single string. Quote metadata
+// values so spaces and apostrophes remain part of the value, not new args.
+fn quote_ffmpeg_metadata(value: &str) -> String {
+    format!("'{}'", value.replace('\\', r#"\\\\"#).replace('\'', r#" '\'' "#).trim())
+}
+
 fn mime_for_extension(ext: &str) -> &'static str {
     match ext {
         "mp3" => "audio/mpeg",
@@ -483,7 +489,7 @@ async fn run_ytdlp_download(
         "--newline".into(),
         "--progress".into(),
         "--progress-template".into(),
-        "download:%(progress._percent_str)s|%(progress.downloaded_bytes)s|%(progress.total_bytes)s|%(progress.speed)s|%(progress.eta)s".into(),
+        "download:download:%(progress._percent_str)s|%(progress.downloaded_bytes)s|%(progress.total_bytes)s|%(progress.speed)s|%(progress.eta)s".into(),
         "--print".into(),
         "after_move:filepath:%(filepath)s".into(),
         "--print".into(),
@@ -513,19 +519,19 @@ async fn run_ytdlp_download(
 
         let mut ff_meta = Vec::new();
         if !options.title.trim().is_empty() {
-            ff_meta.push(format!("-metadata title={}", options.title.trim()));
+            ff_meta.push(format!("-metadata title={}", quote_ffmpeg_metadata(options.title.trim())));
         }
         if !options.artist.trim().is_empty() {
-            ff_meta.push(format!("-metadata artist={}", options.artist.trim()));
+            ff_meta.push(format!("-metadata artist={}", quote_ffmpeg_metadata(options.artist.trim())));
         }
         if let Some(album) = options.album.as_deref().filter(|s| !s.trim().is_empty()) {
-            ff_meta.push(format!("-metadata album={}", album.trim()));
+            ff_meta.push(format!("-metadata album={}", quote_ffmpeg_metadata(album.trim())));
         }
         if let Some(year) = options.year.as_deref().filter(|s| !s.trim().is_empty()) {
-            ff_meta.push(format!("-metadata date={}", year.trim()));
+            ff_meta.push(format!("-metadata date={}", quote_ffmpeg_metadata(year.trim())));
         }
         if let Some(genre) = options.genre.as_deref().filter(|s| !s.trim().is_empty()) {
-            ff_meta.push(format!("-metadata genre={}", genre.trim()));
+            ff_meta.push(format!("-metadata genre={}", quote_ffmpeg_metadata(genre.trim())));
         }
         if !ff_meta.is_empty() {
             args.push("--postprocessor-args".into());
