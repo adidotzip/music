@@ -645,21 +645,47 @@ async fn run_ytdlp_download(
 
     let mut saved_path: Option<String> = None;
     if options.save_to_music_dir.unwrap_or(true) {
-        if let Ok(base_dir) = app
+        // Do not silently report success when the optional filesystem copy fails.
+        // The IndexedDB/library copy is handled by the frontend, but users who
+        // enabled the Music-folder export explicitly asked for a second copy.
+        let base_dir = app
             .path()
             .audio_dir()
             .or_else(|_| app.path().download_dir())
+            .map_err(|e| format!("Could not locate the Music or Downloads folder: {e}"))?;
+
+        let artist_dir = sanitize_filename_part(&options.artist);
+        let title_part = sanitize_filename_part(&options.title);
+        let dest_dir = base_dir.join("Adi Music").join(&artist_dir);
+        tokio::fs::create_dir_all(&dest_dir)
+            .await
+            .map_err(|e| format!("Could not create the Adi Music download folder: {e}"))?;
+
+        let base_name = format!("{artist_dir} - {title_part}");
+        let mut dest_file = dest_dir.join(format!("{base_name}.{ext}"));
+        let mut suffix = 2_u32;
+        while tokio::fs::try_exists(&dest_file)
+            .await
+            .map_err(|e| format!("Could not check the download destination: {e}"))?
         {
-            let artist_dir = sanitize_filename_part(&options.artist);
-            let title_part = sanitize_filename_part(&options.title);
-            let dest_dir = base_dir.join("Adi Music").join(&artist_dir);
-            if tokio::fs::create_dir_all(&dest_dir).await.is_ok() {
-                let dest_file = dest_dir.join(format!("{artist_dir} - {title_part}.{ext}"));
-                if tokio::fs::write(&dest_file, &bytes_data).await.is_ok() {
-                    saved_path = Some(dest_file.to_string_lossy().into_owned());
-                }
-            }
+            dest_file = dest_dir.join(format!("{base_name} ({suffix}).{ext}"));
+            suffix = suffix.saturating_add(1);
         }
+
+        // Write beside the destination, then rename so interrupted writes never
+        // leave a truncated file masquerading as a completed download.
+        let temp_file = dest_dir.join(format!(
+            ".{base_name}-{}-{suffix}.part",
+            std::process::id()
+        ));
+        tokio::fs::write(&temp_file, &bytes_data)
+            .await
+            .map_err(|e| format!("Could not write the downloaded audio file: {e}"))?;
+        if let Err(error) = tokio::fs::rename(&temp_file, &dest_file).await {
+            let _ = tokio::fs::remove_file(&temp_file).await;
+            return Err(format!("Could not finalize the downloaded audio file: {error}"));
+        }
+        saved_path = Some(dest_file.to_string_lossy().into_owned());
     }
 
     let _ = app.emit(
