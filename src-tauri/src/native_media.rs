@@ -1,6 +1,8 @@
 use base64::engine::general_purpose::STANDARD as BASE64;
 use base64::Engine;
 use serde::Deserialize;
+use std::collections::hash_map::DefaultHasher;
+use std::hash::{Hash, Hasher};
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Mutex;
@@ -149,14 +151,32 @@ pub async fn native_media_update(
             .await
             .map_err(|error| format!("Could not create the media artwork cache: {error}"))?;
 
-        let cover_path: PathBuf = cache_dir.join(format!("now-playing-cover.{extension}"));
-        let temp_path = cache_dir.join(format!("now-playing-cover.{extension}.tmp"));
-        tokio::fs::write(&temp_path, decoded)
+        let mut hasher = DefaultHasher::new();
+        decoded.hash(&mut hasher);
+        let artwork_hash = hasher.finish();
+        let cover_path: PathBuf =
+            cache_dir.join(format!("now-playing-cover-{artwork_hash:016x}.{extension}"));
+
+        // Content-addressed filenames avoid overwriting a file that Windows or
+        // macOS may still be reading for the current media session.
+        if !tokio::fs::try_exists(&cover_path)
             .await
-            .map_err(|error| format!("Could not save the media artwork: {error}"))?;
-        tokio::fs::rename(&temp_path, &cover_path)
-            .await
-            .map_err(|error| format!("Could not update the media artwork: {error}"))?;
+            .map_err(|error| format!("Could not check the media artwork cache: {error}"))?
+        {
+            let temp_path = cache_dir.join(format!(
+                "now-playing-cover-{artwork_hash:016x}-{}.tmp",
+                payload.generation
+            ));
+            tokio::fs::write(&temp_path, decoded)
+                .await
+                .map_err(|error| format!("Could not save the media artwork: {error}"))?;
+            if let Err(error) = tokio::fs::rename(&temp_path, &cover_path).await {
+                let _ = tokio::fs::remove_file(&temp_path).await;
+                if !tokio::fs::try_exists(&cover_path).await.unwrap_or(false) {
+                    return Err(format!("Could not update the media artwork: {error}"));
+                }
+            }
+        }
 
         reqwest::Url::from_file_path(&cover_path)
             .ok()
