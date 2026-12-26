@@ -32,6 +32,7 @@
 	import {
 		type DiscoveryTrackLibraryState,
 		getDiscoveryTrackStates,
+		saveDiscoveryTrack,
 	} from '#lib/discovery/save-track.ts'
 	import { toggleFavoriteTrack } from '#lib/library/playlists-actions.ts'
 
@@ -335,11 +336,23 @@
 		setBusy(song.videoId, true)
 		error = ''
 		try {
-			let trackId = currentState?.trackId
-			if (trackId === undefined || !currentState?.isDownloaded) {
-				const saved = await discoveryDownloads.ensureTrackInLibrary(song)
-				trackId = saved.trackId
-			}
+			// A favorite stores its metadata in the local library without forcing an
+			// audio download. It must remain unavailable for offline playback until
+			// the user explicitly downloads the audio.
+			const trackId = await saveDiscoveryTrack({
+				id: song.videoId,
+				source: 'youtube',
+				name: song.title,
+				artist: song.artist,
+				album: song.album,
+				year: song.year,
+				genre: song.genre,
+				duration: song.duration / 1000,
+				artwork: song.artwork.startsWith('https://') ? song.artwork : undefined,
+				audioData: '',
+				mimeType: 'audio/mp4',
+				extension: 'm4a',
+			})
 			const ok = await toggleFavoriteTrack(wasFavorite, trackId)
 			if (!ok) {
 				throw new Error('Could not update Favorites.')
