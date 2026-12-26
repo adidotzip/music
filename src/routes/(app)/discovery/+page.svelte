@@ -489,9 +489,9 @@
 					label: m.playerPlayNext(),
 					action: () => {
 						if (state?.isDownloaded && !isOnline) {
-							player.queue.addNext(state.trackId)
+							player.queue.enqueue([state.trackId], 'next')
 						} else {
-							player.queueYouTubeTrack(queueInput, 'next')
+							void player.queueYouTubeTrack(queueInput, 'next').then(() => snackbar({ id: `next-${song.videoId}`, message: `Playing "${song.title}" next` })).catch((cause) => { error = cause instanceof Error ? cause.message : 'Could not add this song to the queue.' })
 						}
 						snackbar({
 							id: `next-${song.videoId}`,
@@ -503,9 +503,9 @@
 					label: m.playerAddToQueue(),
 					action: () => {
 						if (state?.isDownloaded && !isOnline) {
-							player.queue.addToEnd(state.trackId)
+							player.queue.enqueue([state.trackId], 'last')
 						} else {
-							player.queueYouTubeTrack(queueInput, 'end')
+							void player.queueYouTubeTrack(queueInput, 'end').then(() => snackbar({ id: `queue-${song.videoId}`, message: `Added "${song.title}" to queue` })).catch((cause) => { error = cause instanceof Error ? cause.message : 'Could not add this song to the queue.' })
 						}
 						snackbar({
 							id: `queue-${song.videoId}`,
