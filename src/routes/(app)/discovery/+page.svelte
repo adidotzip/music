@@ -324,7 +324,9 @@
 			genre: item.genre || 'Music',
 			year: item.year || '',
 		}))
-		player.playYouTubeQueue(queueInputs, index)
+		void player.playYouTubeQueue(queueInputs, index).catch((cause) => {
+			error = cause instanceof Error ? cause.message : 'Could not prepare the Discovery queue.'
+		})
 	}
 
 	const toggleSongFavorite = async (song: DiscoverySong) => {
