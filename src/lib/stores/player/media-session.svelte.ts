@@ -132,6 +132,7 @@ export class MediaSessionController {
 		// macOS Now Playing / Windows SMTC implementation. Artwork is cached as
 		// bytes by the bridge, so position updates do not re-fetch the image.
 		$effect(() => {
+			if (this.#disposed) return
 			const track = player.activeTrack
 			const artworkSrc = player.artworkSrc
 			const playing = player.playing
