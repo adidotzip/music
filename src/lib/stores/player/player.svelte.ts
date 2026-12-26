@@ -867,8 +867,19 @@ export class PlayerStore {
 		const candidateArtworkUrl = externalTrack?.artworkUrl || track.artworkUrl
 		const isVideoThumbnail = (url: string): boolean => {
 			try {
-				const host = new URL(url).hostname
-				return host === 'i.ytimg.com' || host.endsWith('.ytimg.com')
+				const host = new URL(url).hostname.toLowerCase()
+				return (
+					host === 'i.ytimg.com' ||
+					host.endsWith('.ytimg.com') ||
+					host === 'youtube.com' ||
+					host.endsWith('.youtube.com') ||
+					host === 'googlevideo.com' ||
+					host.endsWith('.googlevideo.com') ||
+					host === 'googleusercontent.com' ||
+					host.endsWith('.googleusercontent.com') ||
+					host === 'ggpht.com' ||
+					host.endsWith('.ggpht.com')
+				)
 			} catch {
 				return true
 			}
