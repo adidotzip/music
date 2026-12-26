@@ -1,7 +1,12 @@
 import { formatArtists, formatNameOrUnknown } from '#lib/helpers/utils/text.ts'
 import type { Track } from '#lib/library/types.ts'
+import {
+	clearNativeMediaSession,
+	listenNativeMediaControls,
+	updateNativeMediaSession,
+} from './native-media-session.ts'
 
-type MediaSessionTrack = Pick<Track, 'name' | 'artists' | 'album'>
+type MediaSessionTrack = Pick<Track, 'name' | 'artists' | 'album' | 'artworkUrl'>
 
 interface PlayerImpl {
 	activeTrack: MediaSessionTrack | undefined
@@ -19,6 +24,8 @@ interface PlayerImpl {
 
 export class MediaSessionController {
 	#player: PlayerImpl
+	#removeNativeListener: (() => void) | undefined
+	#disposed = false
 
 	constructor(player: PlayerImpl) {
 		this.#player = player
@@ -28,6 +35,40 @@ export class MediaSessionController {
 			return
 		}
 		const setAction = ms.setActionHandler.bind(ms)
+		void listenNativeMediaControls((action) => {
+			switch (action.action) {
+				case 'play':
+					player.play()
+					break
+				case 'pause':
+				case 'stop':
+					player.pause()
+					break
+				case 'toggle':
+					if (player.playing) player.pause()
+					else player.play()
+					break
+				case 'next':
+					player.playNext()
+					break
+				case 'previous':
+					player.playPrev()
+					break
+				case 'seekBy':
+					if (typeof action.seconds === 'number') {
+						player.seek(Math.max(0, Math.min(player.duration, player.currentTime + action.seconds)))
+					}
+					break
+				case 'seekTo':
+					if (typeof action.seconds === 'number') {
+						player.seek(Math.max(0, Math.min(player.duration, action.seconds)))
+					}
+					break
+			}
+		}).then((unlisten) => {
+			if (this.#disposed) unlisten?.()
+			else this.#removeNativeListener = unlisten
+		}).catch(() => {})
 
 		setAction('play', () => player.play())
 		setAction('pause', () => player.pause())
@@ -93,6 +134,49 @@ export class MediaSessionController {
 				),
 			})
 		})
+		$effect(() => {
+			const track = player.activeTrack
+			const artworkSrc = player.artworkSrc
+			const playing = player.playing
+			const currentTime = player.currentTime
+			const duration = player.duration
+			if (!track) {
+				untrack(() => void clearNativeMediaSession().catch(() => {}))
+				return
+			}
+
+			const artworkUrl = track.artworkUrl
+			let isVideoThumbnail = false
+			if (artworkUrl) {
+				try {
+					const host = new URL(artworkUrl).hostname
+					isVideoThumbnail = host === 'i.ytimg.com' || host.endsWith('.ytimg.com')
+				} catch {
+					isVideoThumbnail = true
+				}
+			}
+
+			untrack(() => {
+				void updateNativeMediaSession(
+					{
+						title: track.name,
+						artist: formatArtists(track.artists),
+						album: formatNameOrUnknown(track.album),
+						durationSeconds: duration,
+						positionSeconds: currentTime,
+						playing,
+					},
+					isVideoThumbnail ? undefined : artworkSrc,
+				).catch(() => {})
+			})
+		})
+	}
+
+	dispose(): void {
+		this.#disposed = true
+		this.#removeNativeListener?.()
+		this.#removeNativeListener = undefined
+		void clearNativeMediaSession().catch(() => {})
 	}
 
 	updatePosition(currentTime: number): void {
