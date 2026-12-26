@@ -1,5 +1,5 @@
 use discord_rich_presence::{
-    activity::{Activity, ActivityType, Assets, Timestamps},
+    activity::{Activity, ActivityType, Assets, StatusDisplayType, Timestamps},
     DiscordIpc, DiscordIpcClient,
 };
 use std::sync::Mutex;
@@ -62,11 +62,9 @@ pub fn discord_presence_update(
     };
     let limit = |value: String| value.chars().take(128).collect::<String>();
     let details = limit(details);
-    let state_text = limit(if payload.album.as_deref().is_some_and(|album| !album.trim().is_empty()) {
-        format!("{artist} · {}", payload.album.as_deref().unwrap_or_default())
-    } else {
-        artist.to_string()
-    });
+    // Discord normally formats Listening activities as "Listening to <app name>".
+    // Select the state field so the headline identifies the artist instead.
+    let state_text = limit(artist.to_string());
     // Discord can fetch public HTTPS artwork URLs directly. Never send local blob/file URLs.
     let artwork_url = payload.artwork_url.as_deref()
         .map(str::trim)
@@ -86,6 +84,7 @@ pub fn discord_presence_update(
 
     let mut activity = Activity::new()
         .activity_type(ActivityType::Listening)
+        .status_display_type(StatusDisplayType::State)
         .details(details)
         .state(state_text)
         .assets(assets);
