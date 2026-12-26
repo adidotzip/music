@@ -572,7 +572,7 @@ export class PlayerStore {
 			year?: string
 		}[],
 		startIndex = 0,
-	): void => {
+	): Promise<void> => {
 		if (typeof navigator !== 'undefined' && !navigator.onLine) return
 		if (tracks.length === 0) return
 		this.#radioGeneration += 1
