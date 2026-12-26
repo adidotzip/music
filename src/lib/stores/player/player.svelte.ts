@@ -280,7 +280,7 @@ export class PlayerStore {
 			const discoveryVideoId = track.uuid.startsWith('discovery:youtube:')
 				? track.uuid.slice('discovery:youtube:'.length)
 				: undefined
-			if (discoveryVideoId) {
+			if (discoveryVideoId && track.file instanceof File && track.file.size === 0) {
 				if (typeof navigator !== 'undefined' && !navigator.onLine) return { status: 'error' }
 				return { status: 'youtube', videoId: discoveryVideoId, duration: track.duration }
 			}
@@ -409,6 +409,13 @@ export class PlayerStore {
 		this.#history.complete()
 
 		const currentExternal = this.#currentExternalTrack()
+		const active = this.activeTrack
+		const videoId = currentExternal?.youtubeVideoId ?? (active?.uuid.startsWith('discovery:youtube:')
+			? active.uuid.slice('discovery:youtube:'.length)
+			: undefined)
+		const radioTrack = currentExternal ?? (active && videoId
+			? { ...active, youtubeVideoId: videoId, artworkUrl: active.artworkUrl ?? '' }
+			: undefined)
 		const plan = this.#trackEndPlan
 		if (
 			plan.action === 'advance' &&
@@ -416,9 +423,9 @@ export class PlayerStore {
 			this.#radioEnabled &&
 			this.#queue.count('manual') === 0 &&
 			this.#queue.count('source') === 0 &&
-			currentExternal?.youtubeVideoId
+			radioTrack?.youtubeVideoId
 		) {
-			void this.#playRadioNext(currentExternal)
+			void this.#playRadioNext(radioTrack)
 			return
 		}
 		if (plan.action === 'pause') {
