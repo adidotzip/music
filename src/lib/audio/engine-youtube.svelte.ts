@@ -97,7 +97,10 @@ export class YouTubeAudioEngine implements AudioEngineImpl {
 			}
 		}
 		window.addEventListener('message', this.#messageHandler)
-		signal.addEventListener('abort', () => this.#dispose(), { once: true })
+		signal.addEventListener('abort', () => {
+			this.#rejectReady(new DOMException('Playback was cancelled.', 'AbortError'))
+			this.#dispose()
+		}, { once: true })
 		this.#timer = window.setInterval(() => {
 			if (!this.#disposed && this.#frame.contentWindow) {
 				this.#frame.contentWindow.postMessage({ type: 'time' }, '*')
