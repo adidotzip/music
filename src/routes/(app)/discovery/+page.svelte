@@ -403,9 +403,22 @@
 		setBusy(song.videoId, true)
 		error = ''
 		try {
-			const saved = await discoveryDownloads.ensureTrackInLibrary(song)
+			const trackId = await saveDiscoveryTrack({
+				id: song.videoId,
+				source: 'youtube',
+				name: song.title,
+				artist: song.artist,
+				album: song.album,
+				year: song.year,
+				genre: song.genre,
+				duration: song.duration / 1000,
+				artwork: song.artwork.startsWith('https://') ? song.artwork : undefined,
+				audioData: '',
+				mimeType: 'audio/mp4',
+				extension: 'm4a',
+			})
 			await refreshLibraryStates(activeTab === 'saved' ? savedSongs : songs)
-			dialogs.openDialog('addToPlaylist', [saved.trackId])
+			dialogs.openDialog('addToPlaylist', [trackId])
 		} catch (cause) {
 			error = cause instanceof Error ? cause.message : 'Could not prepare this song for a playlist.'
 		} finally {
