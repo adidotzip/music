@@ -280,7 +280,7 @@ export class PlayerStore {
 			const discoveryVideoId = track.uuid.startsWith('discovery:youtube:')
 				? track.uuid.slice('discovery:youtube:'.length)
 				: undefined
-			if (discoveryVideoId && track.file instanceof File && track.file.size === 0) {
+			if (discoveryVideoId && track.file instanceof Blob && track.file.size === 0) {
 				if (typeof navigator !== 'undefined' && !navigator.onLine) return { status: 'error' }
 				return { status: 'youtube', videoId: discoveryVideoId, duration: track.duration }
 			}
