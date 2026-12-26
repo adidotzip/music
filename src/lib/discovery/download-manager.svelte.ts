@@ -237,23 +237,47 @@ class DiscoveryDownloadManager {
 			let savedPath: string | null | undefined
 
 			if (status.available) {
-				const result = await downloadWithYtdlp({
-					videoId: resolvedSong.videoId,
-					title: resolvedSong.title,
-					artist: resolvedSong.artist,
-					album: resolvedSong.album === 'Single' ? undefined : resolvedSong.album,
-					year: resolvedSong.year,
-					genre: resolvedSong.genre,
-					format: options.format ?? this.preferredFormat,
-					saveToMusicDir: options.saveToMusicDir ?? true,
-				})
-				audioData = result.data
-				mimeType = result.mimeType
-				extension = normalizeExtension(result.extension, result.mimeType)
-				if (result.durationSeconds > 0) {
-					durationSeconds = result.durationSeconds
+				try {
+					const result = await downloadWithYtdlp({
+						videoId: resolvedSong.videoId,
+						title: resolvedSong.title,
+						artist: resolvedSong.artist,
+						album: resolvedSong.album === 'Single' ? undefined : resolvedSong.album,
+						year: resolvedSong.year,
+						genre: resolvedSong.genre,
+						format: options.format ?? this.preferredFormat,
+						saveToMusicDir: options.saveToMusicDir ?? true,
+					})
+					audioData = result.data
+					mimeType = result.mimeType
+					extension = normalizeExtension(result.extension, result.mimeType)
+					if (result.durationSeconds > 0) {
+						durationSeconds = result.durationSeconds
+					}
+					savedPath = result.savedPath
+				} catch (ytdlpError) {
+					// A detected yt-dlp binary can still be outdated or blocked by the
+					// current YouTube response. Try the native InnerTube downloader before
+					// giving up, rather than making the presence of yt-dlp a hard dependency.
+					this.states.set(song.videoId, { stage: 'downloading', progress: 35 })
+					try {
+						const fallback = await downloadInnerTubeTrack(resolvedSong.videoId)
+						audioData = fallback.data
+						mimeType = fallback.mimeType
+						extension = normalizeExtension('', fallback.mimeType)
+						if (fallback.durationSeconds > 0) {
+							durationSeconds = fallback.durationSeconds
+						}
+					} catch (fallbackError) {
+						const primaryMessage =
+							ytdlpError instanceof Error ? ytdlpError.message : 'yt-dlp download failed.'
+						const fallbackMessage =
+							fallbackError instanceof Error
+								? fallbackError.message
+								: 'InnerTube download failed.'
+						throw new Error(`yt-dlp: ${primaryMessage} InnerTube: ${fallbackMessage}`)
+					}
 				}
-				savedPath = result.savedPath
 			} else {
 				this.states.set(song.videoId, { stage: 'downloading', progress: 35 })
 				const fallback = await downloadInnerTubeTrack(resolvedSong.videoId)
