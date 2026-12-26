@@ -30,9 +30,7 @@ export class MediaSessionController {
 	constructor(player: PlayerImpl) {
 		this.#player = player
 
-		const ms = typeof navigator !== 'undefined' ? navigator.mediaSession : undefined
-		if (ms) {
-			const setAction = ms.setActionHandler.bind(ms)
+		// Native media controls are independent of the browser Media Session API.
 		void listenNativeMediaControls((action) => {
 			switch (action.action) {
 				case 'play':
@@ -62,29 +60,32 @@ export class MediaSessionController {
 						player.seek(Math.max(0, Math.min(player.duration, action.seconds)))
 					}
 					break
-				}
-			}).then((unlisten) => {
-			if (this.#disposed) unlisten?.()
-			else this.#removeNativeListener = unlisten
-			}).catch(() => {})
+			}
+		})
+			.then((unlisten) => {
+				if (this.#disposed) unlisten?.()
+				else this.#removeNativeListener = unlisten
+			})
+			.catch(() => {})
+
+		const ms = typeof navigator !== 'undefined' ? navigator.mediaSession : undefined
+		if (ms) {
+			const setAction = ms.setActionHandler.bind(ms)
 
 			setAction('play', () => player.play())
 			setAction('pause', () => player.pause())
 			setAction('nexttrack', () => player.playNext())
 			setAction('previoustrack', () => player.playPrev())
 			setAction('seekbackward', (s) => {
-			const offset = s.seekOffset ?? 10
-			player.seek(Math.max(player.currentTime - offset, 0))
+				const offset = s.seekOffset ?? 10
+				player.seek(Math.max(player.currentTime - offset, 0))
 			})
 			setAction('seekforward', (s) => {
-			const offset = s.seekOffset ?? 10
-
-			player.seek(Math.min(player.currentTime + offset, player.duration))
+				const offset = s.seekOffset ?? 10
+				player.seek(Math.min(player.currentTime + offset, player.duration))
 			})
 			setAction('seekto', ({ seekTime }) => {
-			if (seekTime != null) {
-				player.seek(seekTime)
-				}
+				if (seekTime != null) player.seek(seekTime)
 			})
 
 			$effect(() => {
@@ -93,12 +94,7 @@ export class MediaSessionController {
 
 			$effect(() => {
 				const { duration } = player
-				// setPositionState throws otherwise
-				if (duration <= 0) {
-					return
-				}
-
-				// We only want to update on every tick, to allow scrubbing, browser interpolates position itself.
+				if (duration <= 0) return
 				this.updatePosition(untrack(() => player.currentTime))
 			})
 
@@ -112,27 +108,29 @@ export class MediaSessionController {
 				const fallbackArtworkSrc = new URL('/icons/adi-music.svg', location.origin).toString()
 				const artworkSrc = player.artworkSrc
 				let isVideoThumbnail = false
-				if (artworkSrc) {
+				if (track.artworkUrl) {
 					try {
-						const host = new URL(artworkSrc, location.origin).hostname
+						const host = new URL(track.artworkUrl).hostname
 						isVideoThumbnail = host === 'i.ytimg.com' || host.endsWith('.ytimg.com')
 					} catch {
-						// Invalid artwork URLs fall back to the app icon.
-				}
+						isVideoThumbnail = true
+					}
 				}
 				const coverSrc = artworkSrc && !isVideoThumbnail ? artworkSrc : fallbackArtworkSrc
-			ms.metadata = new MediaMetadata({
-				title: track.name,
-				artist: formatArtists(track.artists),
-				album: formatNameOrUnknown(track.album),
-				// Supply several standard sizes. macOS and Windows media surfaces
-				// select the closest representation they can render.
-				artwork: ['96x96', '128x128', '192x192', '256x256', '384x384', '512x512'].map(
-					(sizes) => ({ src: coverSrc, sizes }),
-				),
+				ms.metadata = new MediaMetadata({
+					title: track.name,
+					artist: formatArtists(track.artists),
+					album: formatNameOrUnknown(track.album),
+					artwork: ['96x96', '128x128', '192x192', '256x256', '384x384', '512x512'].map(
+						(sizes) => ({ src: coverSrc, sizes }),
+					),
 				})
 			})
+		}
 
+		// Publish metadata, artwork, playback state and position to the native
+		// macOS Now Playing / Windows SMTC implementation. Artwork is cached as
+		// bytes by the bridge, so position updates do not re-fetch the image.
 		$effect(() => {
 			const track = player.activeTrack
 			const artworkSrc = player.artworkSrc
@@ -144,11 +142,10 @@ export class MediaSessionController {
 				return
 			}
 
-			const artworkUrl = track.artworkUrl
 			let isVideoThumbnail = false
-			if (artworkUrl) {
+			if (track.artworkUrl) {
 				try {
-					const host = new URL(artworkUrl).hostname
+					const host = new URL(track.artworkUrl).hostname
 					isVideoThumbnail = host === 'i.ytimg.com' || host.endsWith('.ytimg.com')
 				} catch {
 					isVideoThumbnail = true
@@ -179,20 +176,19 @@ export class MediaSessionController {
 	}
 
 	updatePosition(currentTime: number): void {
-		if (typeof navigator === 'undefined' || !navigator.mediaSession) {
-			return
-		}
+		if (typeof navigator === 'undefined' || !navigator.mediaSession) return
 
 		const { duration } = this.#player
-		// setPositionState throws otherwise
-		if (duration <= 0) {
-			return
-		}
+		if (duration <= 0) return
 
-		navigator.mediaSession.setPositionState({
-			duration,
-			playbackRate: this.#player.playbackRate,
-			position: Math.min(currentTime, duration),
-		})
+		try {
+			navigator.mediaSession.setPositionState({
+				duration,
+				playbackRate: this.#player.playbackRate,
+				position: Math.min(currentTime, duration),
+			})
+		} catch {
+			// Some embedded browsers expose Media Session but not position state.
+		}
 	}
 }
