@@ -9,6 +9,7 @@ import { fade } from 'svelte/transition'
 	import IconButton from '#lib/components/IconButton.svelte'
 	import Icon from '#lib/components/icon/Icon.svelte'
 	import ListDetailsLayout from '#lib/components/ListDetailsLayout.svelte'
+	import PlayerDiscoveryActions from '#lib/components/player/buttons/PlayerDiscoveryActions.svelte'
 	import PlayerFavoriteButton from '#lib/components/player/buttons/PlayerFavoriteButton.svelte'
 	import MainControls from '#lib/components/player/MainControls.svelte'
 	import PlayerArtwork from '#lib/components/player/PlayerArtwork.svelte'
@@ -116,6 +117,7 @@ import { fade } from 'svelte/transition'
 				{/if}
 
 				<div class="ml-auto flex gap-1">
+					<PlayerDiscoveryActions />
 					<PlayerFavoriteButton />
 				</div>
 			</div>

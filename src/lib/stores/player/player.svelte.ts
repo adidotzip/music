@@ -1,3 +1,4 @@
+import { SvelteMap } from 'svelte/reactivity'
 import { AudioGraph } from '#lib/audio/audio-graph.svelte.ts'
 import { PlaybackController, type TrackLoader } from '#lib/audio/playback-controller.svelte.ts'
 import { onDatabaseChange } from '#lib/db/events.ts'
@@ -63,7 +64,10 @@ export class PlayerStore {
 	#removeDatabaseListener: (() => void) | undefined
 	#removeOfflineListener: (() => void) | undefined
 	#removeDiscordSettingListener: (() => void) | undefined
-	#externalTrack: (Track & { streamUrl?: string; youtubeVideoId?: string; artworkUrl: string }) | null = null
+	readonly #externalTracks = new SvelteMap<
+		number,
+		Track & { streamUrl?: string; youtubeVideoId?: string; artworkUrl: string }
+	>()
 	#radioEnabled = false
 	#radioGeneration = 0
 	#radioSeenVideoIds = new Set<string>()
@@ -151,8 +155,10 @@ export class PlayerStore {
 	})
 	readonly activeTrack = $derived.by(() => {
 		const currentTrackId = this.#queue.current?.trackId
-		const externalTrack = this.#externalTrack
-		if (externalTrack && externalTrack.id === currentTrackId) return externalTrack
+		if (currentTrackId !== undefined && currentTrackId < 0) {
+			const externalTrack = this.#externalTracks.get(currentTrackId)
+			if (externalTrack) return externalTrack
+		}
 		const track = this.#activeTrackQuery.value
 		return track?.id === currentTrackId ? track : undefined
 	})
@@ -161,10 +167,12 @@ export class PlayerStore {
 		getTrackManagedArtworkSource(this.activeTrack, 'full'),
 	)
 	readonly artworkSrc = $derived.by(() => {
-		const externalTrack = this.#externalTrack
-		return externalTrack && externalTrack.id === this.#queue.current?.trackId
-			? externalTrack.artworkUrl
-			: this.#artwork()
+		const currentTrackId = this.#queue.current?.trackId
+		const externalTrack =
+			currentTrackId !== undefined && currentTrackId < 0
+				? this.#externalTracks.get(currentTrackId)
+				: undefined
+		return externalTrack ? externalTrack.artworkUrl : this.#artwork()
 	})
 
 	get volume() {
@@ -246,14 +254,24 @@ export class PlayerStore {
 
 	#createPlaybackController() {
 		const trackLoader: TrackLoader = async (trackId, reason) => {
-			if (this.#externalTrack?.id === trackId) {
-				if (this.#externalTrack.youtubeVideoId) {
+			const externalTrack = trackId < 0 ? this.#externalTracks.get(trackId) : undefined
+			if (externalTrack) {
+				if (externalTrack.youtubeVideoId) {
 					if (typeof navigator !== 'undefined' && !navigator.onLine) return { status: 'error' }
-					return { status: 'youtube', videoId: this.#externalTrack.youtubeVideoId, duration: this.#externalTrack.duration / 1000 }
+					return {
+						status: 'youtube',
+						videoId: externalTrack.youtubeVideoId,
+						duration: externalTrack.duration / 1000,
+					}
 				}
-				if (this.#externalTrack.streamUrl) {
+				if (externalTrack.streamUrl) {
 					if (typeof navigator !== 'undefined' && !navigator.onLine) return { status: 'error' }
-					return { status: 'stream', url: this.#externalTrack.streamUrl, codec: 'mp4a', duration: this.#externalTrack.duration / 1000 }
+					return {
+						status: 'stream',
+						url: externalTrack.streamUrl,
+						codec: 'mp4a',
+						duration: externalTrack.duration / 1000,
+					}
 				}
 				return { status: 'error' }
 			}
@@ -335,9 +353,54 @@ export class PlayerStore {
 		})
 	}
 
+	#currentExternalTrack = () => {
+		const currentId = this.#queue.current?.trackId
+		return currentId !== undefined && currentId < 0
+			? this.#externalTracks.get(currentId)
+			: undefined
+	}
+
+	#registerExternalYouTubeTrack = (track: {
+		videoId: string
+		name: string
+		artist: string
+		album: string
+		artwork: string
+		duration: number
+		genre: string
+		year?: string
+	}): number => {
+		const id = this.#nextExternalTrackId--
+		const external = {
+			id,
+			name: track.name,
+			album: track.album,
+			artists: [track.artist],
+			year: track.year ?? '',
+			duration: Math.max(0, track.duration * 1000),
+			genre: [track.genre],
+			trackNo: 0,
+			trackOf: 0,
+			discNo: 0,
+			discOf: 0,
+			uuid: `youtube:${track.videoId}`,
+			file: new File([], `${track.name}.mp3`),
+			scannedAt: Date.now(),
+			fileName: `${track.name}.mp3`,
+			directory: LEGACY_NO_NATIVE_DIRECTORY,
+			format: { codec: 'YouTube' },
+			metadataVersion: 2,
+			youtubeVideoId: track.videoId,
+			artworkUrl: track.artwork,
+		} as unknown as Track & { youtubeVideoId: string; artworkUrl: string }
+		this.#externalTracks.set(id, external)
+		return id
+	}
+
 	#handleTrackEnded = () => {
 		this.#history.complete()
 
+		const currentExternal = this.#currentExternalTrack()
 		const plan = this.#trackEndPlan
 		if (
 			plan.action === 'advance' &&
@@ -345,9 +408,9 @@ export class PlayerStore {
 			this.#radioEnabled &&
 			this.#queue.count('manual') === 0 &&
 			this.#queue.count('source') === 0 &&
-			this.#externalTrack?.youtubeVideoId
+			currentExternal?.youtubeVideoId
 		) {
-			void this.#playRadioNext(this.#externalTrack)
+			void this.#playRadioNext(currentExternal)
 			return
 		}
 		if (plan.action === 'pause') {
@@ -368,11 +431,13 @@ export class PlayerStore {
 
 	/** Starts the current row, or explicitly activates the first queued row when idle. */
 	play = (): void => {
+		const currentExternal = this.#currentExternalTrack()
 		if (
-			(this.#externalTrack?.youtubeVideoId || this.#externalTrack?.streamUrl) &&
+			(currentExternal?.youtubeVideoId || currentExternal?.streamUrl) &&
 			typeof navigator !== 'undefined' &&
 			!navigator.onLine
-		) return
+		)
+			return
 
 		const current = this.#queue.current
 		if (current !== null) {
@@ -400,9 +465,8 @@ export class PlayerStore {
 	 */
 	#beginEntryPlayback = (entry: QueueEntry | null, options: { gapless?: boolean } = {}): void => {
 		if (entry !== null) {
-			if (this.#externalTrack?.id !== entry.trackId) this.#externalTrack = null
 			this.lastTrackId = entry.trackId > 0 ? entry.trackId : null
-			const external = this.#externalTrack?.id === entry.trackId ? this.#externalTrack : null
+			const external = entry.trackId < 0 ? this.#externalTracks.get(entry.trackId) : undefined
 			if (external) {
 				this.#history.begin(entry.trackId, {
 					name: external.name,
@@ -457,7 +521,16 @@ export class PlayerStore {
 	}
 
 	playYouTubeTrack = (
-		track: { videoId: string; name: string; artist: string; album: string; artwork: string; duration: number; genre: string; year?: string },
+		track: {
+			videoId: string
+			name: string
+			artist: string
+			album: string
+			artwork: string
+			duration: number
+			genre: string
+			year?: string
+		},
 		options: { continueRadio?: boolean } = {},
 	): void => {
 		if (typeof navigator !== 'undefined' && !navigator.onLine) return
@@ -467,36 +540,97 @@ export class PlayerStore {
 			this.#radioEnabled = true
 		}
 		this.#radioSeenVideoIds.add(track.videoId)
-		const id = this.#nextExternalTrackId--
-		const external = {
-			id, name: track.name, album: track.album, artists: [track.artist], year: track.year ?? '',
-			duration: Math.max(0, track.duration * 1000), genre: [track.genre],
-			trackNo: 0, trackOf: 0, discNo: 0, discOf: 0, uuid: `youtube:${track.videoId}`,
-			file: new File([], `${track.name}.mp3`), scannedAt: Date.now(),
-			fileName: `${track.name}.mp3`, directory: LEGACY_NO_NATIVE_DIRECTORY,
-			format: { codec: 'YouTube' }, metadataVersion: 2,
-			youtubeVideoId: track.videoId, artworkUrl: track.artwork,
-		} as unknown as Track & { youtubeVideoId: string; artworkUrl: string }
-		this.#externalTrack = external
+		const id = this.#registerExternalYouTubeTrack(track)
 		this.lastTrackId = null
 		this.#beginEntryPlayback(this.#queue.setSource([id], 0))
 	}
-	playExternalTrack = (track: { name: string; artist: string; album: string; artwork: string; duration: number; genre: string; streamUrl: string }): void => {
+
+	playYouTubeQueue = (
+		tracks: readonly {
+			videoId: string
+			name: string
+			artist: string
+			album: string
+			artwork: string
+			duration: number
+			genre: string
+			year?: string
+		}[],
+		startIndex = 0,
+	): void => {
+		if (typeof navigator !== 'undefined' && !navigator.onLine) return
+		if (tracks.length === 0) return
+		this.#radioGeneration += 1
+		this.#radioSeenVideoIds.clear()
+		this.#radioEnabled = true
+		for (const track of tracks) {
+			this.#radioSeenVideoIds.add(track.videoId)
+		}
+		const ids = tracks.map((track) => this.#registerExternalYouTubeTrack(track))
+		const clampedIndex = Math.max(0, Math.min(startIndex, ids.length - 1))
+		this.lastTrackId = null
+		this.#beginEntryPlayback(this.#queue.setSource(ids, clampedIndex))
+	}
+
+	queueYouTubeTrack = (
+		track: {
+			videoId: string
+			name: string
+			artist: string
+			album: string
+			artwork: string
+			duration: number
+			genre: string
+			year?: string
+		},
+		position: 'next' | 'end' = 'end',
+	): void => {
+		if (typeof navigator !== 'undefined' && !navigator.onLine) return
+		const id = this.#registerExternalYouTubeTrack(track)
+		if (position === 'next') {
+			this.#queue.addNext(id)
+		} else {
+			this.#queue.addToEnd(id)
+		}
+	}
+
+	playExternalTrack = (track: {
+		name: string
+		artist: string
+		album: string
+		artwork: string
+		duration: number
+		genre: string
+		streamUrl: string
+	}): void => {
 		if (typeof navigator !== 'undefined' && !navigator.onLine) return
 		this.#radioEnabled = false
 		this.#radioGeneration += 1
 		this.#radioSeenVideoIds.clear()
 		const id = this.#nextExternalTrackId--
 		const external = {
-			id, name: track.name, album: track.album, artists: [track.artist], year: '',
-			duration: Math.max(0, track.duration * 1000), genre: [track.genre],
-			trackNo: 0, trackOf: 0, discNo: 0, discOf: 0, uuid: `stream:${id}`,
-			file: new File([], `${track.name}.m4a`), scannedAt: Date.now(),
-			fileName: `${track.name}.m4a`, directory: LEGACY_NO_NATIVE_DIRECTORY,
-			format: { codec: 'M4A' }, metadataVersion: 2,
-			streamUrl: track.streamUrl, artworkUrl: track.artwork,
+			id,
+			name: track.name,
+			album: track.album,
+			artists: [track.artist],
+			year: '',
+			duration: Math.max(0, track.duration * 1000),
+			genre: [track.genre],
+			trackNo: 0,
+			trackOf: 0,
+			discNo: 0,
+			discOf: 0,
+			uuid: `stream:${id}`,
+			file: new File([], `${track.name}.m4a`),
+			scannedAt: Date.now(),
+			fileName: `${track.name}.m4a`,
+			directory: LEGACY_NO_NATIVE_DIRECTORY,
+			format: { codec: 'M4A' },
+			metadataVersion: 2,
+			streamUrl: track.streamUrl,
+			artworkUrl: track.artwork,
 		} as unknown as Track & { streamUrl: string; artworkUrl: string }
-		this.#externalTrack = external
+		this.#externalTracks.set(id, external)
 		this.lastTrackId = null
 		this.#beginEntryPlayback(this.#queue.setSource([id], 0))
 	}
@@ -647,7 +781,8 @@ export class PlayerStore {
 	#setupOfflinePlaybackGuard(): void {
 		if (typeof window === 'undefined') return
 		const handleOffline = () => {
-			if (this.#externalTrack?.youtubeVideoId || this.#externalTrack?.streamUrl) {
+			const currentExternal = this.#currentExternalTrack()
+			if (currentExternal?.youtubeVideoId || currentExternal?.streamUrl) {
 				this.pause()
 			}
 		}
@@ -671,15 +806,14 @@ export class PlayerStore {
 			return
 		}
 
+		const externalTrack = track.id < 0 ? this.#externalTracks.get(track.id) : undefined
 		void updateDiscordPresence({
 			title: track.name || 'Unknown title',
 			artist: track.artists?.filter(Boolean).join(', ') || 'Unknown artist',
 			album: track.album || undefined,
 			// Saved Discovery tracks retain their public YouTube/iTunes cover URL in IndexedDB.
 			// This remains available even when the audio itself is played fully offline.
-			artworkUrl: this.#externalTrack?.id === track.id
-				? this.#externalTrack.artworkUrl
-				: track.artworkUrl,
+			artworkUrl: externalTrack ? externalTrack.artworkUrl : track.artworkUrl,
 			durationSeconds: durationSeconds || track.duration / 1000,
 			positionSeconds: Math.max(0, positionSeconds),
 			playing,

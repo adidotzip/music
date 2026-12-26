@@ -201,5 +201,21 @@
 	"validationRequired": "Laukas yra privalomas",
 	"year": "Metai",
 	"playerLyricsNotFound": "Lyrics not found",
-	"discoveryExplicit": "Atviras turinys"
+	"discoveryExplicit": "Atviras turinys",
+	"discoveryTitle": "Atrasti",
+	"discoverySearchPlaceholder": "Ieškoti dainų, atlikėjų ar albumų",
+	"discoveryTopTen": "Populiariausia dabar",
+	"discoveryTopResults": "Geriausi rezultatai",
+	"discoverySavedTab": "Išsaugota ir patinka",
+	"discoveryDownload": "Atsisiųsti klausymui neprisijungus",
+	"discoverySavedOffline": "Išsaugota bibliotekoje",
+	"discoveryDownloadedToLibrary": "Atsisiųsta ir pridėta į biblioteką",
+	"discoveryAlreadyInLibrary": "Jau išsaugota bibliotekoje",
+	"discoveryAddedToFavorites": "Pridėta prie mėgstamiausių",
+	"discoveryRemovedFromFavorites": "Pašalinta iš mėgstamiausių",
+	"discoveryUndo": "Atšaukti",
+	"discoveryRetry": "Bandyti dar kartą",
+	"discoveryOfflineMessage": "Esate neprisijungę. Atsisiųstos dainos lieka pasiekiamos bibliotekoje.",
+	"discoveryEmptySearch": "Atitinkančių dainų nerasta.",
+	"discoveryEmptySaved": "Dar nėra išsaugotų dainų."
 }

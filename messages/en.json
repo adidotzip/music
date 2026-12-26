@@ -201,5 +201,21 @@
 	"validationRequired": "Field is required",
 	"year": "Year",
 	"playerLyricsNotFound": "Lyrics not found",
-	"discoveryExplicit": "Explicit"
+	"discoveryExplicit": "Explicit",
+	"discoveryTitle": "Discover",
+	"discoverySearchPlaceholder": "Search songs, artists, or albums",
+	"discoveryTopTen": "Trending now",
+	"discoveryTopResults": "Top results",
+	"discoverySavedTab": "Saved & Liked",
+	"discoveryDownload": "Download for offline playback",
+	"discoverySavedOffline": "Saved in library",
+	"discoveryDownloadedToLibrary": "Downloaded and added to your library",
+	"discoveryAlreadyInLibrary": "Already saved in your library",
+	"discoveryAddedToFavorites": "Added to Favorites",
+	"discoveryRemovedFromFavorites": "Removed from Favorites",
+	"discoveryUndo": "Undo",
+	"discoveryRetry": "Try again",
+	"discoveryOfflineMessage": "You're offline. Your downloaded Discovery tracks remain playable in your library.",
+	"discoveryEmptySearch": "No matching songs found. Try another title or artist.",
+	"discoveryEmptySaved": "No saved Discovery songs yet. Like or download tracks to access them here."
 }

@@ -1,8 +1,18 @@
+type TauriUnlisten = () => void
+
 type TauriWindow = Window & {
-	__TAURI__?: { core?: { invoke?: <T>(command: string, args?: Record<string, unknown>) => Promise<T> } }
+	__TAURI__?: {
+		core?: { invoke?: <T>(command: string, args?: Record<string, unknown>) => Promise<T> }
+		event?: {
+			listen?: <T>(
+				event: string,
+				handler: (event: { payload: T }) => void,
+			) => Promise<TauriUnlisten>
+		}
+	}
 }
 
-export type InnerTubeSong = {
+export interface InnerTubeSong {
 	videoId: string
 	title: string
 	artist: string
@@ -17,7 +27,7 @@ export type InnerTubeSong = {
 	isExplicit: boolean
 }
 
-export type InnerTubePlayer = {
+export interface InnerTubePlayer {
 	videoId: string
 	title: string
 	durationSeconds: number
@@ -25,16 +35,69 @@ export type InnerTubePlayer = {
 	mimeType?: string | null
 }
 
-export type InnerTubeDownload = {
+export interface InnerTubeDownload {
 	data: string
 	bytes: number
 	durationSeconds: number
 	mimeType: string
 }
 
+export interface YtdlpStatus {
+	available: boolean
+	version?: string | null
+	ffmpegAvailable: boolean
+	ffmpegVersion?: string | null
+}
+
+export interface YtdlpMetadata {
+	videoId: string
+	title: string
+	artist: string
+	album?: string | null
+	durationSeconds: number
+	thumbnail?: string | null
+	releaseYear?: string | null
+	releaseDate?: string | null
+	genre?: string | null
+}
+
+export type YtdlpAudioFormat = 'm4a' | 'mp3' | 'opus'
+
+export interface YtdlpDownloadOptions {
+	videoId: string
+	title: string
+	artist: string
+	album?: string
+	year?: string
+	genre?: string
+	format?: YtdlpAudioFormat
+	saveToMusicDir?: boolean
+}
+
+export interface YtdlpDownloadProgress {
+	videoId: string
+	stage: 'resolving' | 'downloading' | 'embedding' | 'completed' | string
+	progress: number
+	downloadedBytes?: number | null
+	totalBytes?: number | null
+	speed?: string | null
+	eta?: string | null
+}
+
+export interface YtdlpDownloadResult {
+	data: string
+	bytes: number
+	durationSeconds: number
+	mimeType: string
+	extension: string
+	savedPath?: string | null
+}
+
 const invoke = <T>(command: string, args?: Record<string, unknown>): Promise<T> => {
 	const tauri = (window as TauriWindow).__TAURI__?.core
-	if (!tauri?.invoke) throw new Error('Discovery is available in the Adi Music desktop app.')
+	if (!tauri?.invoke) {
+		throw new Error('Discovery is available in the Adi Music desktop app.')
+	}
 	return tauri.invoke<T>(command, args)
 }
 
@@ -59,11 +122,41 @@ export const getInnerTubeQueue = (videoId: string) =>
 export const getInnerTubeLyrics = (videoId: string) =>
 	invoke<Record<string, unknown>>('innertube_lyrics', { videoId })
 
+export const resolveInnerTubeMetadata = (
+	videoId: string,
+	titleHint?: string,
+	artistHint?: string,
+) =>
+	invoke<InnerTubeSong>('innertube_resolve_metadata', {
+		videoId,
+		titleHint,
+		artistHint,
+	})
+
+export const getYtdlpStatus = () => invoke<YtdlpStatus>('ytdlp_status')
+
+export const getYtdlpMetadata = (videoId: string) =>
+	invoke<YtdlpMetadata>('ytdlp_metadata', { videoId })
+
+export const downloadWithYtdlp = (options: YtdlpDownloadOptions) =>
+	invoke<YtdlpDownloadResult>('ytdlp_download', { options })
+
+export const listenDownloadProgress = (
+	handler: (progress: YtdlpDownloadProgress) => void,
+): Promise<TauriUnlisten> => {
+	const listen = (window as TauriWindow).__TAURI__?.event?.listen
+	if (!listen) {
+		return Promise.resolve(() => {})
+	}
+	return listen<YtdlpDownloadProgress>('discovery://download-progress', (event) => {
+		handler(event.payload)
+	})
+}
+
 export const downloadInnerTubeTrack = (videoId: string) =>
 	invoke<InnerTubeDownload>('download_track_bytes', { videoId })
 
- 
-export type InnerTubeFileDownload = {
+export interface InnerTubeFileDownload {
 	path: string
 	bytes: number
 }

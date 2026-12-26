@@ -201,5 +201,21 @@
 	"validationRequired": "यह फ़ील्ड आवश्यक है",
 	"year": "वर्ष",
 	"playerLyricsNotFound": "Lyrics not found",
-	"discoveryExplicit": "स्पष्ट"
+	"discoveryExplicit": "स्पष्ट",
+	"discoveryTitle": "खोजें",
+	"discoverySearchPlaceholder": "गाने, कलाकार या एल्बम खोजें",
+	"discoveryTopTen": "ट्रेंडिंग",
+	"discoveryTopResults": "शीर्ष परिणाम",
+	"discoverySavedTab": "सहेजे गए और पसंदीदा",
+	"discoveryDownload": "ऑफ़लाइन प्लेबैक के लिए डाउनलोड करें",
+	"discoverySavedOffline": "लाइब्रेरी में सहेजा गया",
+	"discoveryDownloadedToLibrary": "डाउनलोड होकर आपकी लाइब्रेरी में जुड़ गया",
+	"discoveryAlreadyInLibrary": "पहले से आपकी लाइब्रेरी में सहेजा गया है",
+	"discoveryAddedToFavorites": "पसंदीदा में जोड़ा गया",
+	"discoveryRemovedFromFavorites": "पसंदीदा से हटाया गया",
+	"discoveryUndo": "पूर्ववत करें",
+	"discoveryRetry": "पुनः प्रयास करें",
+	"discoveryOfflineMessage": "आप ऑफ़लाइन हैं। डाउनलोड किए गए गाने आपकी लाइब्रेरी में उपलब्ध हैं।",
+	"discoveryEmptySearch": "कोई गाना नहीं मिला। कोई अन्य शीर्षक या कलाकार आज़माएँ।",
+	"discoveryEmptySaved": "अभी कोई सहेजा गया गाना नहीं है। यहाँ देखने के लिए गानों को लाइक या डाउनलोड करें।"
 }

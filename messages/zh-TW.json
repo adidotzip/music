@@ -201,5 +201,21 @@
 	"validationRequired": "必填欄位",
 	"year": "年份",
 	"playerLyricsNotFound": "Lyrics not found",
-	"discoveryExplicit": "露骨內容"
+	"discoveryExplicit": "露骨內容",
+	"discoveryTitle": "探索",
+	"discoverySearchPlaceholder": "搜尋歌曲、藝人或專輯",
+	"discoveryTopTen": "熱門趨勢",
+	"discoveryTopResults": "搜尋結果",
+	"discoverySavedTab": "已儲存與喜歡",
+	"discoveryDownload": "下載以離線播放",
+	"discoverySavedOffline": "已儲存至音樂庫",
+	"discoveryDownloadedToLibrary": "已下載並加入音樂庫",
+	"discoveryAlreadyInLibrary": "已儲存至你的音樂庫",
+	"discoveryAddedToFavorites": "已加入喜愛的音樂",
+	"discoveryRemovedFromFavorites": "已從喜愛的音樂移除",
+	"discoveryUndo": "復原",
+	"discoveryRetry": "重試",
+	"discoveryOfflineMessage": "目前已離線，已下載的歌曲仍可在音樂庫中播放。",
+	"discoveryEmptySearch": "找不到相符的歌曲，請嘗試其他關鍵字。",
+	"discoveryEmptySaved": "尚無已儲存的探索歌曲，喜歡或下載歌曲後會顯示在這裡。"
 }

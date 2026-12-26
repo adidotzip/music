@@ -201,5 +201,21 @@
 	"validationRequired": "Este campo es obligatorio",
 	"year": "Año",
 	"playerLyricsNotFound": "Lyrics not found",
-	"discoveryExplicit": "Explícito"
+	"discoveryExplicit": "Explícito",
+	"discoveryTitle": "Descubrir",
+	"discoverySearchPlaceholder": "Buscar canciones, artistas o álbumes",
+	"discoveryTopTen": "Tendencias",
+	"discoveryTopResults": "Mejores resultados",
+	"discoverySavedTab": "Guardadas y Me gusta",
+	"discoveryDownload": "Descargar para reproducir sin conexión",
+	"discoverySavedOffline": "Guardada en la biblioteca",
+	"discoveryDownloadedToLibrary": "Descargada y añadida a tu biblioteca",
+	"discoveryAlreadyInLibrary": "Ya está guardada en tu biblioteca",
+	"discoveryAddedToFavorites": "Añadida a Favoritos",
+	"discoveryRemovedFromFavorites": "Eliminada de Favoritos",
+	"discoveryUndo": "Deshacer",
+	"discoveryRetry": "Reintentar",
+	"discoveryOfflineMessage": "Estás sin conexión. Tus canciones descargadas siguen disponibles en tu biblioteca.",
+	"discoveryEmptySearch": "No se encontraron canciones. Prueba con otro título o artista.",
+	"discoveryEmptySaved": "Aún no hay canciones guardadas. Dale me gusta o descárgalas para verlas aquí."
 }

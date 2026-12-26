@@ -201,5 +201,21 @@
 	"validationRequired": "この項目は必須です",
 	"year": "年",
 	"playerLyricsNotFound": "Lyrics not found",
-	"discoveryExplicit": "露骨な表現"
+	"discoveryExplicit": "露骨な表現",
+	"discoveryTitle": "見つける",
+	"discoverySearchPlaceholder": "曲名、アーティスト、アルバムを検索",
+	"discoveryTopTen": "急上昇",
+	"discoveryTopResults": "検索結果",
+	"discoverySavedTab": "保存済み・お気に入り",
+	"discoveryDownload": "オフライン再生用にダウンロード",
+	"discoverySavedOffline": "ライブラリに保存済み",
+	"discoveryDownloadedToLibrary": "ダウンロードしてライブラリに追加しました",
+	"discoveryAlreadyInLibrary": "すでにライブラリに保存されています",
+	"discoveryAddedToFavorites": "お気に入りに追加しました",
+	"discoveryRemovedFromFavorites": "お気に入りから削除しました",
+	"discoveryUndo": "元に戻す",
+	"discoveryRetry": "再試行",
+	"discoveryOfflineMessage": "オフラインです。ダウンロード済みの曲はライブラリで再生できます。",
+	"discoveryEmptySearch": "一致する曲が見つかりませんでした。",
+	"discoveryEmptySaved": "保存された曲はまだありません。いいねまたはダウンロードするとここに表示されます。"
 }

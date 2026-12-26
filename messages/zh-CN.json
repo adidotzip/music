@@ -201,5 +201,21 @@
 	"validationRequired": "必填字段",
 	"year": "年份",
 	"playerLyricsNotFound": "Lyrics not found",
-	"discoveryExplicit": "露骨内容"
+	"discoveryExplicit": "露骨内容",
+	"discoveryTitle": "发现",
+	"discoverySearchPlaceholder": "搜索歌曲、艺人或专辑",
+	"discoveryTopTen": "热门趋势",
+	"discoveryTopResults": "搜索结果",
+	"discoverySavedTab": "已保存与喜欢",
+	"discoveryDownload": "下载以离线播放",
+	"discoverySavedOffline": "已保存至曲库",
+	"discoveryDownloadedToLibrary": "已下载并添加到曲库",
+	"discoveryAlreadyInLibrary": "已保存至你的曲库",
+	"discoveryAddedToFavorites": "已添加到我喜欢的音乐",
+	"discoveryRemovedFromFavorites": "已从我喜欢的音乐移除",
+	"discoveryUndo": "撤销",
+	"discoveryRetry": "重试",
+	"discoveryOfflineMessage": "当前处于离线状态，已下载的歌曲仍可在曲库中播放。",
+	"discoveryEmptySearch": "未找到匹配的歌曲，请尝试其他关键词。",
+	"discoveryEmptySaved": "暂无已保存的发现歌曲，喜欢或下载歌曲后会显示在这里。"
 }

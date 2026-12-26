@@ -1,5 +1,6 @@
 mod innertube;
 mod discord;
+mod ytdlp;
 
 use base64::engine::general_purpose::STANDARD as BASE64;
 use base64::Engine;
@@ -63,6 +64,75 @@ async fn innertube_get_queue(video_id: String) -> Result<serde_json::Value, Stri
 #[tauri::command]
 async fn innertube_lyrics(video_id: String) -> Result<serde_json::Value, String> {
     innertube::lyrics(&video_id).await
+}
+
+#[tauri::command]
+async fn innertube_resolve_metadata(
+    video_id: String,
+    title_hint: Option<String>,
+    artist_hint: Option<String>,
+) -> Result<innertube::MusicItem, String> {
+    let mut item = innertube::resolve_item_metadata(
+        &video_id,
+        title_hint.as_deref(),
+        artist_hint.as_deref(),
+    )
+    .await?;
+
+    if item.artist == "Unknown artist" || item.duration.is_empty() || item.album == "Single" {
+        if let Ok(yt_meta) = ytdlp::fetch_metadata(&video_id).await {
+            if item.title.is_empty() || item.title == "Unknown title" {
+                item.title = yt_meta.title;
+            }
+            if item.artist == "Unknown artist" && !yt_meta.artist.is_empty() {
+                item.artist = yt_meta.artist;
+            }
+            if (item.album.is_empty() || item.album == "Single") && yt_meta.album.is_some() {
+                item.album = yt_meta.album.unwrap();
+            }
+            if item.duration.is_empty() && yt_meta.duration_seconds > 0 {
+                item.duration = format!(
+                    "{}:{:02}",
+                    yt_meta.duration_seconds / 60,
+                    yt_meta.duration_seconds % 60
+                );
+            }
+            if item.year.is_none() {
+                item.year = yt_meta.release_year;
+            }
+            if item.release_date.is_none() {
+                item.release_date = yt_meta.release_date;
+            }
+            if item.genre.is_none() {
+                item.genre = yt_meta.genre;
+            }
+            if item.thumbnail.is_empty() {
+                if let Some(thumb) = yt_meta.thumbnail {
+                    item.thumbnail = thumb;
+                }
+            }
+        }
+    }
+
+    Ok(item)
+}
+
+#[tauri::command]
+async fn ytdlp_status() -> ytdlp::YtdlpStatus {
+    ytdlp::status().await
+}
+
+#[tauri::command]
+async fn ytdlp_metadata(video_id: String) -> Result<ytdlp::YtdlpMetadata, String> {
+    ytdlp::fetch_metadata(&video_id).await
+}
+
+#[tauri::command]
+async fn ytdlp_download(
+    app: tauri::AppHandle,
+    options: ytdlp::YtdlpDownloadOptions,
+) -> Result<ytdlp::YtdlpDownloadResult, String> {
+    ytdlp::download_audio(&app, options).await
 }
 
 #[tauri::command]
@@ -158,6 +228,10 @@ pub fn run() {
             innertube_next,
             innertube_get_queue,
             innertube_lyrics,
+            innertube_resolve_metadata,
+            ytdlp_status,
+            ytdlp_metadata,
+            ytdlp_download,
             download_track,
             download_track_bytes,
             discord::discord_presence_update,

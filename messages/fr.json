@@ -201,5 +201,21 @@
 	"validationRequired": "Champ obligatoire",
 	"year": "Année",
 	"playerLyricsNotFound": "Lyrics not found",
-	"discoveryExplicit": "Explicite"
+	"discoveryExplicit": "Explicite",
+	"discoveryTitle": "Découvrir",
+	"discoverySearchPlaceholder": "Rechercher des titres, artistes ou albums",
+	"discoveryTopTen": "Tendances",
+	"discoveryTopResults": "Meilleurs résultats",
+	"discoverySavedTab": "Enregistrés & Aimés",
+	"discoveryDownload": "Télécharger pour une lecture hors ligne",
+	"discoverySavedOffline": "Enregistré dans la bibliothèque",
+	"discoveryDownloadedToLibrary": "Téléchargé et ajouté à votre bibliothèque",
+	"discoveryAlreadyInLibrary": "Déjà enregistré dans votre bibliothèque",
+	"discoveryAddedToFavorites": "Ajouté aux Favoris",
+	"discoveryRemovedFromFavorites": "Retiré des Favoris",
+	"discoveryUndo": "Annuler",
+	"discoveryRetry": "Réessayer",
+	"discoveryOfflineMessage": "Vous êtes hors ligne. Vos titres téléchargés restent disponibles dans votre bibliothèque.",
+	"discoveryEmptySearch": "Aucun titre trouvé. Essayez un autre titre ou artiste.",
+	"discoveryEmptySaved": "Aucun titre Discovery enregistré. Aimez ou téléchargez des titres pour les retrouver ici."
 }

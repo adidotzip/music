@@ -201,5 +201,21 @@
 	"validationRequired": "Eingabe erforderlich",
 	"year": "Jahr",
 	"playerLyricsNotFound": "Lyrics not found",
-	"discoveryExplicit": "Explizit"
+	"discoveryExplicit": "Explizit",
+	"discoveryTitle": "Entdecken",
+	"discoverySearchPlaceholder": "Songs, Künstler oder Alben suchen",
+	"discoveryTopTen": "Gerade beliebt",
+	"discoveryTopResults": "Top-Ergebnisse",
+	"discoverySavedTab": "Gespeichert & Gelikt",
+	"discoveryDownload": "Für Offline-Wiedergabe herunterladen",
+	"discoverySavedOffline": "In der Mediathek gespeichert",
+	"discoveryDownloadedToLibrary": "Heruntergeladen und zur Mediathek hinzugefügt",
+	"discoveryAlreadyInLibrary": "Bereits in deiner Mediathek gespeichert",
+	"discoveryAddedToFavorites": "Zu Favoriten hinzugefügt",
+	"discoveryRemovedFromFavorites": "Aus Favoriten entfernt",
+	"discoveryUndo": "Rückgängig",
+	"discoveryRetry": "Erneut versuchen",
+	"discoveryOfflineMessage": "Du bist offline. Heruntergeladene Discovery-Titel bleiben in deiner Mediathek abspielbar.",
+	"discoveryEmptySearch": "Keine passenden Songs gefunden. Versuche einen anderen Titel oder Künstler.",
+	"discoveryEmptySaved": "Noch keine gespeicherten Discovery-Songs. Like oder lade Titel herunter, um sie hier zu sehen."
 }

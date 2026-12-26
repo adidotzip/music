@@ -1,312 +1,445 @@
 <script lang="ts">
+	import { LinearProgress, Search } from 'noph-ui'
 	import { onMount } from 'svelte'
 	import { goto } from '$app/navigation'
-	import { Carousel, CarouselItem, Card } from 'noph-ui'
-	import { Search } from 'noph-ui'
+	import { ripple } from '#lib/attachments/ripple.ts'
+	import { tooltip } from '#lib/attachments/tooltip.ts'
 	import Button from '#lib/components/Button.svelte'
+	import IconButton from '#lib/components/IconButton.svelte'
 	import Icon from '#lib/components/icon/Icon.svelte'
 	import LibraryNavigation from '#lib/components/LibraryNavigation.svelte'
 	import { getDatabase } from '#lib/db/database.ts'
-	import { saveDiscoveryTrack } from '#lib/discovery/save-track.ts'
-	import { FAVORITE_PLAYLIST_ID, toggleFavoriteTrack } from '#lib/library/playlists-actions.ts'
+	import { onDatabaseChange } from '#lib/db/events.ts'
+	import { discoveryDownloads } from '#lib/discovery/download-manager.svelte.ts'
 	import {
-		downloadInnerTubeTrack,
-		downloadInnerTubeFile,
 		isDesktopApp,
+		resolveInnerTubeMetadata,
 		searchInnerTube,
-		type InnerTubeSong,
+		type YtdlpAudioFormat,
 	} from '#lib/discovery/innertube.ts'
+	import {
+		cacheSearchResults,
+		cacheSongMetadata,
+		type DiscoverySong,
+		formatDurationMs,
+		getCachedSearchResults,
+		hasIncompleteMetadata,
+		mapInnerTubeSong,
+		mergeSongMetadata,
+		normalizeSongArtist,
+		normalizeSongTitle,
+	} from '#lib/discovery/metadata-cache.ts'
+	import {
+		type DiscoveryTrackLibraryState,
+		getDiscoveryTrackStates,
+	} from '#lib/discovery/save-track.ts'
+	import { toggleFavoriteTrack } from '#lib/library/playlists-actions.ts'
 
-	type Song = {
-		trackId: string
-		videoId: string
-		title: string
-		artist: string
-		album: string
-		artwork: string
-		duration: number
-		browseId?: string
-		year?: string
-		releaseDate?: string
-		genre?: string
-		isExplicit: boolean
-	}
+	type DiscoveryTab = 'discover' | 'saved'
+
+	const QUICK_CATEGORIES = [
+		{ label: 'Trending', query: 'top songs' },
+		{ label: 'Pop', query: 'top pop hits' },
+		{ label: 'Hip-Hop', query: 'top hip hop songs' },
+		{ label: 'Indie', query: 'indie pop songs' },
+		{ label: 'Electronic', query: 'electronic dance hits' },
+		{ label: 'Lo-Fi', query: 'lofi chill beats' },
+		{ label: 'Bollywood', query: 'top bollywood songs' },
+	] as const
+
+	const FORMAT_OPTIONS: readonly { value: YtdlpAudioFormat; label: string }[] = [
+		{ value: 'm4a', label: 'M4A' },
+		{ value: 'mp3', label: 'MP3' },
+		{ value: 'opus', label: 'Opus' },
+	]
 
 	const player = usePlayer()
 	const dialogs = useDialogsStore()
+	const menu = useMenu()
+
+	let activeTab = $state<DiscoveryTab>('discover')
 	let query = $state('')
+	let activeCategory = $state('Trending')
 	let expanded = $state(false)
-	let songs = $state<Song[]>([])
-	let resolvingVideo = $state(false)
-	let savingTrackIds = $state<string[]>([])
-	let downloadingTrackIds = $state<string[]>([])
+	let songs = $state<DiscoverySong[]>([])
+	let savedSongs = $state<DiscoverySong[]>([])
+	let libraryStates = $state<Map<string, DiscoveryTrackLibraryState>>(new Map())
+	let brokenArtworkIds = $state<Set<string>>(new Set())
+	let busyTrackIds = $state<Set<string>>(new Set())
+	let enrichingTrackIds = $state<Set<string>>(new Set())
 	let loading = $state(false)
 	let loadingTrending = $state(true)
+	let loadingSaved = $state(false)
 	let error = $state('')
-	let favoriteTrackIds = $state<string[]>([])
 	let isOnline = $state(typeof navigator === 'undefined' ? true : navigator.onLine)
 	let requestId = 0
 
-	const duration = (milliseconds = 0) => {
-		if (!milliseconds) return ''
-		const total = Math.floor(milliseconds / 1000)
-		return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, '0')}`
-	}
-
-	const normalize = (value: string) =>
-		value
-			.toLowerCase()
-			.replace(/\([^)]*\)|\[[^\]]*\]/g, ' ')
-			.replace(/\b(official audio|official video|lyrics video|lyric video|lyrics|visualizer|audio|video|hd|4k)\b/g, ' ')
-			.replace(/[^a-z0-9 ]/g, ' ')
-			.replace(/\s+/g, ' ')
-			.trim()
-	const normalizeArtist = (value: string) =>
-		normalize(value.replace(/\s+-\s+(topic|vevo)$/i, ''))
-	const parseDuration = (value: string) => {
-		const parts = value.split(':').map(Number)
-		if (!parts.length || parts.some((part) => !Number.isFinite(part))) return 0
-		return parts.reduce((total, part) => total * 60 + part, 0) * 1000
-	}
-
-	const mapSong = (item: InnerTubeSong): Song => ({
-		trackId: item.videoId,
-		videoId: item.videoId,
-		title: item.title,
-		artist: item.artist || 'Unknown artist',
-		album: item.album || 'Single',
-		// Exact iTunes matches already replace thumbnail with the iTunes cover in the Rust metadata fallback.
-		// Otherwise keep YouTube Music's own thumbnail instead of the generic app icon.
-		artwork: item.thumbnail || '/icons/adi-music.svg',
-		duration: parseDuration(item.duration),
-		browseId: item.browseId,
-		year: item.year,
-		releaseDate: item.releaseDate,
-		genre: item.genre,
-		isExplicit: item.isExplicit,
+	const ytdlpStatus = $derived(discoveryDownloads.ytdlpStatus)
+	const activeVideoId = $derived.by(() => {
+		const track = player.activeTrack
+		if (!track) {
+			return undefined
+		}
+		if ('youtubeVideoId' in track && track.youtubeVideoId) {
+			return String(track.youtubeVideoId)
+		}
+		if (track.uuid.startsWith('discovery:youtube:')) {
+			return track.uuid.slice('discovery:youtube:'.length)
+		}
+		return undefined
 	})
 
-	const fetchSongs = async (term: string): Promise<Song[]> =>
-		(await searchInnerTube(term)).map(mapSong)
+	const setBusy = (videoId: string, busy: boolean) => {
+		const next = new Set(busyTrackIds)
+		if (busy) {
+			next.add(videoId)
+		} else {
+			next.delete(videoId)
+		}
+		busyTrackIds = next
+	}
 
-	const refreshSavedStates = async (items: Song[], request: number) => {
+	const markArtworkBroken = (videoId: string) => {
+		if (brokenArtworkIds.has(videoId)) {
+			return
+		}
+		const next = new Set(brokenArtworkIds)
+		next.add(videoId)
+		brokenArtworkIds = next
+	}
+
+	const refreshLibraryStates = async (items: readonly DiscoverySong[]) => {
+		if (items.length === 0) {
+			return
+		}
+		try {
+			const next = await getDiscoveryTrackStates(items.map((s) => s.videoId))
+			libraryStates = next
+		} catch {
+			// Keep existing state on transient DB read errors
+		}
+	}
+
+	const loadSavedDiscoverySongs = async () => {
+		loadingSaved = true
 		try {
 			const db = await getDatabase()
-			const favoriteIds: string[] = []
-			await Promise.all(items.map(async (song) => {
-				const saved = await db.getFromIndex('tracks', 'uuid', `discovery:youtube:${song.videoId}`)
-				if (!saved) return
-				const favorite = await db.getFromIndex('playlistEntries', 'playlistTrack', [
-					FAVORITE_PLAYLIST_ID,
-					saved.id,
-				])
-				if (favorite) favoriteIds.push(song.trackId)
-			}))
-			if (request !== requestId) return
-			favoriteTrackIds = favoriteIds
+			const allTracks = await db.getAll('tracks')
+			const discoveryTracks = allTracks
+				.filter((t) => t.uuid.startsWith('discovery:youtube:'))
+				.sort((a, b) => b.scannedAt - a.scannedAt)
+
+			const mapped: DiscoverySong[] = discoveryTracks.map((t) => {
+				const videoId = t.uuid.slice('discovery:youtube:'.length)
+				return {
+					trackId: videoId,
+					videoId,
+					title: t.name,
+					artist: t.artists.filter(Boolean).join(', ') || 'Unknown artist',
+					album: t.album && !t.album.startsWith('~') ? t.album : 'Single',
+					artwork: t.artworkUrl || '',
+					duration: t.duration > 1000 ? t.duration : t.duration * 1000,
+					year: t.year && !t.year.startsWith('~') ? t.year : undefined,
+					genre: t.genre?.[0],
+					isExplicit: false,
+					metadataResolved: true,
+				}
+			})
+			savedSongs = mapped
+			await refreshLibraryStates(mapped)
 		} catch {
-			error = 'Could not check your saved Discovery tracks.'
+			error = 'Could not load saved Discovery tracks.'
+		} finally {
+			loadingSaved = false
+		}
+	}
+
+	const enrichIncompleteSongs = async (items: readonly DiscoverySong[], currentRequest: number) => {
+		const candidates = items
+			.filter((s) => hasIncompleteMetadata(s) && !s.metadataResolved)
+			.slice(0, 6)
+		for (const candidate of candidates) {
+			if (currentRequest !== requestId) {
+				return
+			}
+			const nextEnriching = new Set(enrichingTrackIds)
+			nextEnriching.add(candidate.videoId)
+			enrichingTrackIds = nextEnriching
+
+			try {
+				const resolved = await resolveInnerTubeMetadata(
+					candidate.videoId,
+					candidate.title,
+					candidate.artist,
+				)
+				if (currentRequest !== requestId) {
+					return
+				}
+				const merged = mergeSongMetadata(candidate, {
+					title: resolved.title,
+					artist: resolved.artist,
+					album: resolved.album,
+					artwork: resolved.thumbnail,
+					year: resolved.year,
+					releaseDate: resolved.releaseDate,
+					genre: resolved.genre,
+					itunesTrackId: resolved.itunesTrackId,
+					metadataResolved: true,
+				})
+				cacheSongMetadata([merged])
+				songs = songs.map((s) => (s.videoId === merged.videoId ? merged : s))
+			} catch {
+				// Leave original metadata intact on failure
+			} finally {
+				const updated = new Set(enrichingTrackIds)
+				updated.delete(candidate.videoId)
+				enrichingTrackIds = updated
+			}
+		}
+	}
+
+	const loadSongs = async (term: string, isTrendingLoad = false) => {
+		const clean = term.trim()
+		if (!clean) {
+			return
+		}
+		if (!isOnline) {
+			loading = false
+			loadingTrending = false
+			error = m.discoveryOfflineMessage()
+			return
+		}
+
+		requestId += 1
+		const current = requestId
+		error = ''
+		if (isTrendingLoad) {
+			loadingTrending = true
+		} else {
+			loading = true
+		}
+
+		const cached = getCachedSearchResults(clean)
+		if (cached?.length) {
+			songs = cached
+			void refreshLibraryStates(cached)
+		} else {
+			songs = []
+		}
+
+		try {
+			let tracks = (await searchInnerTube(clean)).map(mapInnerTubeSong)
+			const separator = clean.lastIndexOf(' - ')
+			if (separator >= 0) {
+				const expectedTitle = normalizeSongTitle(clean.slice(0, separator))
+				const expectedArtist = normalizeSongArtist(clean.slice(separator + 3))
+				const filtered = tracks.filter(
+					(track) =>
+						normalizeSongTitle(track.title) === expectedTitle &&
+						normalizeSongArtist(track.artist) === expectedArtist,
+				)
+				if (filtered.length > 0) {
+					tracks = filtered
+				}
+			}
+			if (current !== requestId) {
+				return
+			}
+			const topTracks = tracks.slice(0, 20)
+			songs = topTracks
+			cacheSearchResults(clean, topTracks)
+			await refreshLibraryStates(topTracks)
+			if (topTracks.length > 0) {
+				void enrichIncompleteSongs(topTracks, current)
+			} else {
+				error = m.discoveryEmptySearch()
+			}
+		} catch (cause) {
+			if (current !== requestId) {
+				return
+			}
+			if (songs.length === 0) {
+				error = cause instanceof Error ? cause.message : 'Could not search YouTube Music.'
+			}
+		} finally {
+			if (current === requestId) {
+				loading = false
+				loadingTrending = false
+			}
 		}
 	}
 
 	const search = async (term: string) => {
 		const clean = term.trim()
-		if (!clean) return
-		if (!isOnline) {
-			error = 'Connect to the internet to search Discovery.'
+		if (!clean) {
 			return
 		}
-		const current = ++requestId
+		activeTab = 'discover'
+		activeCategory = ''
 		query = clean
-		loading = true
-		error = ''
-		songs = []
-		try {
-			let tracks = await fetchSongs(clean)
-			const separator = clean.lastIndexOf(' - ')
-			if (separator >= 0) {
-				const expectedTitle = normalize(clean.slice(0, separator))
-				const expectedArtist = normalizeArtist(clean.slice(separator + 3))
-				tracks = tracks.filter((track) => normalize(track.title) === expectedTitle && normalizeArtist(track.artist) === expectedArtist)
-			}
-			if (current !== requestId) return
-			songs = tracks.slice(0, 10)
-			await refreshSavedStates(songs, current)
-			if (!songs.length) error = 'No songs found.'
-		} catch (cause) {
-			if (current !== requestId) return
-			error = cause instanceof Error ? cause.message : 'Could not search YouTube Music.'
-		} finally {
-			if (current === requestId) loading = false
-		}
+		await loadSongs(clean, false)
 	}
 
-	const loadTrending = async () => {
-		if (!isOnline) {
-			loadingTrending = false
-			error = 'Connect to the internet to use Discovery.'
+	const selectCategory = (category: (typeof QUICK_CATEGORIES)[number]) => {
+		activeTab = 'discover'
+		activeCategory = category.label
+		query = ''
+		void loadSongs(category.query, category.label === 'Trending')
+	}
+
+	const playSong = (song: DiscoverySong, list: readonly DiscoverySong[], index: number) => {
+		error = ''
+		const state = libraryStates.get(song.videoId)
+		// If already downloaded locally, play directly from IndexedDB (works offline too!)
+		if (state?.isDownloaded) {
+			const localIds = list
+				.map((s) => libraryStates.get(s.videoId))
+				.filter((s): s is DiscoveryTrackLibraryState => Boolean(s?.isDownloaded))
+				.map((s) => s.trackId)
+			const startIdx = localIds.indexOf(state.trackId)
+			if (startIdx >= 0 && (!isOnline || activeTab === 'saved')) {
+				player.playFrom(startIdx, localIds)
+				return
+			}
+			if (!isOnline) {
+				player.playTrackId(state.trackId)
+				return
+			}
+		}
+
+		if (!(isOnline && navigator.onLine)) {
+			isOnline = false
+			error = m.discoveryOfflineMessage()
 			return
 		}
-		const current = ++requestId
-		loadingTrending = true
+
+		const queueInputs = list.map((item) => ({
+			videoId: item.videoId,
+			name: item.title,
+			artist: item.artist,
+			album: item.album,
+			artwork: item.artwork,
+			duration: item.duration / 1000,
+			genre: item.genre || 'Music',
+			year: item.year || '',
+		}))
+		player.playYouTubeQueue(queueInputs, index)
+	}
+
+	const toggleSongFavorite = async (song: DiscoverySong) => {
+		if (busyTrackIds.has(song.videoId)) {
+			return
+		}
+		const currentState = libraryStates.get(song.videoId)
+		const wasFavorite = currentState?.isFavorite ?? false
+		setBusy(song.videoId, true)
 		error = ''
 		try {
-			const tracks = await fetchSongs('top songs')
-			if (current !== requestId) return
-			songs = tracks.slice(0, 10)
-			await refreshSavedStates(songs, current)
-			if (!songs.length) error = 'No popular songs found.'
+			let trackId = currentState?.trackId
+			if (trackId === undefined || !currentState?.isDownloaded) {
+				const saved = await discoveryDownloads.ensureTrackInLibrary(song)
+				trackId = saved.trackId
+			}
+			const ok = await toggleFavoriteTrack(wasFavorite, trackId)
+			if (!ok) {
+				throw new Error('Could not update Favorites.')
+			}
+			await refreshLibraryStates(activeTab === 'saved' ? savedSongs : songs)
+			snackbar({
+				id: `discovery-fav-${song.videoId}`,
+				message: wasFavorite ? m.discoveryRemovedFromFavorites() : m.discoveryAddedToFavorites(),
+				controls: {
+					label: m.discoveryUndo(),
+					action: () => {
+						void toggleFavoriteTrack(!wasFavorite, trackId).then(() =>
+							refreshLibraryStates(activeTab === 'saved' ? savedSongs : songs),
+						)
+					},
+				},
+			})
 		} catch (cause) {
-			if (current !== requestId) return
-			error = cause instanceof Error ? cause.message : 'Could not load YouTube Music.'
+			error = cause instanceof Error ? cause.message : 'Could not update Favorites.'
 		} finally {
-			if (current === requestId) loadingTrending = false
+			setBusy(song.videoId, false)
 		}
 	}
 
-	const toggleSongFavorite = async (song: Song) => {
-		if (savingTrackIds.includes(song.trackId)) return
-		const alreadyFavorite = favoriteTrackIds.includes(song.trackId)
-		savingTrackIds = [...savingTrackIds, song.trackId]
+	const downloadSong = async (song: DiscoverySong) => {
+		if (discoveryDownloads.isDownloading(song.videoId)) {
+			return
+		}
 		error = ''
 		try {
-			const db = await getDatabase()
-			let saved = await db.getFromIndex('tracks', 'uuid', `discovery:youtube:${song.videoId}`)
-			let trackId = saved?.id
-			if (saved) {
-				await saveDiscoveryTrack({
-					id: song.videoId,
-					source: 'youtube',
-					name: song.title,
-					artist: song.artist,
-					album: song.album,
-					year: song.year,
-					genre: song.genre,
-					duration: song.duration / 1000,
-					artwork: song.artwork.startsWith('https://') ? song.artwork : undefined,
-					audioData: '',
-					mimeType: 'audio/mp4',
-					extension: 'm4a',
-				})
-			}
-			if (trackId === undefined) {
-				if (!isOnline || !navigator.onLine) {
-					isOnline = false
-					throw new Error('Connect to the internet to download a new Discovery song.')
-				}
-				const download = await downloadInnerTubeTrack(song.videoId)
-				trackId = await saveDiscoveryTrack({
-					id: song.videoId,
-					source: 'youtube',
-					name: song.title,
-					artist: song.artist,
-					album: song.album,
-					year: song.year,
-					genre: song.genre,
-					duration: download.durationSeconds || song.duration / 1000,
-					artwork: song.artwork.startsWith('https://') ? song.artwork : undefined,
-					audioData: download.data,
-					mimeType: download.mimeType,
-					extension: download.mimeType.includes('webm') ? 'webm' : 'm4a',
-				})
-				saved = await db.get('tracks', trackId)
-				if (!saved) throw new Error('The downloaded track could not be verified in your library.')
-			}
-
-			const success = await toggleFavoriteTrack(alreadyFavorite, trackId)
-			if (!success) throw new Error('Could not update Favourites.')
-			favoriteTrackIds = alreadyFavorite
-				? favoriteTrackIds.filter((id) => id !== song.trackId)
-				: [...new Set([...favoriteTrackIds, song.trackId])]
+			const result = await discoveryDownloads.ensureTrackInLibrary(song)
+			await refreshLibraryStates(activeTab === 'saved' ? savedSongs : songs)
+			snackbar({
+				id: `discovery-dl-${song.videoId}`,
+				message: result.alreadyDownloaded
+					? m.discoveryAlreadyInLibrary()
+					: m.discoveryDownloadedToLibrary(),
+			})
 		} catch (cause) {
-			error = cause instanceof Error ? cause.message : 'Could not save this track to Favourites.'
-		} finally {
-			savingTrackIds = savingTrackIds.filter((id) => id !== song.trackId)
+			error = cause instanceof Error ? cause.message : 'Could not download this song.'
 		}
 	}
 
-	const addSongToPlaylist = async (song: Song) => {
-		if (savingTrackIds.includes(song.trackId)) return
-		savingTrackIds = [...savingTrackIds, song.trackId]
+	const addSongToPlaylist = async (song: DiscoverySong) => {
+		if (busyTrackIds.has(song.videoId)) {
+			return
+		}
+		setBusy(song.videoId, true)
 		error = ''
 		try {
-			const db = await getDatabase()
-			let saved = await db.getFromIndex('tracks', 'uuid', `discovery:youtube:${song.videoId}`)
-			let trackId = saved?.id
-			if (saved) {
-				await saveDiscoveryTrack({
-					id: song.videoId,
-					source: 'youtube',
-					name: song.title,
-					artist: song.artist,
-					album: song.album,
-					year: song.year,
-					genre: song.genre,
-					duration: song.duration / 1000,
-					artwork: song.artwork.startsWith('https://') ? song.artwork : undefined,
-					audioData: '',
-					mimeType: 'audio/mp4',
-					extension: 'm4a',
-				})
-			}
-			if (trackId === undefined) {
-				if (!isOnline || !navigator.onLine) {
-					isOnline = false
-					throw new Error('Connect to the internet to download a new Discovery song.')
-				}
-				const download = await downloadInnerTubeTrack(song.videoId)
-				trackId = await saveDiscoveryTrack({
-					id: song.videoId,
-					source: 'youtube',
-					name: song.title,
-					artist: song.artist,
-					album: song.album,
-					year: song.year,
-					genre: song.genre,
-					duration: download.durationSeconds || song.duration / 1000,
-					artwork: song.artwork.startsWith('https://') ? song.artwork : undefined,
-					audioData: download.data,
-					mimeType: download.mimeType,
-					extension: download.mimeType.includes('webm') ? 'webm' : 'm4a',
-				})
-				saved = await db.get('tracks', trackId)
-				if (!saved) throw new Error('The downloaded track could not be verified in your library.')
-			}
-			dialogs.openDialog('addToPlaylist', [trackId])
+			const saved = await discoveryDownloads.ensureTrackInLibrary(song)
+			await refreshLibraryStates(activeTab === 'saved' ? savedSongs : songs)
+			dialogs.openDialog('addToPlaylist', [saved.trackId])
 		} catch (cause) {
 			error = cause instanceof Error ? cause.message : 'Could not prepare this song for a playlist.'
 		} finally {
-			savingTrackIds = savingTrackIds.filter((id) => id !== song.trackId)
+			setBusy(song.videoId, false)
 		}
 	}
 
-	const downloadSong = async (song: Song) => {
-		if (downloadingTrackIds.includes(song.trackId)) return
-		if (!isOnline || !navigator.onLine) {
-			isOnline = false
-			error = 'Connect to the internet to download a Discovery song.'
+	const refreshSongMetadata = async (song: DiscoverySong) => {
+		if (enrichingTrackIds.has(song.videoId)) {
 			return
 		}
-		downloadingTrackIds = [...downloadingTrackIds, song.trackId]
-		error = ''
+		const nextEnriching = new Set(enrichingTrackIds)
+		nextEnriching.add(song.videoId)
+		enrichingTrackIds = nextEnriching
 		try {
-			const result = await downloadInnerTubeFile(song.videoId, song.title, song.artist)
-			if (!result.bytes) throw new Error('The downloaded file was empty.')
+			const resolved = await resolveInnerTubeMetadata(song.videoId, song.title, song.artist)
+			const merged = mergeSongMetadata(song, {
+				title: resolved.title,
+				artist: resolved.artist,
+				album: resolved.album,
+				artwork: resolved.thumbnail,
+				year: resolved.year,
+				releaseDate: resolved.releaseDate,
+				genre: resolved.genre,
+				itunesTrackId: resolved.itunesTrackId,
+				metadataResolved: true,
+			})
+			cacheSongMetadata([merged])
+			songs = songs.map((s) => (s.videoId === merged.videoId ? merged : s))
+			snackbar({ id: `meta-${song.videoId}`, message: 'Metadata refreshed' })
 		} catch (cause) {
-			error = cause instanceof Error ? cause.message : 'Could not download this song.'
+			error = cause instanceof Error ? cause.message : 'Could not refresh metadata.'
 		} finally {
-			downloadingTrackIds = downloadingTrackIds.filter((id) => id !== song.trackId)
+			const updated = new Set(enrichingTrackIds)
+			updated.delete(song.videoId)
+			enrichingTrackIds = updated
 		}
 	}
 
-	const play = (song: Song) => {
-		if (!isOnline || !navigator.onLine) {
-			isOnline = false
-			error = 'Connect to the internet to stream Discovery songs.'
-			return
-		}
-		error = ''
-		player.playYouTubeTrack({
+	const openTrackMenu = (
+		event: MouseEvent,
+		song: DiscoverySong,
+		list: readonly DiscoverySong[],
+		index: number,
+	) => {
+		const state = libraryStates.get(song.videoId)
+		const queueInput = {
 			videoId: song.videoId,
 			name: song.title,
 			artist: song.artist,
@@ -315,20 +448,81 @@
 			duration: song.duration / 1000,
 			genre: song.genre || 'Music',
 			year: song.year || '',
-		})
+		}
+
+		menu.showFromEvent(
+			event,
+			[
+				{
+					label: m.play(),
+					action: () => void playSong(song, list, index),
+				},
+				{
+					label: m.playerPlayNext(),
+					action: () => {
+						if (state?.isDownloaded && !isOnline) {
+							player.queue.addNext(state.trackId)
+						} else {
+							player.queueYouTubeTrack(queueInput, 'next')
+						}
+						snackbar({
+							id: `next-${song.videoId}`,
+							message: `Playing "${song.title}" next`,
+						})
+					},
+				},
+				{
+					label: m.playerAddToQueue(),
+					action: () => {
+						if (state?.isDownloaded && !isOnline) {
+							player.queue.addToEnd(state.trackId)
+						} else {
+							player.queueYouTubeTrack(queueInput, 'end')
+						}
+						snackbar({
+							id: `queue-${song.videoId}`,
+							message: `Added "${song.title}" to queue`,
+						})
+					},
+				},
+				{ separator: true },
+				{
+					label: state?.isFavorite ? m.trackRemoveFromFavorites() : m.trackAddToFavorites(),
+					action: () => void toggleSongFavorite(song),
+				},
+				{
+					label: m.libraryAddToPlaylist(),
+					action: () => void addSongToPlaylist(song),
+				},
+				{
+					label: state?.isDownloaded ? m.discoverySavedOffline() : m.discoveryDownload(),
+					action: () => void downloadSong(song),
+				},
+				{ separator: true },
+				{
+					label: 'Refresh metadata',
+					action: () => void refreshSongMetadata(song),
+				},
+			],
+			{ anchor: true, preferredAlignment: { horizontal: 'right', vertical: 'bottom' } },
+		)
 	}
 
 	const handleOnline = () => {
 		isOnline = true
-		if (!query) void loadTrending()
+		if (activeTab === 'discover' && songs.length === 0) {
+			void loadSongs(query || 'top songs', !query)
+		}
 	}
+
 	const handleOffline = () => {
 		isOnline = false
 		requestId += 1
 		loading = false
 		loadingTrending = false
-		songs = []
-		error = 'Discovery is unavailable offline.'
+		if (activeTab === 'discover') {
+			error = m.discoveryOfflineMessage()
+		}
 	}
 
 	onMount(() => {
@@ -336,146 +530,507 @@
 			void goto('/library/tracks', { replaceState: true })
 			return
 		}
+		void discoveryDownloads.checkStatus()
+		void discoveryDownloads.ensureListener()
+		void loadSavedDiscoverySongs()
+
 		window.addEventListener('online', handleOnline)
 		window.addEventListener('offline', handleOffline)
-		favoriteTrackIds = []
-		if (isOnline) void loadTrending()
-		else {
+
+		const unsubscribeDb = onDatabaseChange((changes) => {
+			if (changes.some((c) => c.storeName === 'tracks' || c.storeName === 'playlistEntries')) {
+				void refreshLibraryStates(activeTab === 'saved' ? savedSongs : songs)
+				if (activeTab === 'saved') {
+					void loadSavedDiscoverySongs()
+				}
+			}
+		})
+
+		if (isOnline) {
+			void loadSongs('top songs', true)
+		} else {
 			loadingTrending = false
-			error = 'Discovery is unavailable offline.'
+			activeTab = 'saved'
+			error = m.discoveryOfflineMessage()
 		}
+
 		return () => {
 			window.removeEventListener('online', handleOnline)
 			window.removeEventListener('offline', handleOffline)
+			unsubscribeDb()
 		}
 	})
+
+	const displayedSongs = $derived(activeTab === 'saved' ? savedSongs : songs)
+	const featuredSong = $derived(
+		activeTab === 'discover' && !query && displayedSongs.length > 0 ? displayedSongs[0] : null,
+	)
+	const listSongs = $derived(featuredSong ? displayedSongs.slice(1) : displayedSongs)
 </script>
 
 <svelte:head>
-	<title>Discover • Adi Music</title>
-	<meta name="description" content="Discover music and add songs to your library." />
+	<title>{m.discoveryTitle()} • {m.appName()}</title>
+	<meta name="description" content="Discover music and add songs to your library.">
 </svelte:head>
 
 <LibraryNavigation variant="rail" activeSlug="discovery" layoutMode="list" isWideLayout={false} />
 
-<main class="mx-auto flex w-full max-w-(--app-max-content-width) grow flex-col px-4 pt-(--safe-area-inset-top) pb-[calc(var(--bottom-overlay-height)+2rem)] sm:pl-24 sm:pr-8">
-	<header class="flex flex-col gap-5 pb-8 pt-5 sm:pt-9">
-		<h1 class="text-headline-large font-semibold tracking-tight text-onSurface">Discover</h1>
+<main
+	class="mx-auto flex w-full max-w-(--app-max-content-width) grow flex-col px-4 pt-(--safe-area-inset-top) pb-[calc(var(--bottom-overlay-height)+3rem)] sm:pl-24 sm:pr-8"
+>
+	<header class="flex flex-col gap-5 pt-5 pb-6 sm:pt-8">
+		<div class="flex flex-wrap items-center justify-between gap-3">
+			<div class="flex items-center gap-3">
+				<h1 class="text-headline-lg font-semibold tracking-tight text-onSurface">
+					{m.discoveryTitle()}
+				</h1>
+				{#if !isOnline}
+					<span
+						class="rounded-full bg-errorContainer px-3 py-1 text-label-sm font-medium text-onErrorContainer"
+					>
+						Offline
+					</span>
+				{/if}
+			</div>
+
+			<div class="flex items-center gap-2">
+				{#if ytdlpStatus?.available}
+					<div
+						class="flex items-center gap-1 rounded-full bg-surfaceContainerHigh p-1"
+						role="group"
+						aria-label="Download format"
+					>
+						{#each FORMAT_OPTIONS as opt (opt.value)}
+							<button
+								type="button"
+								class={[
+									'interactable rounded-full px-3 py-1 text-label-sm font-medium transition-colors',
+									discoveryDownloads.preferredFormat === opt.value
+										? 'bg-primary text-onPrimary'
+										: 'text-onSurfaceVariant hover:text-onSurface',
+								]}
+								onclick={() => (discoveryDownloads.preferredFormat = opt.value)}
+							>
+								{opt.label}
+							</button>
+						{/each}
+					</div>
+				{/if}
+			</div>
+		</div>
+
 		<div class="discovery-search w-full max-w-2xl">
-			<Search bind:value={query} bind:expanded placeholder="Search songs and artists" onsearch={(term) => void search(term)} />
+			<Search
+				bind:value={query}
+				bind:expanded
+				placeholder={m.discoverySearchPlaceholder()}
+				onsearch={(term) => void search(term)}
+			/>
+		</div>
+
+		<div class="flex flex-wrap items-center gap-2" role="tablist" aria-label="Discovery views">
+			<button
+				type="button"
+				role="tab"
+				aria-selected={activeTab === 'saved'}
+				class={[
+					'interactable inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-label-lg font-medium transition-colors',
+					activeTab === 'saved'
+						? 'bg-secondaryContainer text-onSecondaryContainer'
+						: 'bg-surfaceContainerHigh text-onSurfaceVariant hover:bg-surfaceContainerHighest',
+				]}
+				{@attach ripple()}
+				onclick={() => {
+					activeTab = 'saved'
+					void loadSavedDiscoverySongs()
+				}}
+			>
+				<Icon type="favorite" class="size-4" />
+				{m.discoverySavedTab()}
+				{#if savedSongs.length > 0}
+					<span class="rounded-full bg-surface/60 px-1.5 py-0.5 text-label-sm"
+						>{savedSongs.length}</span
+					>
+				{/if}
+			</button>
+
+			{#each QUICK_CATEGORIES as category (category.label)}
+				{@const selected = activeTab === 'discover' && !query && activeCategory === category.label}
+				<button
+					type="button"
+					class={[
+						'interactable rounded-full px-4 py-2 text-label-lg font-medium transition-colors',
+						selected
+							? 'bg-primaryContainer text-onPrimaryContainer'
+							: 'bg-surfaceContainerLow text-onSurfaceVariant hover:bg-surfaceContainerHigh',
+					]}
+					{@attach ripple()}
+					onclick={() => selectCategory(category)}
+				>
+					{category.label}
+				</button>
+			{/each}
 		</div>
 	</header>
 
-	{#if resolvingVideo}
-		<div class="mb-5 flex items-center gap-2 text-body-sm text-onSurfaceVariant" aria-live="polite">
-			<Icon type="cached" class="size-4 animate-spin" />
-			Playing…
+	{#if !isOnline && activeTab === 'discover'}
+		<div
+			class="mb-5 flex items-center justify-between gap-4 rounded-3xl bg-surfaceContainerLow px-5 py-4 text-body-md text-onSurfaceVariant"
+			role="status"
+		>
+			<span>{m.discoveryOfflineMessage()}</span>
+			<Button kind="toned" onclick={() => { activeTab = 'saved'; void loadSavedDiscoverySongs() }}>
+				{m.discoverySavedTab()}
+			</Button>
 		</div>
 	{/if}
 
-	{#if !isOnline}
-		<p class="mb-5 rounded-2xl bg-surfaceContainerLow px-4 py-5 text-body-md text-onSurfaceVariant" role="status">
-			Discovery needs an internet connection. Your downloaded library remains available offline.
-		</p>
-	{/if}
+	<section aria-labelledby="discovery-section-heading" class="flex flex-col gap-5">
+		<div class="flex items-center justify-between gap-3">
+			<h2 id="discovery-section-heading" class="text-title-lg font-semibold text-onSurface">
+				{#if activeTab === 'saved'}
+					{m.discoverySavedTab()}
+				{:else if query}
+					{m.discoveryTopResults()}
+				{:else}
+					{activeCategory || m.discoveryTopTen()}
+				{/if}
+			</h2>
 
-	<section aria-labelledby="top-ten-heading">
-		<div class="mb-4 flex items-center justify-between gap-3">
-			<h2 id="top-ten-heading" class="text-title-large font-semibold text-onSurface">{query ? 'Top results' : 'Top 10'}</h2>
-			{#if query}
-				<Button kind="flat" onclick={() => { query = ''; void loadTrending() }}>Clear</Button>
+			{#if query && activeTab === 'discover'}
+				<Button
+					kind="flat"
+					onclick={() => {
+						query = ''
+						activeCategory = 'Trending'
+						void loadSongs('top songs', true)
+					}}
+				>
+					Clear
+				</Button>
 			{/if}
 		</div>
 
-		{#if loading || loadingTrending}
-			<div class="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
-				{#each Array.from({ length: 10 }) as _, index (index)}
-					<div class="aspect-square animate-pulse rounded-2xl bg-surfaceContainerHigh"></div>
+		{#if (activeTab === 'discover' && (loading || loadingTrending)) || (activeTab === 'saved' && loadingSaved)}
+			<div class="flex flex-col gap-3" aria-busy="true">
+				<div class="h-36 w-full animate-pulse rounded-3xl bg-surfaceContainerHigh"></div>
+				{#each Array.from({ length: 6 }) as _, index (index)}
+					<div class="flex items-center gap-4 rounded-2xl bg-surfaceContainerLow p-3">
+						<div class="size-14 shrink-0 animate-pulse rounded-xl bg-surfaceContainerHigh"></div>
+						<div class="flex flex-1 flex-col gap-2">
+							<div class="h-4 w-48 animate-pulse rounded-md bg-surfaceContainerHigh"></div>
+							<div class="h-3 w-32 animate-pulse rounded-md bg-surfaceContainerHigh"></div>
+						</div>
+					</div>
 				{/each}
 			</div>
-		{:else if songs.length}
-			<div class="top-ten-carousel">
-				<Carousel variant="uncontained" label="Top ten songs">
-					{#each songs as song, index (song.trackId)}
-						<CarouselItem
-							type="button"
-							label={`#${index + 1} · ${song.title}`}
-							image={song.artwork}
-							aspectRatio={1}
-							onclick={() => void play(song)}
-							disabled={!isOnline}
-						/>
-					{/each}
-				</Carousel>
-			</div>
-			<div class="mt-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-				{#each songs as song, index (song.trackId)}
-					<Card type="text" variant="outlined" image={song.artwork} headline={song.title} subhead={[song.artist, song.album, song.year].filter(Boolean).join(' · ')}>
-						{#snippet action()}
-							<div class="flex items-center justify-between gap-2">
-								<div class="flex items-center gap-2 text-label-sm text-onSurfaceVariant">
-									<span>#{index + 1}{#if song.duration} · {duration(song.duration)}{/if}</span>
-									{#if song.isExplicit}<span class="rounded-md bg-surfaceContainerHigh px-1.5 py-0.5 font-semibold text-onSurface" role="img" aria-label={m.discoveryExplicit()} title={m.discoveryExplicit()}>E</span>{/if}
-								</div>
-								<div class="flex items-center gap-2">
-								<Button
-									kind="toned-low"
-									class="size-10 !min-w-10 !rounded-full !p-0"
-									ariaLabel="Add to playlist"
-									disabled={savingTrackIds.includes(song.trackId) || !isOnline}
-									onclick={() => void addSongToPlaylist(song)}
-								>
-									<Icon type="addPlaylist" class="size-5" />
-								</Button>
-								<Button
-									kind="toned-low"
-									class="size-10 !min-w-10 !rounded-full !p-0"
-									ariaLabel="Download song to your computer"
-									disabled={downloadingTrackIds.includes(song.trackId) || !isOnline}
-									onclick={() => void downloadSong(song)}
-								>
-									{#if downloadingTrackIds.includes(song.trackId)}
-										<Icon type="cached" class="size-5 animate-spin" />
-									{:else}
-										<Icon type="download" class="size-5" />
-									{/if}
-								</Button>
-								<Button
-									kind="toned-low"
-									class="size-10 !min-w-10 !rounded-full !p-0"
-									ariaLabel={favoriteTrackIds.includes(song.trackId) ? 'Remove from Favourites' : 'Save to Favourites and offline library'}
-									disabled={savingTrackIds.includes(song.trackId) || (!isOnline && !favoriteTrackIds.includes(song.trackId))}
-									onclick={() => void toggleSongFavorite(song)}
-								>
-									{#if savingTrackIds.includes(song.trackId)}
-										<Icon type="cached" class="size-5 animate-spin" />
-									{:else}
-										<Icon type={favoriteTrackIds.includes(song.trackId) ? 'favorite' : 'favoriteOutline'} class="size-5" />
-									{/if}
-								</Button>
-								</div>
+		{:else if displayedSongs.length}
+			{#if featuredSong}
+				{@const featuredState = libraryStates.get(featuredSong.videoId)}
+				{@const featuredDl = discoveryDownloads.getState(featuredSong.videoId)}
+				{@const featuredDownloading = discoveryDownloads.isDownloading(featuredSong.videoId)}
+				{@const isFeaturedPlaying = activeVideoId === featuredSong.videoId}
+				<div
+					class={[
+						'group relative flex flex-col gap-5 overflow-hidden rounded-3xl p-5 transition-colors sm:flex-row sm:items-center',
+						isFeaturedPlaying
+							? 'bg-secondaryContainer/70 text-onSecondaryContainer'
+							: 'bg-surfaceContainerLow hover:bg-surfaceContainer',
+					]}
+				>
+					<button
+						type="button"
+						class="interactable relative size-36 shrink-0 overflow-hidden rounded-2xl bg-surfaceContainerHigh shadow-md sm:size-40"
+						aria-label={m.trackPlay({ name: featuredSong.title })}
+						{@attach ripple()}
+						onclick={() => void playSong(featuredSong, displayedSongs, 0)}
+					>
+						{#if featuredSong.artwork && !brokenArtworkIds.has(featuredSong.videoId)}
+							<img
+								src={featuredSong.artwork}
+								alt=""
+								class="size-full object-cover transition-transform duration-300 group-hover:scale-105"
+								onerror={() => markArtworkBroken(featuredSong.videoId)}
+							>
+						{:else}
+							<div class="flex size-full items-center justify-center text-onSurfaceVariant">
+								<Icon type="musicNote" class="size-12 opacity-60" />
 							</div>
-						{/snippet}
-					</Card>
+						{/if}
+						<div
+							class="absolute right-2.5 bottom-2.5 flex size-10 items-center justify-center rounded-full bg-primary text-onPrimary shadow-md"
+						>
+							<Icon type={isFeaturedPlaying && player.playing ? 'pause' : 'play'} class="size-5" />
+						</div>
+					</button>
+
+					<div class="flex min-w-0 flex-1 flex-col gap-2">
+						<div class="flex flex-wrap items-center gap-2">
+							<span
+								class="rounded-full bg-primaryContainer px-2.5 py-0.5 text-label-sm font-semibold text-onPrimaryContainer"
+							>
+								#1 Spotlight
+							</span>
+							{#if featuredSong.isExplicit}
+								<span
+									class="rounded-md bg-surfaceContainerHighest px-1.5 py-0.5 text-label-sm font-semibold text-onSurface"
+									title={m.discoveryExplicit()}
+								>
+									E
+								</span>
+							{/if}
+							{#if featuredState?.isDownloaded}
+								<span
+									class="inline-flex items-center gap-1 rounded-full bg-surfaceContainerHighest px-2.5 py-0.5 text-label-sm text-onSurfaceVariant"
+								>
+									<Icon type="check" class="size-3.5" />
+									{m.discoverySavedOffline()}
+								</span>
+							{/if}
+						</div>
+
+						<button
+							type="button"
+							class="text-left"
+							onclick={() => void playSong(featuredSong, displayedSongs, 0)}
+						>
+							<h3 class="truncate text-headline-sm font-semibold text-onSurface">
+								{featuredSong.title}
+							</h3>
+							<p class="mt-0.5 truncate text-body-md text-onSurfaceVariant">
+								{[featuredSong.artist, featuredSong.album, featuredSong.year].filter(Boolean).join(' · ')}
+							</p>
+						</button>
+
+						{#if featuredDownloading && featuredDl}
+							<div class="mt-1 flex max-w-sm flex-col gap-1">
+								<LinearProgress value={featuredDl.progress} max={100} />
+								<span class="text-label-sm text-onSurfaceVariant">
+									{featuredDl.stage === 'embedding'
+										? 'Embedding metadata & artwork…'
+										: `${Math.round(featuredDl.progress)}%${featuredDl.speed ? ` · ${featuredDl.speed}` : ''}`}
+								</span>
+							</div>
+						{/if}
+
+						<div class="mt-2 flex flex-wrap items-center gap-2">
+							<Button kind="filled" onclick={() => void playSong(featuredSong, displayedSongs, 0)}>
+								<Icon
+									type={isFeaturedPlaying && player.playing ? 'pause' : 'play'}
+									class="size-5"
+								/>
+								{isFeaturedPlaying && player.playing ? m.pause() : m.play()}
+							</Button>
+							<IconButton
+								icon={featuredState?.isFavorite ? 'favorite' : 'favoriteOutline'}
+								tooltip={featuredState?.isFavorite ? m.trackRemoveFromFavorites() : m.trackAddToFavorites()}
+								disabled={busyTrackIds.has(featuredSong.videoId)}
+								onclick={() => void toggleSongFavorite(featuredSong)}
+							/>
+							<IconButton
+								icon={featuredDownloading ? 'cached' : featuredState?.isDownloaded ? 'check' : 'download'}
+								tooltip={featuredState?.isDownloaded ? m.discoverySavedOffline() : m.discoveryDownload()}
+								disabled={featuredDownloading}
+								class={featuredDownloading ? '[&_svg]:animate-spin' : undefined}
+								onclick={() => void downloadSong(featuredSong)}
+							/>
+							<IconButton
+								icon="addPlaylist"
+								tooltip={m.libraryAddToPlaylist()}
+								disabled={busyTrackIds.has(featuredSong.videoId)}
+								onclick={() => void addSongToPlaylist(featuredSong)}
+							/>
+							<IconButton
+								icon="moreVertical"
+								tooltip={m.moreOptions()}
+								onclick={(e: MouseEvent) => openTrackMenu(e, featuredSong, displayedSongs, 0)}
+							/>
+						</div>
+					</div>
+				</div>
+			{/if}
+
+			<div class="flex flex-col gap-1.5" role="list">
+				{#each listSongs as song, idx (song.videoId)}
+					{@const realIndex = featuredSong ? idx + 1 : idx}
+					{@const state = libraryStates.get(song.videoId)}
+					{@const dlState = discoveryDownloads.getState(song.videoId)}
+					{@const isDownloading = discoveryDownloads.isDownloading(song.videoId)}
+					{@const isPlayingThis = activeVideoId === song.videoId}
+					{@const isEnriching = enrichingTrackIds.has(song.videoId)}
+					<div
+						role="listitem"
+						class={[
+							'group flex items-center gap-3 rounded-2xl px-3 py-2.5 transition-colors',
+							isPlayingThis
+								? 'bg-secondaryContainer/70 text-onSecondaryContainer'
+								: 'bg-surfaceContainerLow/70 hover:bg-surfaceContainer',
+						]}
+					>
+						<span
+							class="hidden w-6 shrink-0 text-center text-label-md font-medium text-onSurfaceVariant tabular-nums sm:block"
+						>
+							{realIndex + 1}
+						</span>
+
+						<button
+							type="button"
+							class="interactable relative size-13 shrink-0 overflow-hidden rounded-xl bg-surfaceContainerHigh"
+							aria-label={m.trackPlay({ name: song.title })}
+							{@attach ripple()}
+							onclick={() => void playSong(song, displayedSongs, realIndex)}
+						>
+							{#if song.artwork && !brokenArtworkIds.has(song.videoId)}
+								<img
+									src={song.artwork}
+									alt=""
+									loading="lazy"
+									class="size-full object-cover"
+									onerror={() => markArtworkBroken(song.videoId)}
+								>
+							{:else}
+								<div class="flex size-full items-center justify-center text-onSurfaceVariant">
+									<Icon type="musicNote" class="size-6 opacity-60" />
+								</div>
+							{/if}
+							<div
+								class={[
+									'absolute inset-0 flex items-center justify-center bg-scrim/40 text-white transition-opacity',
+									isPlayingThis ? 'opacity-100' : 'opacity-0 group-hover:opacity-100',
+								]}
+							>
+								<Icon type={isPlayingThis && player.playing ? 'pause' : 'play'} class="size-6" />
+							</div>
+						</button>
+
+						<button
+							type="button"
+							class="flex min-w-0 flex-1 flex-col text-left"
+							onclick={() => void playSong(song, displayedSongs, realIndex)}
+						>
+							<div class="flex items-center gap-2">
+								<span class="truncate text-body-lg font-medium text-onSurface">
+									{song.title}
+								</span>
+								{#if song.isExplicit}
+									<span
+										class="shrink-0 rounded bg-surfaceContainerHighest px-1.5 py-0.5 text-label-sm font-semibold text-onSurfaceVariant"
+										title={m.discoveryExplicit()}
+									>
+										E
+									</span>
+								{/if}
+								{#if isEnriching}
+									<Icon
+										type="cached"
+										class="size-3.5 shrink-0 animate-spin text-onSurfaceVariant"
+									/>
+								{/if}
+							</div>
+
+							<div class="flex items-center gap-1.5 truncate text-body-sm text-onSurfaceVariant">
+								<span class="truncate">
+									{[song.artist, song.album, song.year].filter(Boolean).join(' · ')}
+								</span>
+							</div>
+
+							{#if isDownloading && dlState}
+								<div class="mt-1.5 flex items-center gap-2">
+									<div class="w-32 sm:w-44">
+										<LinearProgress value={dlState.progress} max={100} />
+									</div>
+									<span class="text-label-sm text-onSurfaceVariant tabular-nums">
+										{dlState.stage === 'embedding'
+											? 'Tagging…'
+											: `${Math.round(dlState.progress)}%`}
+									</span>
+								</div>
+							{/if}
+						</button>
+
+						<div class="hidden items-center gap-2 sm:flex">
+							{#if state?.isDownloaded}
+								<span
+									class="inline-flex items-center gap-1 rounded-full bg-surfaceContainerHigh px-2.5 py-1 text-label-sm text-onSurfaceVariant"
+									{@attach tooltip(m.discoverySavedOffline())}
+								>
+									<Icon type="check" class="size-3.5 text-primary" />
+									Offline
+								</span>
+							{/if}
+							{#if song.duration > 0}
+								<span class="w-11 text-right text-label-md text-onSurfaceVariant tabular-nums">
+									{formatDurationMs(song.duration)}
+								</span>
+							{/if}
+						</div>
+
+						<div class="flex shrink-0 items-center gap-0.5">
+							<IconButton
+								icon={state?.isFavorite ? 'favorite' : 'favoriteOutline'}
+								tooltip={state?.isFavorite ? m.trackRemoveFromFavorites() : m.trackAddToFavorites()}
+								disabled={busyTrackIds.has(song.videoId)}
+								class={state?.isFavorite ? 'text-primary!' : undefined}
+								onclick={() => void toggleSongFavorite(song)}
+							/>
+							<IconButton
+								icon={isDownloading ? 'cached' : state?.isDownloaded ? 'check' : 'download'}
+								tooltip={isDownloading
+									? `${Math.round(dlState?.progress ?? 0)}%`
+									: state?.isDownloaded
+										? m.discoverySavedOffline()
+										: m.discoveryDownload()}
+								disabled={isDownloading}
+								class={isDownloading ? '[&_svg]:animate-spin' : undefined}
+								onclick={() => void downloadSong(song)}
+							/>
+							<IconButton
+								icon="addPlaylist"
+								tooltip={m.libraryAddToPlaylist()}
+								disabled={busyTrackIds.has(song.videoId)}
+								onclick={() => void addSongToPlaylist(song)}
+							/>
+							<IconButton
+								icon="moreVertical"
+								tooltip={m.moreOptions()}
+								onclick={(e: MouseEvent) => openTrackMenu(e, song, displayedSongs, realIndex)}
+							/>
+						</div>
+					</div>
 				{/each}
 			</div>
 		{:else if error}
-			<p class="rounded-2xl bg-surfaceContainerLow px-4 py-5 text-body-md text-onSurfaceVariant">{error}</p>
+			<div
+				class="flex flex-col items-start gap-3 rounded-3xl bg-surfaceContainerLow p-6"
+				role="status"
+			>
+				<p class="text-body-md text-onSurfaceVariant">{error}</p>
+				{#if isOnline && activeTab === 'discover'}
+					<Button kind="toned" onclick={() => void loadSongs(query || 'top songs', !query)}>
+						{m.discoveryRetry()}
+					</Button>
+				{/if}
+			</div>
+		{:else if activeTab === 'saved'}
+			<div class="rounded-3xl bg-surfaceContainerLow p-6 text-body-md text-onSurfaceVariant">
+				{m.discoveryEmptySaved()}
+			</div>
 		{/if}
 	</section>
 
-	{#if error && songs.length}
-		<p class="mt-4 text-body-sm text-error" role="status">{error}</p>
+	{#if error && displayedSongs.length > 0}
+		<p
+			class="mt-4 rounded-2xl bg-errorContainer px-4 py-3 text-body-sm text-onErrorContainer"
+			role="status"
+		>
+			{error}
+		</p>
 	{/if}
 </main>
 
-<style>
-	.top-ten-carousel {
-		--np-carousel-item-width: 11rem;
-		--np-carousel-item-height: 11rem;
-		max-width: 100%;
-	}
+<LibraryNavigation variant="bottom" activeSlug="discovery" />
 
+<style>
 	.discovery-search :global(:focus),
 	.discovery-search :global(:focus-visible),
 	.discovery-search :global(:focus-within) {
