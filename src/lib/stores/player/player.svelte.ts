@@ -942,6 +942,7 @@ export class PlayerStore {
 		this.#removeDatabaseListener?.()
 		this.#removeOfflineListener?.()
 		this.#removeDiscordSettingListener?.()
+		this.#ms.dispose()
 		this.#controller.abort()
 		this.#graph.dispose()
 	}
