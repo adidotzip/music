@@ -128,10 +128,7 @@ export const saveDiscoveryTrack = async (item: DiscoveryDownload): Promise<numbe
 		return existing.id
 	}
 
-	const audio = decodeAudio(item.audioData, item.mimeType)
-	if (audio.size === 0) {
-		throw new Error('The provider returned an empty audio file.')
-	}
+	const audio = item.audioData ? decodeAudio(item.audioData, item.mimeType) : new Blob([], { type: item.mimeType })
 	if (audio.size > 300 * 1024 * 1024) {
 		throw new Error('This track is too large to store in the offline library.')
 	}
