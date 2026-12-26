@@ -2,6 +2,7 @@ use base64::engine::general_purpose::STANDARD as BASE64;
 use base64::Engine;
 use serde::Deserialize;
 use std::path::PathBuf;
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Mutex;
 use std::time::Duration;
 use souvlaki::{
@@ -12,61 +13,84 @@ use tauri::{AppHandle, Emitter, Manager, State};
 
 pub struct NativeMediaSession {
     controls: Mutex<Option<MediaControls>>,
+    generation: AtomicU64,
 }
 
 impl NativeMediaSession {
     pub fn new(app: &AppHandle) -> Self {
-        #[cfg(target_os = "windows")]
-        let hwnd = app
-            .get_webview_window("main")
-            .and_then(|window| window.hwnd().ok())
-            .map(|handle| handle.0 as *mut std::ffi::c_void);
-
-        #[cfg(not(target_os = "windows"))]
-        let hwnd = None;
-
-        let config = PlatformConfig {
-            dbus_name: "adi_music",
-            display_name: "Adi Music",
-            hwnd,
-        };
-
-        let mut controls = MediaControls::new(config).ok();
-        if let Some(controls) = controls.as_mut() {
-            let event_app = app.clone();
-            let _ = controls.attach(move |event| {
-                let payload = match event {
-                    MediaControlEvent::Play => serde_json::json!({"action": "play"}),
-                    MediaControlEvent::Pause => serde_json::json!({"action": "pause"}),
-                    MediaControlEvent::Toggle => serde_json::json!({"action": "toggle"}),
-                    MediaControlEvent::Next => serde_json::json!({"action": "next"}),
-                    MediaControlEvent::Previous => serde_json::json!({"action": "previous"}),
-                    MediaControlEvent::Stop => serde_json::json!({"action": "stop"}),
-                    MediaControlEvent::Seek(direction) => serde_json::json!({
-                        "action": "seekBy",
-                        "seconds": if direction == SeekDirection::Forward { 10.0 } else { -10.0 }
-                    }),
-                    MediaControlEvent::SeekBy(direction, amount) => serde_json::json!({
-                        "action": "seekBy",
-                        "seconds": {
-                            let seconds = amount.as_secs_f64();
-                            if direction == SeekDirection::Forward { seconds } else { -seconds }
-                        }
-                    }),
-                    MediaControlEvent::SetPosition(position) => serde_json::json!({
-                        "action": "seekTo",
-                        "seconds": position.0.as_secs_f64()
-                    }),
-                    _ => return,
-                };
-                let _ = event_app.emit("native-media-control", payload);
-            });
-        }
-
         Self {
-            controls: Mutex::new(controls),
+            controls: Mutex::new(create_controls(app)),
+            generation: AtomicU64::new(0),
         }
     }
+
+    fn accept_generation(&self, generation: u64) -> bool {
+        let mut current = self.generation.load(Ordering::Acquire);
+        loop {
+            if generation <= current {
+                return false;
+            }
+            match self.generation.compare_exchange_weak(
+                current,
+                generation,
+                Ordering::AcqRel,
+                Ordering::Acquire,
+            ) {
+                Ok(_) => return true,
+                Err(actual) => current = actual,
+            }
+        }
+    }
+}
+
+fn create_controls(app: &AppHandle) -> Option<MediaControls> {
+    #[cfg(target_os = "windows")]
+    let hwnd = app
+        .get_webview_window("main")
+        .and_then(|window| window.hwnd().ok())
+        .map(|handle| handle.0 as *mut std::ffi::c_void);
+
+    #[cfg(not(target_os = "windows"))]
+    let hwnd = None;
+
+    let config = PlatformConfig {
+        dbus_name: "adi_music",
+        display_name: "Adi Music",
+        hwnd,
+    };
+
+    let mut controls = MediaControls::new(config).ok()?;
+    let event_app = app.clone();
+    if controls.attach(move |event| {
+        let payload = match event {
+            MediaControlEvent::Play => serde_json::json!({"action": "play"}),
+            MediaControlEvent::Pause => serde_json::json!({"action": "pause"}),
+            MediaControlEvent::Toggle => serde_json::json!({"action": "toggle"}),
+            MediaControlEvent::Next => serde_json::json!({"action": "next"}),
+            MediaControlEvent::Previous => serde_json::json!({"action": "previous"}),
+            MediaControlEvent::Stop => serde_json::json!({"action": "stop"}),
+            MediaControlEvent::Seek(direction) => serde_json::json!({
+                "action": "seekBy",
+                "seconds": if direction == SeekDirection::Forward { 10.0 } else { -10.0 }
+            }),
+            MediaControlEvent::SeekBy(direction, amount) => serde_json::json!({
+                "action": "seekBy",
+                "seconds": {
+                    let seconds = amount.as_secs_f64();
+                    if direction == SeekDirection::Forward { seconds } else { -seconds }
+                }
+            }),
+            MediaControlEvent::SetPosition(position) => serde_json::json!({
+                "action": "seekTo",
+                "seconds": position.0.as_secs_f64()
+            }),
+            _ => return,
+        };
+        let _ = event_app.emit("native-media-control", payload);
+    }).is_err() {
+        return None;
+    }
+    Some(controls)
 }
 
 #[derive(Deserialize)]
@@ -80,6 +104,7 @@ pub struct NativeMediaPayload {
     playing: bool,
     artwork_data: Option<String>,
     artwork_mime_type: Option<String>,
+    generation: u64,
 }
 
 fn safe_duration(seconds: f64) -> Duration {
@@ -96,6 +121,10 @@ pub async fn native_media_update(
     state: State<'_, NativeMediaSession>,
     payload: NativeMediaPayload,
 ) -> Result<(), String> {
+    if !state.accept_generation(payload.generation) {
+        return Ok(());
+    }
+
     let cover_url = if let Some(encoded) = payload.artwork_data.as_deref() {
         let decoded = BASE64
             .decode(encoded)
@@ -139,6 +168,9 @@ pub async fn native_media_update(
         .controls
         .lock()
         .map_err(|_| "Native media controls are unavailable.".to_string())?;
+    if controls.is_none() {
+        *controls = create_controls(&app);
+    }
     let controls = controls
         .as_mut()
         .ok_or_else(|| "The operating system media session could not be initialized.".to_string())?;
@@ -173,7 +205,13 @@ pub async fn native_media_update(
 }
 
 #[tauri::command]
-pub fn native_media_clear(state: State<'_, NativeMediaSession>) -> Result<(), String> {
+pub fn native_media_clear(
+    state: State<'_, NativeMediaSession>,
+    generation: u64,
+) -> Result<(), String> {
+    if !state.accept_generation(generation) {
+        return Ok(());
+    }
     let mut controls = state
         .controls
         .lock()
