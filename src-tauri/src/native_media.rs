@@ -104,6 +104,7 @@ pub struct NativeMediaPayload {
     playing: bool,
     artwork_data: Option<String>,
     artwork_mime_type: Option<String>,
+    artwork_url: Option<String>,
     generation: u64,
 }
 
@@ -161,7 +162,11 @@ pub async fn native_media_update(
             .ok()
             .map(|url| url.to_string())
     } else {
-        None
+        payload
+            .artwork_url
+            .as_deref()
+            .filter(|url| url.starts_with("https://"))
+            .map(str::to_string)
     };
 
     let mut controls = state
