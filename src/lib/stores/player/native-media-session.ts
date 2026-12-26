@@ -33,6 +33,42 @@ let artworkCacheSource: string | undefined
 let artworkCacheData: { data: string; mimeType: string } | undefined
 let updateGeneration = 0
 
+type NativeOperation = {
+	command: 'native_media_update' | 'native_media_clear'
+	args: Record<string, unknown>
+}
+let pendingNativeOperation: NativeOperation | null = null
+let nativeOperationPromise: Promise<void> | null = null
+
+const enqueueNativeOperation = (
+	invoke: NonNullable<NonNullable<TauriWindow['__TAURI__']>['core']>['invoke'],
+	operation: NativeOperation,
+): Promise<void> => {
+	pendingNativeOperation = operation
+	if (nativeOperationPromise) return nativeOperationPromise
+
+	nativeOperationPromise = (async () => {
+		let lastError: unknown
+		while (pendingNativeOperation) {
+			const next = pendingNativeOperation
+			pendingNativeOperation = null
+			try {
+				await invoke<void>(next.command, next.args)
+			} catch (error) {
+				lastError = error
+			}
+		}
+		if (lastError) throw lastError
+	})().finally(() => {
+		nativeOperationPromise = null
+		if (pendingNativeOperation) {
+			void enqueueNativeOperation(invoke, pendingNativeOperation).catch(() => {})
+		}
+	})
+
+	return nativeOperationPromise
+}
+
 const blobToBase64 = async (blob: Blob): Promise<string> => {
 	const bytes = new Uint8Array(await blob.arrayBuffer())
 	let binary = ''
@@ -77,12 +113,15 @@ export const updateNativeMediaSession = async (
 	}
 	if (generation !== updateGeneration) return
 
-	await invoke<void>('native_media_update', {
-		payload: {
-			...payload,
-			generation,
-			...(artworkSource?.startsWith('https://') ? { artworkUrl: artworkSource } : {}),
-			...(artwork ? { artworkData: artwork.data, artworkMimeType: artwork.mimeType } : {}),
+	await enqueueNativeOperation(invoke, {
+		command: 'native_media_update',
+		args: {
+			payload: {
+				...payload,
+				generation,
+				...(artworkSource?.startsWith('https://') ? { artworkUrl: artworkSource } : {}),
+				...(artwork ? { artworkData: artwork.data, artworkMimeType: artwork.mimeType } : {}),
+			},
 		},
 	})
 }
@@ -90,7 +129,12 @@ export const updateNativeMediaSession = async (
 export const clearNativeMediaSession = async (): Promise<void> => {
 	updateGeneration += 1
 	const invoke = getTauri()?.core?.invoke
-	if (invoke) await invoke<void>('native_media_clear', { generation: updateGeneration })
+	if (invoke) {
+		await enqueueNativeOperation(invoke, {
+			command: 'native_media_clear',
+			args: { generation: updateGeneration },
+		})
+	}
 }
 
 export const listenNativeMediaControls = async (
