@@ -412,7 +412,13 @@ fn is_valid_album_artwork_url(artwork_url: &str) -> bool {
         || host == "youtube.com"
         || host.ends_with(".youtube.com")
         || host == "googlevideo.com"
-        || host.ends_with(".googlevideo.com"))
+        || host.ends_with(".googlevideo.com")
+        // YouTube Music's high-resolution album/video thumbnails also use
+        // Googleusercontent and ggpht hosts, not only i.ytimg.com.
+        || host == "googleusercontent.com"
+        || host.ends_with(".googleusercontent.com")
+        || host == "ggpht.com"
+        || host.ends_with(".ggpht.com"))
 }
 
 /// Embed a verified album-cover image without ever using the YouTube video frame.
@@ -858,6 +864,8 @@ mod tests {
         assert!(!is_valid_album_artwork_url("http://cdn.example.com/cover.jpg"));
         assert!(!is_valid_album_artwork_url("https://i.ytimg.com/vi/example/hqdefault.jpg"));
         assert!(!is_valid_album_artwork_url("https://music.youtube.com/cover.jpg"));
+        assert!(!is_valid_album_artwork_url("https://lh3.googleusercontent.com/yt-thumbnail.jpg"));
+        assert!(!is_valid_album_artwork_url("https://yt3.ggpht.com/yt-thumbnail.jpg"));
         assert!(!is_valid_album_artwork_url("file:///tmp/cover.jpg"));
         assert!(!is_valid_album_artwork_url("not a url"));
     }
