@@ -72,6 +72,22 @@ export class PlayerStore {
 	#radioEnabled = false
 	#radioGeneration = 0
 	#radioSeenVideoIds = new Set<string>()
+	#rememberRadioVideoId(videoId: string): void {
+		this.#radioSeenVideoIds.add(videoId)
+		while (this.#radioSeenVideoIds.size > 250) {
+			const oldest = this.#radioSeenVideoIds.values().next().value
+			if (oldest === undefined) break
+			this.#radioSeenVideoIds.delete(oldest)
+		}
+	}
+
+	#retainOnlyExternalTrack(id: number): void {
+		// External playback is always started as a fresh source. Old source IDs
+		// are no longer playable, so retaining their metadata only grows memory.
+		for (const existingId of this.#externalTracks.keys()) {
+			if (existingId !== id) this.#externalTracks.delete(existingId)
+		}
+	}
 	#nextExternalTrackId = -1
 	lastTrackId = $state<number | null>(null)
 
@@ -402,6 +418,7 @@ export class PlayerStore {
 			artworkUrl: track.artwork,
 		} as unknown as Track & { youtubeVideoId: string; artworkUrl: string }
 		this.#externalTracks.set(id, external)
+		this.#retainOnlyExternalTrack(id)
 		return id
 	}
 
@@ -554,7 +571,7 @@ export class PlayerStore {
 			this.#radioSeenVideoIds.clear()
 			this.#radioEnabled = true
 		}
-		this.#radioSeenVideoIds.add(track.videoId)
+		this.#rememberRadioVideoId(track.videoId)
 		const id = this.#registerExternalYouTubeTrack(track)
 		this.lastTrackId = null
 		this.#beginEntryPlayback(this.#queue.setSource([id], 0))
@@ -579,7 +596,7 @@ export class PlayerStore {
 		this.#radioSeenVideoIds.clear()
 		this.#radioEnabled = true
 		for (const track of tracks) {
-			this.#radioSeenVideoIds.add(track.videoId)
+			this.#rememberRadioVideoId(track.videoId)
 		}
 		const ids = await Promise.all(tracks.map((track) => saveDiscoveryTrack({
 			id: track.videoId,
@@ -668,6 +685,7 @@ export class PlayerStore {
 			artworkUrl: track.artwork,
 		} as unknown as Track & { streamUrl: string; artworkUrl: string }
 		this.#externalTracks.set(id, external)
+		this.#retainOnlyExternalTrack(id)
 		this.lastTrackId = null
 		this.#beginEntryPlayback(this.#queue.setSource([id], 0))
 	}
@@ -754,7 +772,7 @@ export class PlayerStore {
 				return
 			}
 
-			this.#radioSeenVideoIds.add(next.videoId)
+			this.#rememberRadioVideoId(next.videoId)
 			this.playYouTubeTrack({
 				videoId: next.videoId,
 				name: next.title,
