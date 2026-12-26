@@ -175,7 +175,7 @@ class DiscoveryDownloadManager {
 		const db = await getDatabase()
 		const uuid = discoveryTrackUuid({ source: 'youtube', id: song.videoId })
 		const existing = await db.getFromIndex('tracks', 'uuid', uuid)
-		const hasAudioFile = existing && existing.file instanceof File && existing.file.size > 0
+		const hasAudioFile = existing && existing.file instanceof Blob && existing.file.size > 0
 
 		if (existing && hasAudioFile) {
 			// Refresh metadata without re-downloading audio.
@@ -309,7 +309,7 @@ class DiscoveryDownloadManager {
 			})
 
 			const verified = await db.get('tracks', trackId)
-			if (!verified || (verified.file instanceof File && verified.file.size === 0)) {
+			if (!verified || (verified.file instanceof Blob && verified.file.size === 0)) {
 				throw new Error('The downloaded track could not be verified in your local library.')
 			}
 
