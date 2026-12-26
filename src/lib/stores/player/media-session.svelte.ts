@@ -30,11 +30,9 @@ export class MediaSessionController {
 	constructor(player: PlayerImpl) {
 		this.#player = player
 
-		const ms = navigator.mediaSession
-		if (!ms) {
-			return
-		}
-		const setAction = ms.setActionHandler.bind(ms)
+		const ms = typeof navigator !== 'undefined' ? navigator.mediaSession : undefined
+		if (ms) {
+			const setAction = ms.setActionHandler.bind(ms)
 		void listenNativeMediaControls((action) => {
 			switch (action.action) {
 				case 'play':
@@ -64,65 +62,65 @@ export class MediaSessionController {
 						player.seek(Math.max(0, Math.min(player.duration, action.seconds)))
 					}
 					break
-			}
-		}).then((unlisten) => {
+				}
+			}).then((unlisten) => {
 			if (this.#disposed) unlisten?.()
 			else this.#removeNativeListener = unlisten
-		}).catch(() => {})
+			}).catch(() => {})
 
-		setAction('play', () => player.play())
-		setAction('pause', () => player.pause())
-		setAction('nexttrack', () => player.playNext())
-		setAction('previoustrack', () => player.playPrev())
-		setAction('seekbackward', (s) => {
+			setAction('play', () => player.play())
+			setAction('pause', () => player.pause())
+			setAction('nexttrack', () => player.playNext())
+			setAction('previoustrack', () => player.playPrev())
+			setAction('seekbackward', (s) => {
 			const offset = s.seekOffset ?? 10
 			player.seek(Math.max(player.currentTime - offset, 0))
-		})
-		setAction('seekforward', (s) => {
+			})
+			setAction('seekforward', (s) => {
 			const offset = s.seekOffset ?? 10
 
 			player.seek(Math.min(player.currentTime + offset, player.duration))
-		})
-		setAction('seekto', ({ seekTime }) => {
+			})
+			setAction('seekto', ({ seekTime }) => {
 			if (seekTime != null) {
 				player.seek(seekTime)
-			}
-		})
-
-		$effect(() => {
-			ms.playbackState = player.playing ? 'playing' : 'paused'
-		})
-
-		$effect(() => {
-			const { duration } = player
-			// setPositionState throws otherwise
-			if (duration <= 0) {
-				return
-			}
-
-			// We only want to update on every tick, to allow scrubbing, browser interpolates position itself.
-			this.updatePosition(untrack(() => player.currentTime))
-		})
-
-		$effect(() => {
-			const track = player.activeTrack
-			if (!track) {
-				ms.metadata = null
-				return
-			}
-
-			const fallbackArtworkSrc = new URL('/icons/adi-music.svg', location.origin).toString()
-			const artworkSrc = player.artworkSrc
-			let isVideoThumbnail = false
-			if (artworkSrc) {
-				try {
-					const host = new URL(artworkSrc, location.origin).hostname
-					isVideoThumbnail = host === 'i.ytimg.com' || host.endsWith('.ytimg.com')
-				} catch {
-					// Invalid artwork URLs fall back to the app icon.
 				}
-			}
-			const coverSrc = artworkSrc && !isVideoThumbnail ? artworkSrc : fallbackArtworkSrc
+			})
+
+			$effect(() => {
+				ms.playbackState = player.playing ? 'playing' : 'paused'
+			})
+
+			$effect(() => {
+				const { duration } = player
+				// setPositionState throws otherwise
+				if (duration <= 0) {
+					return
+				}
+
+				// We only want to update on every tick, to allow scrubbing, browser interpolates position itself.
+				this.updatePosition(untrack(() => player.currentTime))
+			})
+
+			$effect(() => {
+				const track = player.activeTrack
+				if (!track) {
+					ms.metadata = null
+					return
+				}
+
+				const fallbackArtworkSrc = new URL('/icons/adi-music.svg', location.origin).toString()
+				const artworkSrc = player.artworkSrc
+				let isVideoThumbnail = false
+				if (artworkSrc) {
+					try {
+						const host = new URL(artworkSrc, location.origin).hostname
+						isVideoThumbnail = host === 'i.ytimg.com' || host.endsWith('.ytimg.com')
+					} catch {
+						// Invalid artwork URLs fall back to the app icon.
+				}
+				}
+				const coverSrc = artworkSrc && !isVideoThumbnail ? artworkSrc : fallbackArtworkSrc
 			ms.metadata = new MediaMetadata({
 				title: track.name,
 				artist: formatArtists(track.artists),
@@ -132,8 +130,9 @@ export class MediaSessionController {
 				artwork: ['96x96', '128x128', '192x192', '256x256', '384x384', '512x512'].map(
 					(sizes) => ({ src: coverSrc, sizes }),
 				),
+				})
 			})
-		})
+
 		$effect(() => {
 			const track = player.activeTrack
 			const artworkSrc = player.artworkSrc
@@ -180,7 +179,7 @@ export class MediaSessionController {
 	}
 
 	updatePosition(currentTime: number): void {
-		if (!navigator.mediaSession) {
+		if (typeof navigator === 'undefined' || !navigator.mediaSession) {
 			return
 		}
 
