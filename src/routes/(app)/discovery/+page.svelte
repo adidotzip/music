@@ -490,13 +490,14 @@
 					action: () => {
 						if (state?.isDownloaded && !isOnline) {
 							player.queue.enqueue([state.trackId], 'next')
+							snackbar({ id: `next-${song.videoId}`, message: `Playing "${song.title}" next` })
 						} else {
-							void player.queueYouTubeTrack(queueInput, 'next').then(() => snackbar({ id: `next-${song.videoId}`, message: `Playing "${song.title}" next` })).catch((cause) => { error = cause instanceof Error ? cause.message : 'Could not add this song to the queue.' })
+							void player.queueYouTubeTrack(queueInput, 'next').then(() =>
+								snackbar({ id: `next-${song.videoId}`, message: `Playing "${song.title}" next` }),
+							).catch((cause) => {
+								error = cause instanceof Error ? cause.message : 'Could not add this song to the queue.'
+							})
 						}
-						snackbar({
-							id: `next-${song.videoId}`,
-							message: `Playing "${song.title}" next`,
-						})
 					},
 				},
 				{
@@ -504,13 +505,14 @@
 					action: () => {
 						if (state?.isDownloaded && !isOnline) {
 							player.queue.enqueue([state.trackId], 'last')
+							snackbar({ id: `queue-${song.videoId}`, message: `Added "${song.title}" to queue` })
 						} else {
-							void player.queueYouTubeTrack(queueInput, 'end').then(() => snackbar({ id: `queue-${song.videoId}`, message: `Added "${song.title}" to queue` })).catch((cause) => { error = cause instanceof Error ? cause.message : 'Could not add this song to the queue.' })
+							void player.queueYouTubeTrack(queueInput, 'end').then(() =>
+								snackbar({ id: `queue-${song.videoId}`, message: `Added "${song.title}" to queue` }),
+							).catch((cause) => {
+								error = cause instanceof Error ? cause.message : 'Could not add this song to the queue.'
+							})
 						}
-						snackbar({
-							id: `queue-${song.videoId}`,
-							message: `Added "${song.title}" to queue`,
-						})
 					},
 				},
 				{ separator: true },
