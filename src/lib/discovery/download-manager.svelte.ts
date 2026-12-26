@@ -273,7 +273,7 @@ class DiscoveryDownloadManager {
 					// A detected yt-dlp binary can still be outdated or blocked by the
 					// current YouTube response. Try the native InnerTube downloader before
 					// giving up, rather than making the presence of yt-dlp a hard dependency.
-					this.states.set(song.videoId, { stage: 'downloading', progress: 35 })
+					this.#setState(song.videoId, { stage: 'downloading', progress: 35 })
 					try {
 						const fallback = await downloadInnerTubeTrack(resolvedSong.videoId)
 						audioData = fallback.data
@@ -293,7 +293,7 @@ class DiscoveryDownloadManager {
 					}
 				}
 			} else {
-				this.states.set(song.videoId, { stage: 'downloading', progress: 35 })
+				this.#setState(song.videoId, { stage: 'downloading', progress: 35 })
 				const fallback = await downloadInnerTubeTrack(resolvedSong.videoId)
 				audioData = fallback.data
 				mimeType = fallback.mimeType
@@ -303,7 +303,7 @@ class DiscoveryDownloadManager {
 				}
 			}
 
-			this.states.set(song.videoId, { stage: 'saving', progress: 98 })
+			this.#setState(song.videoId, { stage: 'saving', progress: 98 })
 
 			const trackId = await saveDiscoveryTrack({
 				id: resolvedSong.videoId,
@@ -327,7 +327,7 @@ class DiscoveryDownloadManager {
 				throw new Error('The downloaded track could not be verified in your local library.')
 			}
 
-			this.states.set(song.videoId, {
+			this.#setState(song.videoId, {
 				stage: 'completed',
 				progress: 100,
 				savedPath,
@@ -336,7 +336,7 @@ class DiscoveryDownloadManager {
 			return { trackId, alreadyDownloaded: false, savedPath }
 		} catch (cause) {
 			const message = cause instanceof Error ? cause.message : 'Could not download this song.'
-			this.states.set(song.videoId, {
+			this.#setState(song.videoId, {
 				stage: 'error',
 				progress: 0,
 				error: message,
