@@ -93,7 +93,7 @@ export const saveDiscoveryTrack = async (item: DiscoveryDownload): Promise<numbe
 		let nextFile = existing.file
 		let nextFileName = existing.fileName
 		let nextFormat = existing.format
-		if (item.audioData && existing.file instanceof File && existing.file.size === 0) {
+		if (item.audioData && existing.file instanceof Blob && existing.file.size === 0) {
 			const audio = decodeAudio(item.audioData, item.mimeType)
 			if (audio.size > 0 && audio.size <= 300 * 1024 * 1024) {
 				const file = new File(
@@ -190,7 +190,7 @@ export const getDiscoveryTrackStates = async (
 			const playlistCount = entries.filter(
 				(e) => e.playlistId !== FAVORITE_PLAYLIST_ID,
 			).length
-			const isDownloaded = saved.file instanceof File ? saved.file.size > 0 : true
+			const isDownloaded = saved.file instanceof Blob ? saved.file.size > 0 : true
 			states.set(videoId, {
 				trackId: saved.id,
 				isDownloaded,
