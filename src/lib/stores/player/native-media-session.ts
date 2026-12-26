@@ -7,6 +7,7 @@ type NativeMediaPayload = {
 	playing: boolean
 	artworkData?: string
 	artworkMimeType?: string
+	generation: number
 }
 
 export type NativeMediaAction = {
@@ -42,7 +43,7 @@ const blobToBase64 = async (blob: Blob): Promise<string> => {
 }
 
 export const updateNativeMediaSession = async (
-	payload: Omit<NativeMediaPayload, 'artworkData' | 'artworkMimeType'>,
+	payload: Omit<NativeMediaPayload, 'artworkData' | 'artworkMimeType' | 'generation'>,
 	artworkSource?: string,
 ): Promise<void> => {
 	const tauri = getTauri()
@@ -78,6 +79,7 @@ export const updateNativeMediaSession = async (
 	await invoke<void>('native_media_update', {
 		payload: {
 			...payload,
+			generation,
 			...(artwork ? { artworkData: artwork.data, artworkMimeType: artwork.mimeType } : {}),
 		},
 	})
