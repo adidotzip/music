@@ -393,7 +393,7 @@ fn parse_progress_line(video_id: &str, line: &str) -> Option<YtdlpDownloadProgre
 // yt-dlp passes postprocessor arguments as a single string. Quote metadata
 // values so spaces and apostrophes remain part of the value, not new args.
 fn quote_ffmpeg_metadata(value: &str) -> String {
-    format!("'{}'", value.replace('\'', r#" '\'' "#).trim())
+    format!("'{}'", value.replace('\'', r#"'\''"#))
 }
 
 fn mime_for_extension(ext: &str) -> &'static str {
