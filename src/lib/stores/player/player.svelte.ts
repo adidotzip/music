@@ -65,6 +65,7 @@ export class PlayerStore {
 	#removeDatabaseListener: (() => void) | undefined
 	#removeOfflineListener: (() => void) | undefined
 	#removeDiscordSettingListener: (() => void) | undefined
+	readonly #discordArtworkByTrack = new Map<number, string>()
 	readonly #externalTracks = new SvelteMap<
 		number,
 		Track & { streamUrl?: string; youtubeVideoId?: string; artworkUrl: string }
@@ -862,13 +863,27 @@ export class PlayerStore {
 		}
 
 		const externalTrack = track.id < 0 ? this.#externalTracks.get(track.id) : undefined
+		// Keep the last usable remote cover for this exact track. Player updates
+		// can arrive with partial metadata; sending an empty image on one of those
+		// updates makes Discord replace the album cover with the application icon.
+		const candidateArtworkUrl = externalTrack?.artworkUrl ?? track.artworkUrl
+		if (candidateArtworkUrl?.startsWith('https://')) {
+			this.#discordArtworkByTrack.delete(track.id)
+			this.#discordArtworkByTrack.set(track.id, candidateArtworkUrl)
+			while (this.#discordArtworkByTrack.size > 100) {
+				const oldestTrackId = this.#discordArtworkByTrack.keys().next().value
+				if (oldestTrackId === undefined) break
+				this.#discordArtworkByTrack.delete(oldestTrackId)
+			}
+		}
+		const artworkUrl = this.#discordArtworkByTrack.get(track.id)
 		void updateDiscordPresence({
 			title: track.name || 'Unknown title',
 			artist: track.artists?.filter(Boolean).join(', ') || 'Unknown artist',
 			album: track.album || undefined,
 			// Saved Discovery tracks retain their public YouTube/iTunes cover URL in IndexedDB.
 			// This remains available even when the audio itself is played fully offline.
-			artworkUrl: externalTrack ? externalTrack.artworkUrl : track.artworkUrl,
+			artworkUrl,
 			durationSeconds: durationSeconds || track.duration / 1000,
 			positionSeconds: Math.max(0, positionSeconds),
 			playing,
