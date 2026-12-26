@@ -397,6 +397,24 @@ fn quote_ffmpeg_metadata(value: &str) -> String {
     format!("'{}'", value.replace('\'', r#"'\''"#))
 }
 
+fn is_valid_album_artwork_url(artwork_url: &str) -> bool {
+    let Ok(parsed) = reqwest::Url::parse(artwork_url) else {
+        return false;
+    };
+    if parsed.scheme() != "https" {
+        return false;
+    }
+    let Some(host) = parsed.host_str().map(str::to_ascii_lowercase) else {
+        return false;
+    };
+    !(host == "ytimg.com"
+        || host.ends_with(".ytimg.com")
+        || host == "youtube.com"
+        || host.ends_with(".youtube.com")
+        || host == "googlevideo.com"
+        || host.ends_with(".googlevideo.com"))
+}
+
 /// Embed a verified album-cover image without ever using the YouTube video frame.
 async fn embed_album_artwork(
     ffmpeg_bin: &Path,
@@ -404,20 +422,10 @@ async fn embed_album_artwork(
     artwork_url: &str,
     temp_dir: &Path,
 ) -> Option<PathBuf> {
+    if !is_valid_album_artwork_url(artwork_url) {
+        return None;
+    }
     let parsed = reqwest::Url::parse(artwork_url).ok()?;
-    if parsed.scheme() != "https" {
-        return None;
-    }
-    let host = parsed.host_str()?.to_ascii_lowercase();
-    if host == "ytimg.com"
-        || host.ends_with(".ytimg.com")
-        || host == "youtube.com"
-        || host.ends_with(".youtube.com")
-        || host == "googlevideo.com"
-        || host.ends_with(".googlevideo.com")
-    {
-        return None;
-    }
 
     let client = reqwest::Client::builder()
         .timeout(std::time::Duration::from_secs(15))
@@ -641,6 +649,7 @@ async fn run_ytdlp_download(
     let mut child = cmd
         .spawn()
         .map_err(|e| format!("Failed to start yt-dlp: {e}"))?;
+    child.kill_on_drop(true);
 
     let stdout = child.stdout.take();
     let stderr = child.stderr.take();
@@ -768,9 +777,10 @@ async fn run_ytdlp_download(
             ".{base_name}-{}-{suffix}.part",
             std::process::id()
         ));
-        tokio::fs::write(&temp_file, &bytes_data)
-            .await
-            .map_err(|e| format!("Could not write the downloaded audio file: {e}"))?;
+        if let Err(error) = tokio::fs::write(&temp_file, &bytes_data).await {
+            let _ = tokio::fs::remove_file(&temp_file).await;
+            return Err(format!("Could not write the downloaded audio file: {error}"));
+        }
         if let Err(error) = tokio::fs::rename(&temp_file, &dest_file).await {
             let _ = tokio::fs::remove_file(&temp_file).await;
             return Err(format!("Could not finalize the downloaded audio file: {error}"));
@@ -840,6 +850,17 @@ async fn find_downloaded_file(dir: &Path) -> Option<PathBuf> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn rejects_video_frames_as_album_artwork() {
+        assert!(is_valid_album_artwork_url("https://is1-ssl.mzstatic.com/image.jpg"));
+        assert!(is_valid_album_artwork_url("https://cdn.example.com/cover.webp"));
+        assert!(!is_valid_album_artwork_url("http://cdn.example.com/cover.jpg"));
+        assert!(!is_valid_album_artwork_url("https://i.ytimg.com/vi/example/hqdefault.jpg"));
+        assert!(!is_valid_album_artwork_url("https://music.youtube.com/cover.jpg"));
+        assert!(!is_valid_album_artwork_url("file:///tmp/cover.jpg"));
+        assert!(!is_valid_album_artwork_url("not a url"));
+    }
 
     #[test]
     fn quotes_ffmpeg_metadata_values() {
