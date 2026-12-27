@@ -55,7 +55,15 @@
 			// A live YouTube result has no library ID yet. Save metadata only; the
 			// playlist action must never download or cache its audio.
 			const trackId = await saveDiscoveryTrack({
-				...song,
+				id: song.videoId,
+				source: 'youtube',
+				name: song.title,
+				artist: song.artist,
+				album: song.album,
+				artwork: song.artwork || undefined,
+				duration: song.duration / 1000,
+				year: song.year,
+				genre: song.genre,
 				audioData: '',
 				mimeType: 'audio/mp4',
 				extension: 'm4a',
