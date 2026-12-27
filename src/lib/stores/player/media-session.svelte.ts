@@ -1,6 +1,6 @@
+import { isDesktopApp } from '#lib/discovery/innertube.ts'
 import { formatArtists, formatNameOrUnknown } from '#lib/helpers/utils/text.ts'
 import type { Track } from '#lib/library/types.ts'
-import { isDesktopApp } from '#lib/discovery/innertube.ts'
 import {
 	clearNativeMediaSession,
 	listenNativeMediaControls,
