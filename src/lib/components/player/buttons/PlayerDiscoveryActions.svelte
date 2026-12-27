@@ -38,13 +38,22 @@
 	}
 
 	const handleAddToPlaylist = async () => {
+		if (!track || busyPlaylist) return
+
+		// Library tracks already have a stable database ID. Use it directly so
+		// local files and previously saved Discovery tracks open the same picker.
+		if (track.id > 0) {
+			dialogs.openDialog('addToPlaylist', [track.id])
+			return
+		}
+
 		const song = toDiscoverySong()
-		if (!song || busyPlaylist) return
+		if (!song) return
 
 		busyPlaylist = true
 		try {
-			// Create or reuse a metadata-only library record. Playlist membership
-			// must never trigger an audio download.
+			// A live YouTube result has no library ID yet. Save metadata only; the
+			// playlist action must never download or cache its audio.
 			const trackId = await saveDiscoveryTrack({
 				...song,
 				audioData: '',
@@ -64,7 +73,7 @@
 	}
 </script>
 
-{#if youtubeVideoId}
+{#if track && (track.id > 0 || youtubeVideoId)}
 	<IconButton
 		icon="addPlaylist"
 		tooltip={m.libraryAddToPlaylist()}

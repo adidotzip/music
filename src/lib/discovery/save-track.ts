@@ -194,7 +194,8 @@ export const getDiscoveryTrackStates = async (
 			const playlistCount = entries.filter(
 				(e) => e.playlistId !== FAVORITE_PLAYLIST_ID,
 			).length
-			const isDownloaded = saved.file instanceof Blob ? saved.file.size > 0 : true
+			// A missing file is metadata-only, not an offline download.
+			const isDownloaded = saved.file instanceof Blob && saved.file.size > 0
 			states.set(videoId, {
 				trackId: saved.id,
 				isDownloaded,
