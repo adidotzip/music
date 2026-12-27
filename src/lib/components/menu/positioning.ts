@@ -39,16 +39,13 @@ export const positionMenu = (menuEl: HTMLElement, pos: MenuPositioning): void =>
 	const maxHeight = Math.max(0, window.innerHeight - viewportPadding * 2)
 	const width = Math.min(pos.width, maxWidth)
 	const height = Math.min(pos.height, maxHeight)
-	const top = Math.max(viewportPadding, Math.min(pos.top, window.innerHeight - height - viewportPadding))
-	const left = Math.max(viewportPadding, Math.min(pos.left, window.innerWidth - width - viewportPadding))
+	const top = Math.max(
+		viewportPadding,
+		Math.min(pos.top, window.innerHeight - height - viewportPadding),
+	)
+	const left = Math.max(
+		viewportPadding,
+		Math.min(pos.left, window.innerWidth - width - viewportPadding),
+	)
 
-	assign(menuEl.style, {
-		top: `${top}px`,
-		left: `${left}px`,
-		maxWidth: `${maxWidth}px`,
-		maxHeight: `${maxHeight}px`,
-		overflowY: 'auto',
-		boxSizing: 'border-box',
-		transformOrigin: `${pos.originX || 0}px ${pos.originY || 0}px`,
-	})
-}
+	assign(men¶»§q«^

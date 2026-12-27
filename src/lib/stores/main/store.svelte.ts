@@ -1,5 +1,4 @@
 import { prefersReducedMotion } from 'svelte/motion'
-import { MediaQuery } from 'svelte/reactivity'
 import { getPersistedValue, persist } from '#lib/helpers/persist.svelte.ts'
 
 export type AppMotion = 'normal' | 'reduced'
@@ -28,7 +27,7 @@ export class MainStore {
 
 	constructor() {
 		persist('main', this, [
-				'motion',
+			'motion',
 			'pickColorFromArtwork',
 			'customThemePaletteHex',
 			'librarySplitLayoutEnabled',

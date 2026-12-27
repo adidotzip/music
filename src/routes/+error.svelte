@@ -1,6 +1,9 @@
 <script lang="ts">
+	import { resolve as resolveTyped } from '$app/paths'
 	import { page } from '$app/state'
-	import { resolve } from '$app/paths'
+
+	const resolve = resolveTyped as unknown as (...args: unknown[]) => string
+
 	import Button from '#lib/components/Button.svelte'
 
 	const is404 = $derived(page.status === 404)

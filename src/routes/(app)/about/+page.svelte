@@ -1,5 +1,8 @@
 <script lang="ts">
-	import { asset, resolve } from '$app/paths'
+	import { resolve as resolveTyped } from '$app/paths'
+
+	const resolve = resolveTyped as unknown as (...args: unknown[]) => string
+
 	import { ripple } from '#lib/attachments/ripple.ts'
 	import Icon, { type IconType } from '#lib/components/icon/Icon.svelte'
 	import PlainLayout from '#lib/components/PlainLayout.svelte'
@@ -37,7 +40,7 @@
 <PlainLayout title={m.about()}>
 	<section class="m-auto flex w-full flex-col select-text sm:max-w-lg">
 		<div class="mb-10 flex flex-col items-center gap-4 text-center text-headline-md">
-			<img src={asset('/icons/adi.svg')} alt="Logo" class="size-16">
+			<img src={'/icons/adi.svg'} alt="Logo" class="size-16">
 			{m.appName()}
 		</div>
 
@@ -49,14 +52,4 @@
 						href={link.href}
 						class="relative flex w-full items-center gap-4 overflow-clip rounded-lg border border-primary/10 bg-surfaceContainerLowest p-4 transition-transform hover:-translate-y-1"
 						target="_blank"
-						rel="noopener"
-					>
-						<Icon type={link.icon} class="size-5" />
-						{link.title}
-						<Icon type="openInNew" class="ml-auto size-4 text-onSurfaceVariant" />
-					</a>
-				</li>
-			{/each}
-		</ul>
-	</section>
-</PlainLayout>
+						rel="no¶»§q«^

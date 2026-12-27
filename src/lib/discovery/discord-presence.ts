@@ -1,8 +1,10 @@
 type TauriWindow = Window & {
-	__TAURI__?: { core?: { invoke?: <T>(command: string, args?: Record<string, unknown>) => Promise<T> } }
+	__TAURI__?: {
+		core?: { invoke?: <T>(command: string, args?: Record<string, unknown>) => Promise<T> }
+	}
 }
 
-export type DiscordPresencePayload = {
+export interface DiscordPresencePayload {
 	title: string
 	artist: string
 	album?: string
@@ -14,12 +16,15 @@ export type DiscordPresencePayload = {
 
 const invoke = <T>(command: string, args?: Record<string, unknown>): Promise<T> => {
 	const tauri = (window as TauriWindow).__TAURI__?.core
-	if (!tauri?.invoke) throw new Error('Discord Rich Presence is only available in the desktop app.')
+	if (!tauri?.invoke) {
+		throw new Error('Discord Rich Presence is only available in the desktop app.')
+	}
 	return tauri.invoke<T>(command, args)
 }
 
 export const isDiscordPresenceEnabled = () =>
-	typeof window !== 'undefined' && window.localStorage.getItem('adi-music-discord-rpc') !== 'false'
+	typeof window !== 'undefined' &&
+	window.localStorage.getItem('adi-music-discord-rpc') !== 'false'
 
 // Tauri commands can finish out of order when artwork resolution and playback
 // state changes overlap. Coalesce position ticks and serialize IPC updates so an
@@ -29,7 +34,9 @@ let clearPending = false
 let flushPromise: Promise<void> | null = null
 
 const flushPresenceQueue = (): Promise<void> => {
-	if (flushPromise) return flushPromise
+	if (flushPromise !== null) {
+		return flushPromise
+	}
 
 	flushPromise = (async () => {
 		let lastError: unknown
@@ -42,35 +49,4 @@ const flushPresenceQueue = (): Promise<void> => {
 					lastError = error
 				}
 				continue
-			}
-
-			const payload = pendingPayload
-			pendingPayload = null
-			if (!payload) continue
-			try {
-				await invoke<void>('discord_presence_update', { payload })
-			} catch (error) {
-				lastError = error
-			}
-		}
-		if (lastError) throw lastError
-	})().finally(() => {
-		flushPromise = null
-		// An update may have arrived between the final loop check and finally.
-		if (clearPending || pendingPayload !== null) void flushPresenceQueue().catch(() => {})
-	})
-
-	return flushPromise
-}
-
-export const updateDiscordPresence = (payload: DiscordPresencePayload): Promise<void> => {
-	pendingPayload = payload
-	clearPending = false
-	return flushPresenceQueue()
-}
-
-export const clearDiscordPresence = (): Promise<void> => {
-	pendingPayload = null
-	clearPending = true
-	return flushPresenceQueue()
-}
+¶»§q«^

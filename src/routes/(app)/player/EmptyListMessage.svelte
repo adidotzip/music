@@ -1,5 +1,8 @@
 <script lang="ts">
-	import { resolve } from '$app/paths'
+	import { resolve as resolveTyped } from '$app/paths'
+
+	const resolve = resolveTyped as unknown as (...args: unknown[]) => string
+
 	import Button from '#lib/components/Button.svelte'
 	import Icon from '#lib/components/icon/Icon.svelte'
 

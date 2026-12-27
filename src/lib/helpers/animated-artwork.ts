@@ -24,18 +24,26 @@ export const getAnimatedArtwork = async (
 	}
 
 	const params = new URLSearchParams({ artist, album })
-	if (title) params.set('title', title)
+	if (title) {
+		params.set('title', title)
+	}
 
 	let response: Response
 	try {
 		response = await fetch(`${API_URL}?${params.toString()}`)
 	} catch (error) {
-		if (cached) return { url: cached.url, urlTall: cached.urlTall }
+		if (cached) {
+			return { url: cached.url, urlTall: cached.urlTall }
+		}
 		throw error
 	}
-	if (response.status === 404) return undefined
+	if (response.status === 404) {
+		return undefined
+	}
 	if (!response.ok) {
-		if (cached) return { url: cached.url, urlTall: cached.urlTall }
+		if (cached) {
+			return { url: cached.url, urlTall: cached.urlTall }
+		}
 		throw new Error(`Animated artwork API returned ${response.status}`)
 	}
 
@@ -44,15 +52,10 @@ export const getAnimatedArtwork = async (
 		url_tall?: string | null
 	}
 
-	if (!result.url && !result.url_tall) return undefined
+	if (!(result.url || result.url_tall)) {
+		return undefined
+	}
 
 	const entry = {
 		key,
-		url: result.url ?? result.url_tall!,
-		urlTall: result.url_tall,
-		fetchedAt: Date.now(),
-	}
-	await db.put('animatedArtworks', entry)
-
-	return { url: entry.url, urlTall: entry.urlTall }
-}
+		url: result.url ?? result.url_tall ?? ''¶»§q«^

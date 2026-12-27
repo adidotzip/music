@@ -1,6 +1,9 @@
 <script lang="ts">
 	import { goto } from '$app/navigation'
-	import { resolve } from '$app/paths'
+	import { resolve as resolveTyped } from '$app/paths'
+
+	const resolve = resolveTyped as unknown as (...args: unknown[]) => string
+
 	import IconButton from './IconButton.svelte'
 
 	interface Props {

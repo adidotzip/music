@@ -2,7 +2,7 @@
 	import Loading from './Loading.svelte'
 
 	interface Props {
-		class?: ClassValue
+		class?: string
 	}
 
 	const { class: className }: Props = $props()

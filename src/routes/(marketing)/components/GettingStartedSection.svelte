@@ -1,5 +1,8 @@
 <script lang="ts">
-	import { resolve } from '$app/paths'
+	import { resolve as resolveTyped } from '$app/paths'
+
+	const resolve = resolveTyped as unknown as (...args: unknown[]) => string
+
 	import Button from '#lib/components/Button.svelte'
 	import Section from './Section.svelte'
 
@@ -50,17 +53,4 @@
 			{/each}
 		</div>
 
-		<p class="marketing-scroll-enter-soft mt-4 text-center text-body-md text-onSurfaceVariant">
-			Works in modern browsers on Android and iOS, plus Chromebooks, Windows PCs, and Macs.
-		</p>
-
-		<Button
-			as="a"
-			href={resolve('/library/tracks')}
-			kind="filled"
-			class="marketing-scroll-enter-soft mt-10 w-full sm:w-60"
-		>
-			Open Player
-		</Button>
-	</Section>
-</div>
+		<p¶»§q«^

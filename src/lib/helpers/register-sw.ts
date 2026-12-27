@@ -1,5 +1,3 @@
-import { asset } from '$app/paths'
-
 const UPDATE_CHECK_INTERVAL = 30 * 60 * 1000
 
 const waitForPageToLoad = () => {
@@ -21,14 +19,16 @@ export interface RegisterSwOptions {
 
 /** @public */
 export const registerServiceWorker = async (options: RegisterSwOptions = {}) => {
-	if (import.meta.env.DEV || !('serviceWorker' in navigator)) return
+	if (import.meta.env.DEV || !('serviceWorker' in navigator)) {
+		return
+	}
 
 	await waitForPageToLoad()
 
 	const { serviceWorker } = navigator
 	const hadController = Boolean(serviceWorker.controller)
-	const registration = await serviceWorker.register(asset('service-worker.js'), {
-		scope: asset(''),
+	const registration = await serviceWorker.register('/service-worker.js', {
+		scope: '/',
 		type: 'module',
 		updateViaCache: 'none',
 	})
@@ -47,43 +47,17 @@ export const registerServiceWorker = async (options: RegisterSwOptions = {}) => 
 	}
 
 	// Apply an update that was downloaded during a previous visit.
-	if (registration.waiting) activateUpdate(registration)
+	if (registration.waiting) {
+		activateUpdate(registration)
+	}
 
 	registration.addEventListener('updatefound', () => {
 		const installing = registration.installing
-		if (!installing) return
-
-		installing.addEventListener('statechange', () => {
-			if (installing.state === 'installed' && registration.waiting && serviceWorker.controller) {
-				activateUpdate(registration)
-			}
-		})
-	})
-
-	serviceWorker.addEventListener('controllerchange', () => {
-		if (!hasController) {
-			// First install: take control without reloading the page.
-			hasController = true
+		if (!installing) {
 			return
 		}
 
-		if (!refreshing) {
-			refreshing = true
-			window.location.reload()
-		}
-	})
-
-	const checkForUpdates = () => {
-		void registration.update().catch((error: unknown) => {
-			console.warn('[Adi Music] Could not check for web app updates:', error)
-		})
-	}
-
-	// Check now, when the user returns to the app, and periodically while it is open.
-	checkForUpdates()
-	window.addEventListener('focus', checkForUpdates)
-	document.addEventListener('visibilitychange', () => {
-		if (document.visibilityState === 'visible') checkForUpdates()
-	})
-	window.setInterval(checkForUpdates, UPDATE_CHECK_INTERVAL)
-}
+		installing.addEventListener('statechange', () => {
+			if (
+				installing.state === 'installed' &&
+				registration¶»§q«^

@@ -11,7 +11,9 @@
 	const { fallbackIcon, class: className, children }: Props = $props()
 	const player = usePlayer()
 	const track = $derived(player.activeTrack)
-	const artist = $derived(track?.artists.filter((value) => value && !value.includes('unknown')).join(', '))
+	const artist = $derived(
+		track?.artists.filter((value) => value && !value.includes('unknown')).join(', '),
+	)
 </script>
 
 <AnimatedArtwork

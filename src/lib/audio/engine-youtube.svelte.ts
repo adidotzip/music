@@ -10,7 +10,7 @@ type TauriWindow = Window & {
 	}
 }
 
-type PlayerMessage = {
+interface PlayerMessage {
 	type: 'ready' | 'state' | 'time' | 'error'
 	state?: YouTubePlayerState
 	time?: number
@@ -19,9 +19,11 @@ type PlayerMessage = {
 	message?: string
 }
 
-const invoke = async <T>(command: string): Promise<T> => {
+const invoke = <T>(command: string): Promise<T> => {
 	const tauri = (window as TauriWindow).__TAURI__?.core
-	if (!tauri?.invoke) throw new Error('YouTube playback is only available in the Adi Music desktop app.')
+	if (!tauri?.invoke) {
+		throw new Error('YouTube playback is only available in the Adi Music desktop app.')
+	}
 	return tauri.invoke<T>(command)
 }
 
@@ -42,137 +44,20 @@ export class YouTubeAudioEngine implements AudioEngineImpl {
 	onEnded: (() => void) | null = null
 	onError: (() => void) | null = null
 
-	get currentTime() { return this.#currentTime }
-	get duration() { return this.#duration }
-	get buffering() { return this.#buffering }
-	get ended() { return this.#ended }
+	get currentTime() {
+		return this.#currentTime
+	}
+	get duration() {
+		return this.#duration
+	}
+	get buffering() {
+		return this.#buffering
+	}
+	get ended() {
+		return this.#ended
+	}
 
 	constructor(videoId: string, signal: AbortSignal, fallbackDuration: number) {
 		this.#duration = fallbackDuration
 		this.#frame = document.createElement('iframe')
-		this.#frame.title = 'YouTube audio player'
-		this.#frame.setAttribute('aria-hidden', 'true')
-		this.#frame.allow = 'autoplay; encrypted-media; picture-in-picture'
-		this.#frame.referrerPolicy = 'strict-origin-when-cross-origin'
-		Object.assign(this.#frame.style, {
-			position: 'fixed',
-			width: '200px',
-			height: '200px',
-			left: '-2px',
-			bottom: '0',
-			opacity: '0',
-			pointerEvents: 'none',
-			border: '0',
-		})
-		this.#ready = new Promise<void>((resolve, reject) => {
-			this.#resolveReady = resolve
-			this.#rejectReady = reject
-		})
-		this.#messageHandler = (event) => {
-			if (event.source !== this.#frame.contentWindow || this.#disposed) return
-			const message = event.data
-			if (!message || typeof message !== 'object') return
-			if (message.type === 'ready') {
-				window.clearTimeout(this.#readyTimeout)
-				this.#buffering = false
-				if (message.duration && Number.isFinite(message.duration)) this.#duration = message.duration
-				this.#resolveReady()
-			} else if (message.type === 'time') {
-				if (typeof message.time === 'number' && Number.isFinite(message.time)) this.#currentTime = message.time
-				if (typeof message.duration === 'number' && Number.isFinite(message.duration) && message.duration > 0) this.#duration = message.duration
-			} else if (message.type === 'state') {
-				this.#buffering = message.state === 3
-				if (message.state === 0) {
-					this.#ended = true
-					this.onEnded?.()
-				} else if (message.state === 1) {
-					this.#ended = false
-				}
-			} else if (message.type === 'error') {
-				window.clearTimeout(this.#readyTimeout)
-				const error = new Error(message.message || 'YouTube playback failed.')
-				this.#buffering = false
-				this.#rejectReady(error)
-				this.onError?.()
-			}
-		}
-		window.addEventListener('message', this.#messageHandler)
-		signal.addEventListener('abort', () => {
-			this.#rejectReady(new DOMException('Playback was cancelled.', 'AbortError'))
-			this.#dispose()
-		}, { once: true })
-		this.#timer = window.setInterval(() => {
-			if (!this.#disposed && this.#frame.contentWindow) {
-				this.#frame.contentWindow.postMessage({ type: 'time' }, '*')
-			}
-		}, 400)
-		this.#readyTimeout = window.setTimeout(() => {
-			this.#rejectReady(new Error('YouTube player timed out. Check your network or content blocker.'))
-			this.onError?.()
-		}, 25000)
-		void this.#load(videoId, signal)
-	}
-
-	async #load(videoId: string, signal: AbortSignal): Promise<void> {
-		try {
-			const url = await invoke<string>('youtube_embed_url')
-			signal.throwIfAborted()
-			const parsed = new URL(url)
-			parsed.searchParams.set('videoId', videoId)
-			this.#frame.src = parsed.toString()
-			document.body.append(this.#frame)
-		} catch (cause) {
-			window.clearTimeout(this.#readyTimeout)
-			const error = cause instanceof Error ? cause : new Error('Could not start the local YouTube player.')
-			this.#rejectReady(error)
-			this.onError?.()
-		}
-	}
-
-	async ready(): Promise<void> {
-		await this.#ready
-	}
-
-	async play(): Promise<void> {
-		await this.#ready
-		if (!this.#disposed) this.#send('play')
-	}
-
-	pause(): void { this.#send('pause') }
-	seek(time: number): void {
-		this.#currentTime = Math.max(0, time)
-		this.#send('seek', { time: this.#currentTime })
-	}
-	setPlaybackRate(rate: number): void { this.#send('rate', { rate }) }
-	setVolume(volume: number): void { this.#send('volume', { volume: Math.max(0, Math.min(100, volume)) }) }
-
-	#send(type: string, payload: Record<string, number> = {}): void {
-		this.#frame.contentWindow?.postMessage({ type, ...payload }, '*')
-	}
-
-	dispose(): void { this.#dispose() }
-
-	#dispose(): void {
-		if (this.#disposed) return
-		this.#disposed = true
-		window.clearInterval(this.#timer)
-		window.clearTimeout(this.#readyTimeout)
-		window.removeEventListener('message', this.#messageHandler)
-		this.#frame.remove()
-	}
-}
-
-export const createYouTubeAudioEngine = async (
-	videoId: string,
-	signal: AbortSignal,
-	duration: number,
-): Promise<YouTubeAudioEngine> => {
-	const engine = new YouTubeAudioEngine(videoId, signal, duration)
-	try {
-		await engine.ready()
-		return engine
-	} catch (error) {
-		engine.dispose()
-		throw error
-	}
-}
+		this.#frame.title¶»§q«^

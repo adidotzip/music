@@ -1,7 +1,10 @@
 import { version } from '$app/env'
 import { PUBLIC_FALLBACK_PAGE } from '$app/env/public'
 import { assets, immutable, prerendered } from '$app/manifest'
-import { asset, resolve } from '$app/paths'
+import { asset, resolve as resolveTyped } from '$app/paths'
+
+const resolve = resolveTyped as unknown as (...args: unknown[]) => string
+
 import { self } from '$app/service-worker'
 
 const CACHE = `cache-${version}`
@@ -54,48 +57,4 @@ self.addEventListener('fetch', (event) => {
 
 	const isNavigationRequest = request.mode === 'navigate'
 
-	if (!(ASSETS.includes(url.pathname) || isNavigationRequest)) {
-		return
-	}
-
-	async function respond() {
-		const cache = await caches.open(CACHE)
-
-		let response = await cache.match(url.pathname)
-		if (response) {
-			return response
-		}
-
-		try {
-			response = await fetch(request)
-
-			// if we're offline, fetch can return a value that is not a Response
-			// instead of throwing - and we can't pass this non-Response to respondWith
-			if (!(response instanceof Response)) {
-				throw new Error('invalid response from fetch')
-			}
-
-			return response
-		} catch (error) {
-			if (isNavigationRequest) {
-				const fallbackResponse = await cache.match(FALLBACK_PAGE)
-
-				if (fallbackResponse) {
-					console.info('Serving fallback page')
-
-					return fallbackResponse
-				}
-			}
-
-			throw error
-		}
-	}
-
-	event.respondWith(respond())
-})
-
-self.addEventListener('message', (event) => {
-	if (event.data === 'skip-waiting') {
-		self.skipWaiting()
-	}
-})
+	if (!(ASSETS.includes(url.pathname) || i¶»§q«^

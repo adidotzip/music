@@ -8,7 +8,7 @@
 		"src/lib/stores/**/*",
 		".generated/types/auto-imports.d.ts"
 	],
-	"project": ["**/*", "!static/supported-browser-check.js"],
+	"project": ["**/*.{js,jsx,ts,tsx,mjs,cjs,mts,cts,svelte}", "!static/supported-browser-check.js"],
 	"ignoreExportsUsedInFile": {
 		"interface": true,
 		"type": true

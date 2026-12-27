@@ -1,4 +1,3 @@
-
 <script lang="ts">
 	import 'noph-ui/defaultTheme'
 	import { page } from '$app/state'
