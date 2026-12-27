@@ -38,6 +38,13 @@ export interface DiscoveryTrackLibraryState {
 	playlistCount: number
 }
 
+const hasNonEmptyAudioBlob = (value: unknown): value is Blob =>
+	typeof value === 'object' &&
+	value !== null &&
+	'size' in value &&
+	typeof value.size === 'number' &&
+	value.size > 0
+
 const safeFilePart = (value: string): string =>
 	value.replace(INVALID_FILE_CHARACTERS, ' ').replace(WHITESPACE, ' ').trim().slice(0, 72) ||
 	'Unknown'
@@ -195,7 +202,7 @@ export const getDiscoveryTrackStates = async (
 				(e) => e.playlistId !== FAVORITE_PLAYLIST_ID,
 			).length
 			// A missing file is metadata-only, not an offline download.
-			const isDownloaded = saved.file instanceof Blob && saved.file.size > 0
+			const isDownloaded = hasNonEmptyAudioBlob(saved.file)
 			states.set(videoId, {
 				trackId: saved.id,
 				isDownloaded,

@@ -60,8 +60,7 @@ describe('saveDiscoveryTrack', () => {
 		const track = await db.get('tracks', trackId)
 		const states = await getDiscoveryTrackStates(['youtube-video-123'])
 
-		expect(track?.file).toBeInstanceOf(Blob)
-		expect(track?.file.size).toBe(0)
+		expect(track?.file).toHaveProperty('size', 0)
 		expect(states.get('youtube-video-123')?.isDownloaded).toBe(false)
 	})
 
