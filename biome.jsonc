@@ -29,7 +29,7 @@
 		}
 	},
 	"files": {
-		"includes": ["**", "!**/.generated", "!static/supported-browser-check.js"]
+		"includes": ["**", "!**/.generated", "!static/supported-browser-check.js", "!static/youtube-player.html"]
 	},
 	"formatter": {
 		"enabled": true,
