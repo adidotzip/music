@@ -221,6 +221,10 @@
 			if (!forceRefresh) {
 				loading = false
 				loadingTrending = false
+				// Cached results still need background metadata enrichment. Returning
+				// early here used to make incomplete cached tracks stay incomplete
+				// forever unless the user manually refreshed Discovery.
+				void enrichIncompleteSongs(cached, current)
 				return
 			}
 		} else {
