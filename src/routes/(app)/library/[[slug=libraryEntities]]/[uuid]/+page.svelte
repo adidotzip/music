@@ -64,14 +64,14 @@
 			)
 			if (result.failed > 0) {
 				snackbar({
-					id: \`youtube-playlist-download-\${item.id}\`,
-					message: \`Downloaded \${result.downloaded} tracks. \${result.failed} failed.\`,
+					id: `youtube-playlist-download-${item.id}`,
+					message: `Downloaded ${result.downloaded} tracks. ${result.failed} failed.`,
 				})
 			} else {
 				snackbar({
-					id: \`youtube-playlist-download-\${item.id}\`,
+					id: `youtube-playlist-download-${item.id}`,
 					message: result.downloaded > 0
-						? \`Downloaded \${result.downloaded} tracks for offline play.\`
+						? `Downloaded ${result.downloaded} tracks for offline play.`
 						: 'All playlist tracks are already available offline.',
 				})
 			}
@@ -105,7 +105,7 @@
 
 	const isWideLayout = new MediaQuery('(min-width: 1154px)')
 
-	// Only used on playlist views, where a row's \`entryId\` is the \`PlaylistEntry\` id.
+	// Only used on playlist views, where a row's `entryId` is the `PlaylistEntry` id.
 	const playlistTrackMenuItems = (_track: TrackData, { entryId }: TrackRowLocator) => {
 		if (isFavoritesView) {
 			return []
@@ -183,7 +183,7 @@
 		name: formatNameOrUnknown(item.name),
 	})
 
-	// Playlists key rows by \`PlaylistEntry.id\`, exact under duplicate tracks; every
+	// Playlists key rows by `PlaylistEntry.id`, exact under duplicate tracks; every
 	// other view has one row per track, so the track id stands in. Branching here
 	// rather than per row, since only a refetch can change the shape.
 	const rows = $derived.by((): TrackRows => {
@@ -277,7 +277,7 @@
 					>
 						<Icon type="download" />
 						{downloadingPlaylist
-							? \`Downloading \${playlistDownloadProgress.completed}/\${playlistDownloadProgress.total}\`
+							? `Downloading ${playlistDownloadProgress.completed}/${playlistDownloadProgress.total}`
 							: 'Download playlist'}
 					</Button>
 				{/if}
