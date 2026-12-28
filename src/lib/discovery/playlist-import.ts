@@ -1,6 +1,10 @@
 import { getInnerTubePlaylist } from '#lib/discovery/innertube.ts'
 import { saveDiscoveryTrack } from '#lib/discovery/save-track.ts'
-import { dbCreatePlaylist, dbBatchModifyPlaylistsSelection } from '#lib/library/playlists-actions.ts'
+import {
+	dbBatchModifyPlaylistsSelection,
+	dbCreatePlaylist,
+	dbRemovePlaylist,
+} from '#lib/library/playlists-actions.ts'
 
 const parsePlaylistId = (input: string): string => {
 	const value = input.trim()
@@ -60,7 +64,7 @@ export const importYouTubeMusicPlaylist = async (
 ): Promise<ImportedYouTubePlaylist> => {
 	const sourcePlaylistId = parsePlaylistId(input)
 	const source = await getInnerTubePlaylist(sourcePlaylistId)
-	const uniqueTracks = [...new Map(source.tracks.map((track) => [track.videoId, track])).values()]
+	const uniqueTracks = [...new Map(source.tracks.map((track) => [track.videoId, track] as const)).values()]
 
 	if (uniqueTracks.length === 0) {
 		throw new Error('No tracks were found in that YouTube Music playlist.')
@@ -103,7 +107,6 @@ export const importYouTubeMusicPlaylist = async (
 		})
 	} catch (error) {
 		// Do not leave an empty playlist behind if IndexedDB rejects the entries.
-		const { dbRemovePlaylist } = await import('#lib/library/playlists-actions.ts')
 		await dbRemovePlaylist(playlistId).catch(() => {})
 		throw error
 	}
