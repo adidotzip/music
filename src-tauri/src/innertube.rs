@@ -677,23 +677,48 @@ fn playlist_header(response: &Value) -> Option<&Value> {
     None
 }
 
+fn playlist_shelves(response: &Value) -> Vec<&Value> {
+    let mut shelves = Vec::new();
+    walk(response, "musicPlaylistShelfRenderer", &mut shelves);
+    if shelves.is_empty() {
+        walk(response, "musicShelfRenderer", &mut shelves);
+    }
+    shelves
+}
+
 fn playlist_continuation(response: &Value) -> Option<String> {
-    let mut commands = Vec::new();
-    walk(response, "continuationCommand", &mut commands);
-    commands.iter().find_map(|command| {
-        command.get("token").and_then(Value::as_str).map(str::to_string)
-    }).or_else(|| {
+    let shelves = playlist_shelves(response);
+    let sources: Vec<&Value> = if shelves.is_empty() {
+        vec![response]
+    } else {
+        shelves
+    };
+
+    for source in sources {
+        let mut commands = Vec::new();
+        walk(source, "continuationCommand", &mut commands);
+        if let Some(token) = commands.iter().find_map(|command| {
+            command.get("token").and_then(Value::as_str).map(str::to_string)
+        }) {
+            return Some(token);
+        }
+
         let mut next_data = Vec::new();
-        walk(response, "nextContinuationData", &mut next_data);
-        next_data.iter().find_map(|data| {
+        walk(source, "nextContinuationData", &mut next_data);
+        if let Some(token) = next_data.iter().find_map(|data| {
             data.get("continuation").and_then(Value::as_str).map(str::to_string)
-        })
-    })
+        }) {
+            return Some(token);
+        }
+    }
+    None
 }
 
 fn parse_playlist_tracks(response: &Value) -> Vec<MusicItem> {
     let mut renderers = Vec::new();
-    walk(response, "musicResponsiveListItemRenderer", &mut renderers);
+    for shelf in playlist_shelves(response) {
+        walk(shelf, "musicResponsiveListItemRenderer", &mut renderers);
+    }
     let mut seen = std::collections::HashSet::new();
     renderers.into_iter()
         .filter_map(parse_item)
@@ -818,12 +843,16 @@ mod tests {
                 }
             },
             "contents": [{
-                "musicResponsiveListItemRenderer": {
+                "musicPlaylistShelfRenderer": {
+                    "contents": [{
+                        "musicResponsiveListItemRenderer": {
                     "flexColumns": [
                         {"musicResponsiveListItemFlexColumnRenderer": {"text": {"runs": [{"text": "Track One"}]}}},
                         {"musicResponsiveListItemFlexColumnRenderer": {"text": {"runs": [{"text": "Artist One"}, {"text": " • "}, {"text": "Album One"}]}}}
                     ],
                     "playlistItemData": {"videoId": "video-123"}
+                        }
+                    }]
                 }
             }]
         });
