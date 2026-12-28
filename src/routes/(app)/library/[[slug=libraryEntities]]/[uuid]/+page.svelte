@@ -14,6 +14,7 @@
 		trackIdRows,
 	} from '#lib/components/tracks/track-rows.svelte.ts'
 	import type { TrackRowLocator } from '#lib/components/tracks/use-track-menu-items.ts'
+	import { downloadYouTubeMusicPlaylistOffline } from '#lib/discovery/playlist-import.ts'
 	import { initPageQueries } from '#lib/db/query/page-query.svelte.ts'
 	import {
 		createManagedArtwork,
@@ -35,6 +36,9 @@
 	const dialogs = useDialogsStore()
 	const player = usePlayer()
 
+	let downloadingPlaylist = $state(false)
+	let playlistDownloadProgress = $state({ completed: 0, total: 0 })
+
 	initPageQueries(() => data)
 
 	const item = $derived(data.itemQuery.value)
@@ -42,6 +46,41 @@
 	const slug = $derived(data.slug)
 
 	const isFavoritesView = $derived(slug === 'playlists' && item.id === FAVORITE_PLAYLIST_ID)
+	const isYouTubeMusicPlaylist = $derived(
+		slug === 'playlists' &&
+			(item as Playlist).description.includes('Imported from YouTube Music'),
+	)
+
+	const downloadPlaylistOffline = async () => {
+		if (downloadingPlaylist || !isYouTubeMusicPlaylist) return
+		downloadingPlaylist = true
+		playlistDownloadProgress = { completed: 0, total: rows.count }
+		try {
+			const result = await downloadYouTubeMusicPlaylistOffline(
+				item.id,
+				(completed, total) => {
+					playlistDownloadProgress = { completed, total }
+				},
+			)
+			if (result.failed > 0) {
+				snackbar({
+					id: \`youtube-playlist-download-\${item.id}\`,
+					message: \`Downloaded \${result.downloaded} tracks. \${result.failed} failed.\`,
+				})
+			} else {
+				snackbar({
+					id: \`youtube-playlist-download-\${item.id}\`,
+					message: result.downloaded > 0
+						? \`Downloaded \${result.downloaded} tracks for offline play.\`
+						: 'All playlist tracks are already available offline.',
+				})
+			}
+		} catch (error) {
+			snackbar.unexpectedError(error)
+		} finally {
+			downloadingPlaylist = false
+		}
+	}
 
 	const getFallbackArtwork = () => {
 		if (slug === 'playlists') {
@@ -66,7 +105,7 @@
 
 	const isWideLayout = new MediaQuery('(min-width: 1154px)')
 
-	// Only used on playlist views, where a row's `entryId` is the `PlaylistEntry` id.
+	// Only used on playlist views, where a row's \`entryId\` is the \`PlaylistEntry\` id.
 	const playlistTrackMenuItems = (_track: TrackData, { entryId }: TrackRowLocator) => {
 		if (isFavoritesView) {
 			return []
@@ -144,7 +183,7 @@
 		name: formatNameOrUnknown(item.name),
 	})
 
-	// Playlists key rows by `PlaylistEntry.id`, exact under duplicate tracks; every
+	// Playlists key rows by \`PlaylistEntry.id\`, exact under duplicate tracks; every
 	// other view has one row per track, so the track id stands in. Branching here
 	// rather than per row, since only a refetch can change the shape.
 	const rows = $derived.by((): TrackRows => {
@@ -188,7 +227,7 @@
 			<Artwork
 				src={artworkSrc()}
 				fallbackIcon="playlist"
-				class="mx-auto h-49 shrink-0 rounded-2xl @2xl:mx-0"
+				class="mx-auto h-49 shrink-0 rounded-2xl"
 			/>
 		{/if}
 
@@ -230,6 +269,18 @@
 					<Icon type="shuffle" />
 					{m.shuffle()}
 				</Button>
+				{#if isYouTubeMusicPlaylist}
+					<Button
+						kind="outlined"
+						disabled={downloadingPlaylist || rows.count === 0}
+						onclick={downloadPlaylistOffline}
+					>
+						<Icon type="download" />
+						{downloadingPlaylist
+							? \`Downloading \${playlistDownloadProgress.completed}/\${playlistDownloadProgress.total}\`
+							: 'Download playlist'}
+					</Button>
+				{/if}
 				{#if menuItems}
 					<MenuButton tooltip={m.more()} menuItems={() => menuItems} />
 				{/if}
