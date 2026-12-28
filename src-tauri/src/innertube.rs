@@ -680,9 +680,6 @@ fn playlist_header(response: &Value) -> Option<&Value> {
 fn playlist_shelves(response: &Value) -> Vec<&Value> {
     let mut shelves = Vec::new();
     walk(response, "musicPlaylistShelfRenderer", &mut shelves);
-    if shelves.is_empty() {
-        walk(response, "musicShelfRenderer", &mut shelves);
-    }
     shelves
 }
 
