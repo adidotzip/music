@@ -1,5 +1,9 @@
+import { getDatabase } from '#lib/db/database.ts'
+import { discoveryDownloads } from '#lib/discovery/download-manager.svelte.ts'
+import { getCachedSongMetadata, cacheSongMetadata, mapInnerTubeSong, type DiscoverySong } from '#lib/discovery/metadata-cache.ts'
 import { getInnerTubePlaylist } from '#lib/discovery/innertube.ts'
 import { saveDiscoveryTrack } from '#lib/discovery/save-track.ts'
+import { UNKNOWN_ITEM } from '#lib/library/types.ts'
 import {
 	dbBatchModifyPlaylistsSelection,
 	dbCreatePlaylist,
@@ -70,6 +74,10 @@ export const importYouTubeMusicPlaylist = async (
 		throw new Error('No tracks were found in that YouTube Music playlist.')
 	}
 
+	// Keep the richer Discovery metadata (release date, genre, artwork and
+	// matching IDs) alongside the normal library fields for later offline saves.
+	cacheSongMetadata(uniqueTracks.map(mapInnerTubeSong))
+
 	const trackIds: number[] = []
 	const batchSize = 8
 
@@ -84,6 +92,7 @@ export const importYouTubeMusicPlaylist = async (
 					artist: track.artist,
 					album: track.album,
 					year: track.year,
+					genre: track.genre,
 					duration: durationInSeconds(track.duration),
 					artwork: track.thumbnail.startsWith('https://') ? track.thumbnail : undefined,
 					audioData: '',
@@ -97,7 +106,10 @@ export const importYouTubeMusicPlaylist = async (
 
 	const playlistId = await dbCreatePlaylist(
 		source.title || 'YouTube Music Playlist',
-		source.description || 'Imported from YouTube Music',
+		[
+			'Imported from YouTube Music',
+			source.description,
+		].filter(Boolean).join('\n\n'),
 	)
 	try {
 		await dbBatchModifyPlaylistsSelection({
@@ -116,4 +128,91 @@ export const importYouTubeMusicPlaylist = async (
 		name: source.title || 'YouTube Music Playlist',
 		importedCount: trackIds.length,
 	}
+}
+
+export interface PlaylistOfflineDownloadResult {
+	total: number
+	downloaded: number
+	alreadyDownloaded: number
+	failed: number
+}
+
+const toDiscoverySong = (track: {
+	uuid: string
+	name: string
+	artists: string[]
+	album: string
+	duration: number
+	year: string
+	genre: string[]
+	artworkUrl?: string
+}): DiscoverySong | undefined => {
+	const prefix = 'discovery:youtube:'
+	if (!track.uuid.startsWith(prefix)) return undefined
+	const videoId = track.uuid.slice(prefix.length)
+	const cached = getCachedSongMetadata(videoId)
+	if (cached) return cached
+
+	return {
+		trackId: videoId,
+		videoId,
+		title: track.name,
+		artist: track.artists.filter(Boolean).join(', ') || 'Unknown artist',
+		album: track.album === UNKNOWN_ITEM ? 'Single' : track.album,
+		artwork: track.artworkUrl || '',
+		duration: track.duration,
+		year: track.year === UNKNOWN_ITEM ? undefined : track.year,
+		genre: track.genre.filter(Boolean).join(', ') || undefined,
+		isExplicit: false,
+	}
+}
+
+/**
+ * Explicitly downloads the audio for the YouTube tracks in one imported
+ * playlist. The import itself remains metadata-only.
+ */
+export const downloadYouTubeMusicPlaylistOffline = async (
+	playlistId: number,
+	onProgress?: (completed: number, total: number) => void,
+): Promise<PlaylistOfflineDownloadResult> => {
+	const db = await getDatabase()
+	const entries = await db.getAllFromIndex('playlistEntries', 'playlistId', playlistId)
+	const tracks = await Promise.all(entries.map((entry) => db.get('tracks', entry.trackId)))
+	const songs = tracks
+		.filter((track): track is NonNullable<typeof track> => Boolean(track))
+		.map(toDiscoverySong)
+		.filter((song): song is DiscoverySong => Boolean(song))
+
+	if (songs.length === 0) {
+		throw new Error('This playlist has no downloadable YouTube Music tracks.')
+	}
+
+	let nextIndex = 0
+	let completed = 0
+	let downloaded = 0
+	let alreadyDownloaded = 0
+	let failed = 0
+	onProgress?.(0, songs.length)
+
+	const worker = async () => {
+		while (true) {
+			const index = nextIndex++
+			if (index >= songs.length) return
+			try {
+				const result = await discoveryDownloads.ensureTrackInLibrary(songs[index])
+				if (result.alreadyDownloaded) alreadyDownloaded += 1
+				else downloaded += 1
+			} catch {
+				failed += 1
+			} finally {
+				completed += 1
+				onProgress?.(completed, songs.length)
+			}
+		}
+	}
+
+	// Keep downloads deliberately bounded to avoid saturating the app/network.
+	await Promise.all(Array.from({ length: Math.min(2, songs.length) }, () => worker()))
+
+	return { total: songs.length, downloaded, alreadyDownloaded, failed }
 }
