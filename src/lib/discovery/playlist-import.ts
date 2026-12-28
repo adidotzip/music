@@ -6,7 +6,7 @@ import {
 	dbRemovePlaylist,
 } from '#lib/library/playlists-actions.ts'
 
-const parsePlaylistId = (input: string): string => {
+export const parseYouTubeMusicPlaylistId = (input: string): string => {
 	const value = input.trim()
 	let playlistId = value
 
@@ -62,7 +62,7 @@ export interface ImportedYouTubePlaylist {
 export const importYouTubeMusicPlaylist = async (
 	input: string,
 ): Promise<ImportedYouTubePlaylist> => {
-	const sourcePlaylistId = parsePlaylistId(input)
+	const sourcePlaylistId = parseYouTubeMusicPlaylistId(input)
 	const source = await getInnerTubePlaylist(sourcePlaylistId)
 	const uniqueTracks = [...new Map(source.tracks.map((track) => [track.videoId, track] as const)).values()]
 
