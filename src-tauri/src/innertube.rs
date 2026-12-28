@@ -498,32 +498,66 @@ async fn enrich_with_itunes(query: &str, items: &mut [MusicItem]) {
 }
 
 pub async fn resolve_item_metadata(video_id: &str, title_hint: Option<&str>, artist_hint: Option<&str>) -> Result<MusicItem, String> {
-    let info = player(video_id).await?;
-    let title = if !info.title.is_empty() {
-        info.title
+    // Resolve the requested video against YouTube Music first. A title/artist
+    // search may return several remixes or covers, so only accept the exact ID.
+    let search_term = format!(
+        "{} {}",
+        title_hint.unwrap_or_default().trim(),
+        artist_hint.unwrap_or_default().trim()
+    ).trim().to_string();
+    let mut item = if !search_term.is_empty() {
+        search(&search_term).await?
+            .into_iter()
+            .find(|candidate| candidate.video_id == video_id)
+            .unwrap_or_else(|| MusicItem {
+                video_id: video_id.to_string(),
+                title: title_hint.unwrap_or("Unknown title").to_string(),
+                artist: artist_hint.unwrap_or("Unknown artist").to_string(),
+                album: "Single".to_string(),
+                duration: String::new(),
+                thumbnail: String::new(),
+                browse_id: None,
+                year: None,
+                release_date: None,
+                genre: None,
+                itunes_track_id: None,
+                is_explicit: false,
+            })
     } else {
-        title_hint.unwrap_or("Unknown title").to_string()
+        MusicItem {
+            video_id: video_id.to_string(),
+            title: title_hint.unwrap_or("Unknown title").to_string(),
+            artist: artist_hint.unwrap_or("Unknown artist").to_string(),
+            album: "Single".to_string(),
+            duration: String::new(),
+            thumbnail: String::new(),
+            browse_id: None,
+            year: None,
+            release_date: None,
+            genre: None,
+            itunes_track_id: None,
+            is_explicit: false,
+        }
     };
-    let artist = artist_hint.unwrap_or("Unknown artist").to_string();
-    let duration = if info.duration_seconds > 0 {
-        format!("{}:{:02}", info.duration_seconds / 60, info.duration_seconds % 60)
-    } else {
-        String::new()
-    };
-    let mut item = MusicItem {
-        video_id: video_id.to_string(),
-        title,
-        artist,
-        album: "Single".to_string(),
-        duration,
-        thumbnail: format!("https://i.ytimg.com/vi/{video_id}/hqdefault.jpg"),
-        browse_id: None,
-        year: None,
-        release_date: None,
-        genre: None,
-        itunes_track_id: None,
-        is_explicit: false,
-    };
+
+    // The player endpoint is a secondary YTM source for authoritative title
+    // and duration, and does not replace valid song/album metadata from search.
+    if let Ok(info) = player(video_id).await {
+        if !info.title.trim().is_empty()
+            && (item.title == "Unknown title" || item.title.trim().is_empty())
+        {
+            item.title = info.title;
+        }
+        if info.duration_seconds > 0 && parse_duration_seconds(&item.duration).unwrap_or(0) == 0 {
+            item.duration = format!("{}:{:02}", info.duration_seconds / 60, info.duration_seconds % 60);
+        }
+    }
+
+    if item.thumbnail.is_empty() {
+        item.thumbnail = format!("https://i.ytimg.com/vi/{video_id}/hqdefault.jpg");
+    }
+
+    // iTunes is only a final fallback for fields still missing from YTM.
     let term = format!("{} {}", strip_brackets(&item.title).trim(), item.artist);
     let results = query_itunes(&term, 5).await;
     if let Some(matched) = results.iter().find(|r| itunes_result_matches(&item, r)) {
