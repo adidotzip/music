@@ -113,7 +113,7 @@ describe('YouTube Music playlist import', () => {
 		expect(mapInnerTubeSong).toHaveBeenCalledTimes(2)
 		expect(dbCreatePlaylist).toHaveBeenCalledWith(
 			'Road Trip',
-			'Imported from YouTube Music\\n\\nSongs for the drive',
+			'Imported from YouTube Music\n\nSongs for the drive',
 		)
 		expect(dbBatchModifyPlaylistsSelection).toHaveBeenCalledWith({
 			trackIds: [101, 102],
