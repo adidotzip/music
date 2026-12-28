@@ -61,7 +61,7 @@
 			required
 		/>
 		<p class="text-body-sm text-onSurfaceVariant">
-			Only playlist details and song metadata are imported. Songs are not downloaded or saved offline.
+			Tracks are added to your Library with their metadata and can be streamed online. Audio is only saved offline when you choose Download playlist.
 		</p>
 		{#if busy}
 			<p class="text-body-sm text-onSurfaceVariant">Importing playlist metadata…</p>
