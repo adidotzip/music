@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { getInnerTubePlaylist } from '#lib/discovery/innertube.ts'
 import { saveDiscoveryTrack } from '#lib/discovery/save-track.ts'
+import { cacheSongMetadata, mapInnerTubeSong } from '#lib/discovery/metadata-cache.ts'
 import {
 	dbBatchModifyPlaylistsSelection,
 	dbCreatePlaylist,
@@ -16,6 +17,12 @@ vi.mock('#lib/discovery/innertube.ts', () => ({
 
 vi.mock('#lib/discovery/save-track.ts', () => ({
 	saveDiscoveryTrack: vi.fn(),
+}))
+
+vi.mock('#lib/discovery/metadata-cache.ts', () => ({
+	cacheSongMetadata: vi.fn(),
+	mapInnerTubeSong: vi.fn((song: { videoId: string }) => ({ videoId: song.videoId })),
+	getCachedSongMetadata: vi.fn(),
 }))
 
 vi.mock('#lib/library/playlists-actions.ts', () => ({
@@ -102,7 +109,12 @@ describe('YouTube Music playlist import', () => {
 				duration: 242,
 			}),
 		)
-		expect(dbCreatePlaylist).toHaveBeenCalledWith('Road Trip', 'Songs for the drive')
+		expect(cacheSongMetadata).toHaveBeenCalledTimes(1)
+		expect(mapInnerTubeSong).toHaveBeenCalledTimes(2)
+		expect(dbCreatePlaylist).toHaveBeenCalledWith(
+			'Road Trip',
+			'Imported from YouTube Music\\n\\nSongs for the drive',
+		)
 		expect(dbBatchModifyPlaylistsSelection).toHaveBeenCalledWith({
 			trackIds: [101, 102],
 			playlistsIdsAddTo: [23],
