@@ -82,17 +82,6 @@
 		}
 	}
 
-	const getFallbackArtwork = () => {
-		if (slug === 'playlists') {
-			return 'playlist'
-		}
-
-		if (slug === 'albums') {
-			return 'album'
-		}
-
-		return 'person'
-	}
 
 	const artworkSrc = createManagedArtwork(() => {
 		if (slug !== 'playlists') {
