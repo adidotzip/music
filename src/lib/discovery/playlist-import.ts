@@ -198,8 +198,10 @@ export const downloadYouTubeMusicPlaylistOffline = async (
 		while (true) {
 			const index = nextIndex++
 			if (index >= songs.length) return
+			const song = songs[index]
+			if (!song) continue
 			try {
-				const result = await discoveryDownloads.ensureTrackInLibrary(songs[index])
+				const result = await discoveryDownloads.ensureTrackInLibrary(song)
 				if (result.alreadyDownloaded) alreadyDownloaded += 1
 				else downloaded += 1
 			} catch {
