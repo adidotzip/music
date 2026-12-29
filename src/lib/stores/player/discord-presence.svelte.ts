@@ -24,11 +24,11 @@ const POSITION_REFRESH_INTERVAL_SECONDS = 15
 
 const isSafeArtworkUrl = (value: string | undefined): value is string => {
 	if (!value) {
-		return false;
+		return false
 	}
 
 	try {
-		const url = new URL(value);
+		const url = new URL(value)
 		return (
 			url.protocol === 'https:' &&
 			Boolean(url.hostname) &&
@@ -37,9 +37,9 @@ const isSafeArtworkUrl = (value: string | undefined): value is string => {
 			url.hostname !== 'localhost' &&
 			url.hostname !== '127.0.0.1' &&
 			url.hostname !== '[::1]'
-		);
+		)
 	} catch {
-		return false;
+		return false
 	}
 }
 
