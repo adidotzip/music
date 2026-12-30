@@ -159,6 +159,7 @@ describe('system Now Playing', () => {
 
 	it('leaves streamed songs to the session of their frame', () => {
 		const player = start(true)
+		player.output = 'stream'
 		player.activeTrack = { ...localTrack, id: 2, youtubeVideoId: 'dQw4w9WgXcQ' }
 		flushSync()
 
@@ -170,7 +171,8 @@ describe('system Now Playing', () => {
 			'2',
 		)
 
-		player.activeTrack = localTrack
+		// The equalizer moved the song into the page.
+		player.output = 'element'
 		flushSync()
 		expect(webSession.metadata).toMatchObject({ title: 'Offline song' })
 	})

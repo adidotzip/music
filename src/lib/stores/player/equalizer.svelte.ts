@@ -1,5 +1,7 @@
-import type { AudioGraph } from '#lib/audio/audio-graph.svelte.ts'
+import { EQ_BANDS, EQ_MAX_GAIN, EQ_MIN_GAIN } from '#lib/audio/eq-bands.ts'
+import { createEqualizerSettings, type EqualizerSettings } from '#lib/audio/equalizer-chain.ts'
 import { persist } from '#lib/helpers/persist.svelte.ts'
+import { clamp } from '#lib/helpers/utils/clamp.ts'
 
 export type BuiltinEqPresetKey =
 	| 'flat'
@@ -24,49 +26,42 @@ const EQ_PRESET_GAINS: Record<BuiltinEqPresetKey, readonly number[]> = {
 	acoustic: [2, 1, 0, 1, 2, 2, 1, 2, 2, 1],
 }
 
-/**
- * Manages the EQ band gain values and syncs them to AudioGraph's filter nodes.
- */
-export class EqualizerStore {
-	readonly #graph: AudioGraph
+const isValidGain = (gain: unknown): boolean =>
+	typeof gain === 'number' && gain >= EQ_MIN_GAIN && gain <= EQ_MAX_GAIN
 
+/** Holds what the listener chose. The player hands `settings` to whatever makes the sound. */
+export class EqualizerStore {
 	enabled: boolean = $state(false)
-	bands: number[] = $state([...EQ_PRESET_GAINS.flat])
+	/** Replaced as a whole, because changes within it would not be persisted. */
+	bands: readonly number[] = $state.raw(EQ_PRESET_GAINS.flat)
 	selectedPreset: BuiltinEqPresetKey | null = $state('flat')
 
-	constructor(graph: AudioGraph) {
-		this.#graph = graph
+	/** Nothing while the equalizer is off or flat, playback skips it entirely then. */
+	readonly settings: EqualizerSettings | null = $derived(
+		this.enabled ? createEqualizerSettings(this.bands) : null,
+	)
+
+	constructor() {
 		persist('equalizer', this, ['enabled', 'bands', 'selectedPreset'])
 
-		this.#setupFiltersEffect()
-	}
+		if (this.bands.length !== EQ_BANDS.length || !this.bands.every(isValidGain)) {
+			this.reset()
+		}
 
-	#setupFiltersEffect(): void {
-		$effect(() => {
-			if (!this.#graph.initialized) {
-				return
-			}
-
-			const enabled = this.enabled
-			const bands = this.bands
-			const filters = this.#graph.filters
-
-			invariant(filters.length === bands.length)
-
-			for (const [i, filter] of filters.entries()) {
-				const targetGain = enabled ? (bands[i] ?? 0) : 0
-				filter.gain.setTargetAtTime(targetGain, this.#graph.context.currentTime, 0.015)
-			}
-		})
+		// Custom bands have no preset, which reads the same as one that was never stored.
+		const preset = this.selectedPreset && EQ_PRESET_GAINS[this.selectedPreset]
+		if (!preset?.every((gain, index) => gain === this.bands[index])) {
+			this.selectedPreset = null
+		}
 	}
 
 	setBand(index: number, gain: number): void {
-		this.bands[index] = gain
+		this.bands = this.bands.with(index, clamp(gain, EQ_MIN_GAIN, EQ_MAX_GAIN))
 		this.selectedPreset = null
 	}
 
 	applyPreset(name: BuiltinEqPresetKey): void {
-		this.bands = [...EQ_PRESET_GAINS[name]]
+		this.bands = EQ_PRESET_GAINS[name]
 		this.selectedPreset = name
 	}
 

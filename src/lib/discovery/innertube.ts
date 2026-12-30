@@ -175,6 +175,10 @@ export const getYtdlpStatus = (): Promise<YtdlpStatus> => invokeDesktop('ytdlp_s
 export const downloadWithYtdlp = async (options: YtdlpDownloadOptions): Promise<AudioDownload> =>
 	decodeAudioDownload(await invokeDesktop<ArrayBuffer>('ytdlp_download', { options }))
 
+/** The audio of a song for playing it now. Nothing is saved to the Music folder. */
+export const fetchInnerTubeAudio = async (videoId: string): Promise<AudioDownload> =>
+	decodeAudioDownload(await invokeDesktop<ArrayBuffer>('stream_track_bytes', { videoId }))
+
 export const downloadInnerTubeTrack = async (song: {
 	videoId: string
 	title: string

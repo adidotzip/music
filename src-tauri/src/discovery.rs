@@ -12,6 +12,8 @@ use crate::{http, itunes, music_folder, ytdlp};
 
 const TOO_LARGE: &str = "This track is too large to store in the offline library.";
 const RANGE_BYTES: usize = 8 * 1024 * 1024;
+/// The song already plays meanwhile, so an answer that takes longer is of no use.
+const STREAM_TIMEOUT: Duration = Duration::from_secs(60);
 const DOWNLOAD_TIMEOUT: Duration = Duration::from_secs(10 * 60);
 
 #[derive(Deserialize)]
@@ -264,6 +266,43 @@ fn explain_failure(errors: &[String], has_ytdlp: bool) -> String {
     }
     // The first app is the most capable one, so its reason is the most accurate.
     errors.first().cloned().unwrap_or_else(|| "YouTube returned no audio for this track.".to_string())
+}
+
+/// The audio of a song for playing it now, neither tagged nor saved.
+#[tauri::command]
+pub async fn stream_track_bytes(app: tauri::AppHandle, video_id: String) -> Result<Response, String> {
+    let direct = tokio::time::timeout(STREAM_TIMEOUT, fetch_audio(&video_id))
+        .await
+        .unwrap_or_else(|_| Err("The audio request timed out.".to_string()));
+    let error = match direct {
+        Ok((player, audio)) => {
+            let info = AudioInfo {
+                duration_seconds: player.duration_seconds,
+                extension: Some(audio_extension(&player.mime_type).to_string()),
+                mime_type: player.mime_type,
+                saved_path: None,
+                save_error: None,
+            };
+            return encode_audio(&info, &audio).map(Response::new);
+        }
+        Err(error) => error,
+    };
+    if ytdlp::find_binary("yt-dlp").is_none() {
+        return Err(error);
+    }
+    // Slower to start, but it follows changes of YouTube more quickly than the app.
+    let options = ytdlp::YtdlpDownloadOptions {
+        title: video_id.clone(),
+        video_id,
+        artist: String::new(),
+        album: None,
+        year: None,
+        genre: None,
+        artwork_url: None,
+        format: None,
+        save_to_music_dir: Some(false),
+    };
+    ytdlp::download_audio(&app, options).await.map(Response::new)
 }
 
 #[tauri::command]

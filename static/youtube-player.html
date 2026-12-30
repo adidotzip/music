@@ -33,6 +33,7 @@
 				let player
 				let ready = false
 				let metadata
+				let equalizer = null
 
 				if (!(videoId && VIDEO_ID_PATTERN.test(videoId))) {
 					send({ type: 'error', message: 'Invalid YouTube video ID.' })
@@ -109,6 +110,14 @@
 						}
 						return
 					}
+					if (youtube && event.source === youtube && event.data?.adiEqualizerRequest) {
+						youtube.postMessage({ adiEqualizer: equalizer }, '*')
+						return
+					}
+					if (youtube && event.source === youtube && event.data?.adiEqualizerState) {
+						send({ type: 'equalizer-state', equalizer: event.data.adiEqualizerState })
+						return
+					}
 					if (event.source !== window.parent) {
 						return
 					}
@@ -116,6 +125,11 @@
 					if (message.type === 'metadata') {
 						metadata = message.metadata
 						youtube?.postMessage({ adiMetadata: metadata }, '*')
+						return
+					}
+					if (message.type === 'equalizer') {
+						equalizer = message.equalizer ?? null
+						youtube?.postMessage({ adiEqualizer: equalizer }, '*')
 						return
 					}
 					if (!(player && ready)) {

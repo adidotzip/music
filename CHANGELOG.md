@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- The equalizer works for streamed songs. It used to change only what plays from the device. It also makes room for what it boosts instead of distorting loud songs, keeps custom bands after a restart, and leaves the audio alone completely when it is off.
+- Phones have a new navigation with search, home, library and settings. Albums, artists and playlists are switched within the library.
 - The system shows the playing song for local and downloaded music in the desktop app, instead of the title of the open page such as "Discover • Adi Music". Every place that names the current song uses the same details, and files without tags are named after the file.
 - The player no longer closes or flashes an old cover while the details of the next song are read.
 - Lyrics stay readable on bright covers: the background is blurred more and more toward them and darkened as much as the cover needs. Their source is shown below them.

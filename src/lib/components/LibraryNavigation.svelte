@@ -1,5 +1,4 @@
 <script lang="ts">
-	import { NavigationBar, NavigationBarItem } from 'noph-ui'
 	import { resolve } from '$app/paths'
 	import type { LibraryStoreName } from '#lib/db/entities.ts'
 	import { isDesktopApp } from '#lib/platform/desktop.ts'
@@ -12,17 +11,12 @@
 
 	type NavigationSlug = LibraryStoreName | 'discovery'
 
-	type Props = {
+	interface Props {
 		class?: ClassValue
 		activeSlug: NavigationSlug
-	} & (
-		| { variant: 'bottom' }
-		| {
-				variant: 'rail'
-				layoutMode: LayoutMode
-				isWideLayout: boolean
-		  }
-	)
+		layoutMode: LayoutMode
+		isWideLayout: boolean
+	}
 
 	interface NavItem {
 		slug: NavigationSlug
@@ -78,31 +72,7 @@
 	{/each}
 {/snippet}
 
-{#if props.variant === 'bottom'}
-	{#if isHandHeldDevice}
-		<div
-			class={[
-				'pointer-events-auto mx-auto w-fit max-w-[calc(100vw-2rem)] rounded-full border border-outlineVariant/35 bg-surfaceContainer/95 p-1.5 shadow-lg backdrop-blur-2xl sm:hidden active-view-regular:view-name-[bottom-bar]',
-				props.class,
-			]}
-			style="--np-navigation-bar-container-color: transparent; --np-navigation-bar-item-active-indicator-color: var(--color-secondaryContainer); --np-navigation-bar-item-font-weight: 500; --np-navigation-bar-item-selected-font-weight: 600;"
-		>
-			<NavigationBar arrangement="centered" aria-label={m.libraryNavigation()}>
-				{#each navItems as item (item.slug)}
-					<NavigationBarItem
-						label={item.title}
-						href={getHref(item.slug)}
-						selected={item.slug === props.activeSlug}
-					>
-						{#snippet icon()}
-							<Icon type={item.icon} />
-						{/snippet}
-					</NavigationBarItem>
-				{/each}
-			</NavigationBar>
-		</div>
-	{/if}
-{:else if props.layoutMode !== 'details'}
+{#if props.layoutMode !== 'details'}
 	<div
 		class={[
 			'desktop-sidebar fixed top-(--safe-area-inset-top) z-1 mt-20 h-max w-max flex-col items-center gap-2 [@media(max-height:500px)]:mt-2',

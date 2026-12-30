@@ -1,4 +1,5 @@
 import { AudioGraph } from '#lib/audio/audio-graph.svelte.ts'
+import { canEqualizeStreams } from '#lib/audio/engine-youtube.svelte.ts'
 import {
 	PlaybackController,
 	type PlaybackOutput,
@@ -8,6 +9,7 @@ import type { PlayHistorySnapshot } from '#lib/db/entities.ts'
 import { onDatabaseChange } from '#lib/db/events.ts'
 import { getDiscoveryTrackStates } from '#lib/discovery/save-track.ts'
 import { type DiscoverySong, songFromTrack } from '#lib/discovery/song.ts'
+import { getStreamAudio } from '#lib/discovery/stream-audio.ts'
 import { persist } from '#lib/helpers/persist.svelte.ts'
 import { clamp } from '#lib/helpers/utils/clamp.ts'
 import { debounce } from '#lib/helpers/utils/debounce.ts'
@@ -87,7 +89,7 @@ export class PlayerStore {
 	readonly queue: QueueView = this.#queue
 	readonly #history = new PlayHistoryTracker()
 	readonly #ms = new MediaSessionController(this)
-	readonly equalizer = new EqualizerStore(this.#graph)
+	readonly equalizer = new EqualizerStore()
 
 	/** Mobile iOS does not allow changing volume */
 	readonly canChangeVolume = !(isMobile() && isSafari())
@@ -106,6 +108,7 @@ export class PlayerStore {
 	#listRequest = 0
 	/** Songs in a row that failed to stream. */
 	#failedStreams = 0
+	#prefetchedTrackId: number | null = null
 
 	lastTrackId = $state<number | null>(null)
 
@@ -265,6 +268,7 @@ export class PlayerStore {
 		this.#setupPreloadEffect()
 		this.#setupUpNextEffect()
 		this.#setupVolumeEffect()
+		this.#setupEqualizerEffect()
 		this.#setupPlaybackRateEffect()
 		this.#setupPlayHistoryUpdateEffect()
 		this.#discordPresence = new DiscordPresenceController(this)
@@ -337,7 +341,12 @@ export class PlayerStore {
 				// the embedded YouTube player is.
 				// Streaming is a feature of the desktop app, the website plays local files only.
 				return isDesktopApp() && navigator.onLine
-					? { status: 'youtube', videoId, duration: track.duration }
+					? {
+							status: 'youtube',
+							videoId,
+							duration: track.duration,
+							loadAudio: () => getStreamAudio(videoId),
+						}
 					: { status: 'error' }
 			}
 
@@ -359,6 +368,7 @@ export class PlayerStore {
 			trackLoader,
 			onTrackEnded: this.#handleTrackEnded,
 			onError: this.#handleError,
+			onEqualizerUnavailable: this.#handleEqualizerUnavailable,
 			isGaplessEnabled: () => this.gaplessPlaybackEnabled,
 		})
 	}
@@ -379,6 +389,21 @@ export class PlayerStore {
 				this.#controller.setVolume(muted ? 0 : volume * 100)
 			})
 		})
+	}
+
+	#setupEqualizerEffect(): void {
+		$effect(() => {
+			const { settings } = this.equalizer
+
+			untrack(() => {
+				this.#graph.setEqualizer(settings)
+				this.#controller.setEqualizer(settings)
+			})
+		})
+	}
+
+	#handleEqualizerUnavailable = (): void => {
+		snackbar({ id: 'equalizer-unavailable', message: m.equalizerUnavailable() })
 	}
 
 	#setupPlaybackRateEffect(): void {
@@ -414,9 +439,30 @@ export class PlayerStore {
 					this.#controller.abortNext()
 				} else {
 					void this.#controller.preloadNext(upNext)
+					void this.#prefetchStreamAudio(upNext)
 				}
 			})
 		})
+	}
+
+	/** Without it, the equalizer would set in only once the audio of the next song arrived. */
+	async #prefetchStreamAudio(trackId: number): Promise<void> {
+		const isNeeded = this.equalizer.settings !== null && !canEqualizeStreams()
+		if (!isNeeded || this.#prefetchedTrackId === trackId) {
+			return
+		}
+
+		this.#prefetchedTrackId = trackId
+		try {
+			const track =
+				this.#externalTracks.get(trackId) ?? (await getLibraryValue('tracks', trackId))
+			const videoId = track && getYouTubeVideoId(track)
+			if (videoId && !hasStoredAudio(track) && isDesktopApp() && navigator.onLine) {
+				await getStreamAudio(videoId)
+			}
+		} catch (error) {
+			console.warn('Failed to fetch the next song for the equalizer', error)
+		}
 	}
 
 	/** Reads the next track early, so that its details appear together with its audio. */

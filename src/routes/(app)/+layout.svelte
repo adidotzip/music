@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { browser } from '$app/env'
+	import { resolve } from '$app/paths'
 	import { navigating, page } from '$app/state'
 	import Button from '#lib/components/Button.svelte'
 	import {
@@ -9,13 +10,15 @@
 	import { DialogsStore } from '#lib/components/global-dialogs/store.svelte.ts'
 	import { setDialogsStoreContext } from '#lib/components/global-dialogs/use-store.ts'
 	import Icon from '#lib/components/icon/Icon.svelte'
-	import LibraryNavigation from '#lib/components/LibraryNavigation.svelte'
+	import MobileNavigation from '#lib/components/MobileNavigation.svelte'
 	import MenuRenderer, { setupGlobalMenu } from '#lib/components/menu/MenuRenderer.svelte'
+	import { getMobileDestination, SEARCH_HASH } from '#lib/components/mobile-destination.ts'
 	import PlayerOverlay from '#lib/components/PlayerOverlay.svelte'
 	import Seo from '#lib/components/Seo.svelte'
 	import SnackbarRenderer from '#lib/components/snackbar/SnackbarRenderer.svelte'
 	import { onViewTransitionPrepare } from '#lib/components/view-transitions.svelte.ts'
 	import WelcomeScreen from '#lib/components/WelcomeScreen.svelte'
+	import type { LibraryStoreName } from '#lib/db/entities.ts'
 	import { isSpaceKeyTarget } from '#lib/helpers/input.ts'
 	import { isMobile } from '#lib/platform/ua.ts'
 	import { PlayerStore } from '#lib/stores/player/player.svelte.ts'
@@ -53,18 +56,33 @@
 	let footerHeight = $state(0)
 	const isHandHeldDevice = isMobile()
 
-	const isBottomNavShown = $derived(
-		isHandHeldDevice &&
-			(page.route.id?.startsWith('/(app)/library/[[slug=libraryEntities]]') ||
-				page.route.id?.startsWith('/(app)/discovery')),
+	const mobileDestination = $derived(
+		isHandHeldDevice
+			? getMobileDestination({
+					routeId: page.route.id,
+					slug: page.params.slug,
+					hash: page.url.hash,
+				})
+			: undefined,
 	)
+	const isBottomNavShown = $derived(mobileDestination !== undefined)
 
-	const activeLibrarySlug = $derived.by(() => {
-		if (page.route.id?.startsWith('/(app)/discovery')) {
-			return 'discovery'
+	/** Returning to the library opens the collection that was looked at last. */
+	let lastCollection = $state<LibraryStoreName>('albums')
+	$effect(() => {
+		const { slug } = page.params
+		if (slug === 'albums' || slug === 'artists' || slug === 'playlists') {
+			lastCollection = slug
 		}
-		const slug = page.params.slug
-		return slug === 'albums' || slug === 'artists' || slug === 'playlists' ? slug : 'tracks'
+	})
+
+	const getLibraryHref = (slug: LibraryStoreName) =>
+		resolve('/(app)/library/[[slug=libraryEntities]]', { slug })
+	const mobileHrefs = $derived({
+		search: `${getLibraryHref('tracks')}${SEARCH_HASH}`,
+		home: getLibraryHref('tracks'),
+		library: getLibraryHref(lastCollection),
+		settings: resolve('/(app)/settings'),
 	})
 
 	$effect(() => {
@@ -169,7 +187,7 @@
 		{/if}
 
 		{#if isBottomNavShown}
-			<LibraryNavigation variant="bottom" activeSlug={activeLibrarySlug} class="col-[1/6]" />
+			<MobileNavigation active={mobileDestination} hrefs={mobileHrefs} class="col-[1/6] mb-2" />
 		{/if}
 	</div>
 </div>
@@ -211,8 +229,6 @@
 
 	@media (width < --theme(--breakpoint-sm)) {
 		.persistent-footer.has-bottom-navigation {
-			padding-bottom: 0;
-
 			:global(.overlay-content) {
 				margin-bottom: 0;
 			}

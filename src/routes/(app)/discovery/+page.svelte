@@ -70,7 +70,7 @@
 	<meta name="description" content={m.discoveryPageDescription()}>
 </svelte:head>
 
-<LibraryNavigation variant="rail" activeSlug="discovery" layoutMode="list" isWideLayout={false} />
+<LibraryNavigation activeSlug="discovery" layoutMode="list" isWideLayout={false} />
 
 <main
 	class={[

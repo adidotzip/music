@@ -54,7 +54,10 @@
 								? 'bg-primary text-onPrimary'
 								: 'bg-secondaryContainer text-onSecondaryContainer',
 						]}
-						onclick={() => eq.applyPreset(preset)}
+						onclick={() => {
+							eq.applyPreset(preset)
+							eq.enabled = true
+						}}
 					>
 						{label}
 					</button>

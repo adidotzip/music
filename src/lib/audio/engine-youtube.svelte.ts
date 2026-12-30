@@ -1,18 +1,33 @@
 import { invokeDesktop } from '#lib/platform/desktop.ts'
 import type { AudioEngineImpl } from './engine.ts'
-import { getYouTubeMetadata, onYouTubeMetadata } from './youtube-now-playing.ts'
+import type { EqualizerSettings } from './equalizer-chain.ts'
+import {
+	getYouTubeMetadata,
+	onYouTubeMetadata,
+	usesWebKitNowPlaying,
+} from './youtube-now-playing.ts'
 
 type YouTubePlayerState = -1 | 0 | 1 | 2 | 3 | 5
 
 interface PlayerMessage {
-	type: 'ready' | 'state' | 'time' | 'error' | 'media-action'
+	type: 'ready' | 'state' | 'time' | 'error' | 'media-action' | 'equalizer-state'
 	action?: unknown
 	state?: YouTubePlayerState
+	equalizer?: 'active' | 'unavailable'
 	time?: number
 	duration?: number
 	code?: number
 	message?: string
 }
+
+/** The script in the frame answers sooner, unless something keeps it from running. */
+const EQUALIZER_TIMEOUT_MS = 8000
+
+/**
+ * WebKit does not hand the audio of Media Source Extensions, which YouTube uses, to the Web
+ * Audio API: https://bugs.webkit.org/show_bug.cgi?id=266922
+ */
+export const canEqualizeStreams = (): boolean => !usesWebKitNowPlaying()
 
 export class YouTubeAudioEngine implements AudioEngineImpl {
 	readonly #videoId: string
@@ -25,6 +40,12 @@ export class YouTubeAudioEngine implements AudioEngineImpl {
 	#ended = false
 	#disposed = false
 	#removeMetadataListener: () => void
+	#equalizer: EqualizerSettings | null = null
+	#equalizerTimeout: number | undefined
+	#hasEqualizerAnswer = false
+	#playbackRate = 1
+	#isAdvancing = false
+	#timeUpdatedAt = 0
 	#ready: Promise<void>
 	#resolveReady!: () => void
 	#rejectReady!: (error: Error) => void
@@ -32,6 +53,8 @@ export class YouTubeAudioEngine implements AudioEngineImpl {
 
 	onEnded: (() => void) | null = null
 	onError: (() => void) | null = null
+	/** The equalizer is wanted, but this frame cannot apply it. */
+	onEqualizerUnavailable: (() => void) | null = null
 
 	get currentTime() {
 		return this.#currentTime
@@ -82,8 +105,15 @@ export class YouTubeAudioEngine implements AudioEngineImpl {
 				window.dispatchEvent(
 					new CustomEvent('adi-media-action', { detail: message.action }),
 				)
+			} else if (message.type === 'equalizer-state') {
+				this.#hasEqualizerAnswer = true
+				window.clearTimeout(this.#equalizerTimeout)
+				if (message.equalizer === 'unavailable' && this.#equalizer) {
+					this.onEqualizerUnavailable?.()
+				}
 			} else if (message.type === 'ready') {
 				this.#sendMetadata()
+				this.#sendEqualizer()
 				window.clearTimeout(this.#readyTimeout)
 				this.#buffering = false
 				if (message.duration && Number.isFinite(message.duration)) {
@@ -93,6 +123,7 @@ export class YouTubeAudioEngine implements AudioEngineImpl {
 			} else if (message.type === 'time') {
 				if (typeof message.time === 'number' && Number.isFinite(message.time)) {
 					this.#currentTime = message.time
+					this.#timeUpdatedAt = performance.now()
 				}
 				if (
 					typeof message.duration === 'number' &&
@@ -102,6 +133,10 @@ export class YouTubeAudioEngine implements AudioEngineImpl {
 					this.#duration = message.duration
 				}
 			} else if (message.type === 'state') {
+				// Until the time is reported again, the last one is only right for this moment.
+				this.#currentTime = this.position
+				this.#timeUpdatedAt = performance.now()
+				this.#isAdvancing = message.state === 1
 				this.#buffering = message.state === 3
 				if (message.state === 0) {
 					this.#ended = true
@@ -109,6 +144,7 @@ export class YouTubeAudioEngine implements AudioEngineImpl {
 				} else if (message.state === 1) {
 					this.#sendMetadata()
 					this.#ended = false
+					this.#awaitEqualizer()
 				}
 			} else if (message.type === 'error') {
 				window.clearTimeout(this.#readyTimeout)
@@ -149,7 +185,10 @@ export class YouTubeAudioEngine implements AudioEngineImpl {
 			const parsed = new URL(url)
 			parsed.searchParams.set('videoId', videoId)
 			// Known before the video starts, so the system never shows a card without its title.
-			this.#frame.addEventListener('load', () => this.#sendMetadata())
+			this.#frame.addEventListener('load', () => {
+				this.#sendMetadata()
+				this.#sendEqualizer()
+			})
 			this.#frame.src = parsed.toString()
 			document.body.append(this.#frame)
 		} catch (cause) {
@@ -179,13 +218,53 @@ export class YouTubeAudioEngine implements AudioEngineImpl {
 	}
 	seek(time: number): void {
 		this.#currentTime = Math.max(0, time)
+		this.#timeUpdatedAt = performance.now()
 		this.#send('seek', { time: this.#currentTime })
 	}
 	setPlaybackRate(rate: number): void {
+		this.#playbackRate = rate
 		this.#send('rate', { rate })
 	}
 	setVolume(volume: number): void {
 		this.#send('volume', { volume: Math.max(0, Math.min(100, volume)) })
+	}
+
+	/** The current time to the moment, which is reported only once in a while. */
+	get position(): number {
+		const elapsed = this.#isAdvancing ? (performance.now() - this.#timeUpdatedAt) / 1000 : 0
+
+		return this.#currentTime + elapsed * this.#playbackRate
+	}
+
+	setEqualizer(settings: EqualizerSettings | null): void {
+		this.#equalizer = settings
+		if (settings && !canEqualizeStreams()) {
+			this.onEqualizerUnavailable?.()
+
+			return
+		}
+
+		this.#sendEqualizer()
+		this.#awaitEqualizer()
+	}
+
+	/** The frame only answers while it plays. */
+	#awaitEqualizer(): void {
+		window.clearTimeout(this.#equalizerTimeout)
+		if (this.#equalizer && this.#isAdvancing && !this.#hasEqualizerAnswer) {
+			this.#equalizerTimeout = window.setTimeout(() => {
+				if (this.#equalizer) {
+					this.onEqualizerUnavailable?.()
+				}
+			}, EQUALIZER_TIMEOUT_MS)
+		}
+	}
+
+	#sendEqualizer(): void {
+		this.#frame.contentWindow?.postMessage(
+			{ type: 'equalizer', equalizer: this.#equalizer },
+			'*',
+		)
 	}
 
 	#sendMetadata(): void {
@@ -211,6 +290,7 @@ export class YouTubeAudioEngine implements AudioEngineImpl {
 		this.#removeMetadataListener()
 		window.clearInterval(this.#timer)
 		window.clearTimeout(this.#readyTimeout)
+		window.clearTimeout(this.#equalizerTimeout)
 		window.removeEventListener('message', this.#messageHandler)
 		this.#frame.remove()
 	}

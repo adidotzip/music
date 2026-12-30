@@ -8,55 +8,64 @@ interface MockOptions {
 	isGaplessEnabled: () => boolean
 }
 
-const { MockPlaybackController, mockHistory, controllerRef, databaseChange } = vi.hoisted(() => {
-	// No type declarations inside vi.hoisted (Oxc parser issue in .svelte.ts files)
-	const controllerRef: { instance: unknown; options: unknown } = {
-		instance: null,
-		options: null,
-	}
-
-	const mockHistory = {
-		begin: vi.fn(),
-		update: vi.fn(),
-		complete: vi.fn(),
-	}
-	const databaseChange: { listener: ((changes: readonly unknown[]) => void) | null } = {
-		listener: null,
-	}
-
-	class MockPlaybackController {
-		playing = $state(false)
-		duration = $state(0)
-		currentTime = $state(0)
-		loading = $state(false)
-
-		play = vi.fn((_trackId: number, _opts?: unknown) => {
-			this.playing = true
-			return Promise.resolve()
-		})
-		pause = vi.fn(() => {
-			this.playing = false
-		})
-		seek = vi.fn((time: number) => {
-			this.currentTime = time
-		})
-		setPlaybackRate = vi.fn()
-		setVolume = vi.fn()
-		preloadNext = vi.fn(() => Promise.resolve())
-		abortNext = vi.fn()
-		abort = vi.fn(() => {
-			this.playing = false
-			this.duration = 0
-		})
-
-		constructor(_graph: unknown, options: MockOptions) {
-			controllerRef.instance = this
-			controllerRef.options = options
+const { MockPlaybackController, mockHistory, mockSetEqualizer, controllerRef, databaseChange } =
+	vi.hoisted(() => {
+		// No type declarations inside vi.hoisted (Oxc parser issue in .svelte.ts files)
+		const controllerRef: { instance: unknown; options: unknown } = {
+			instance: null,
+			options: null,
 		}
-	}
 
-	return { MockPlaybackController, mockHistory, controllerRef, databaseChange }
-})
+		const mockHistory = {
+			begin: vi.fn(),
+			update: vi.fn(),
+			complete: vi.fn(),
+		}
+		const mockSetEqualizer = { graph: vi.fn(), controller: vi.fn() }
+		const databaseChange: { listener: ((changes: readonly unknown[]) => void) | null } = {
+			listener: null,
+		}
+
+		class MockPlaybackController {
+			playing = $state(false)
+			duration = $state(0)
+			currentTime = $state(0)
+			loading = $state(false)
+
+			play = vi.fn((_trackId: number, _opts?: unknown) => {
+				this.playing = true
+				return Promise.resolve()
+			})
+			pause = vi.fn(() => {
+				this.playing = false
+			})
+			seek = vi.fn((time: number) => {
+				this.currentTime = time
+			})
+			setPlaybackRate = vi.fn()
+			setVolume = vi.fn()
+			setEqualizer = mockSetEqualizer.controller
+			preloadNext = vi.fn(() => Promise.resolve())
+			abortNext = vi.fn()
+			abort = vi.fn(() => {
+				this.playing = false
+				this.duration = 0
+			})
+
+			constructor(_graph: unknown, options: MockOptions) {
+				controllerRef.instance = this
+				controllerRef.options = options
+			}
+		}
+
+		return {
+			MockPlaybackController,
+			mockHistory,
+			mockSetEqualizer,
+			controllerRef,
+			databaseChange,
+		}
+	})
 
 vi.mock('#lib/audio/playback-controller.svelte.ts', () => ({
 	PlaybackController: MockPlaybackController,
@@ -66,12 +75,14 @@ vi.mock('#lib/audio/audio-graph.svelte.ts', () => ({
 	AudioGraph: class {
 		initialized = false
 		setVolume = vi.fn()
+		setEqualizer = mockSetEqualizer.graph
 		dispose = vi.fn()
 	},
 }))
 
 vi.mock('#lib/stores/player/equalizer.svelte.ts', () => ({
 	EqualizerStore: class {
+		settings = $state.raw<unknown>(null)
 		init() {}
 		resumeContext() {
 			return Promise.resolve()
@@ -909,6 +920,17 @@ describe('PlayerStore', () => {
 			expect(ctrl.abortNext).toHaveBeenCalled()
 			expect(ctrl.preloadNext).not.toHaveBeenCalled()
 		})
+	})
+})
+
+describe('PlayerStore equalizer', () => {
+	it('hands the settings to everything that makes sound', () => {
+		const settings = { preamp: 0.5, bands: [] }
+		Object.assign(player.equalizer, { settings })
+		flushSync()
+
+		expect(mockSetEqualizer.graph).toHaveBeenLastCalledWith(settings)
+		expect(mockSetEqualizer.controller).toHaveBeenLastCalledWith(settings)
 	})
 })
 

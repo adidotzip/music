@@ -1,4 +1,5 @@
 import type { AudioGraph } from './audio-graph.svelte.ts'
+import type { EqualizerSettings } from './equalizer-chain.ts'
 
 export const CURRENT_TIME_UPDATE_TIMEOUT_MS = 250
 
@@ -36,6 +37,8 @@ export interface AudioEngineImpl {
 	setPlaybackRate: (rate: number, preservePitch: boolean) => void
 	/** Only for engines that play outside of the audio graph, which owns the volume otherwise. */
 	setVolume?: (volume: number) => void
+	/** As with the volume, only for engines that play outside of the audio graph. */
+	setEqualizer?: (settings: EqualizerSettings | null) => void
 
 	onEnded: (() => void) | null
 

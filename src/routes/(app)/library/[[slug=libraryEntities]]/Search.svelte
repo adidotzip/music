@@ -1,8 +1,10 @@
 <script lang="ts">
 	import { goto } from '$app/navigation'
 	import { resolve } from '$app/paths'
+	import { page } from '$app/state'
 	import IconButton from '#lib/components/IconButton.svelte'
 	import MenuButton from '#lib/components/MenuButton.svelte'
+	import { focusLibrarySearch, SEARCH_HASH } from '#lib/components/mobile-destination.ts'
 	import Separator from '#lib/components/Separator.svelte'
 	import { debounce } from '#lib/helpers/utils/debounce.ts'
 	import { navigateToExternal } from '#lib/helpers/utils/navigate.ts'
@@ -15,6 +17,20 @@
 	}
 
 	const { name, sortOptions, store }: Props = $props()
+
+	const isSearchPage = $derived(page.url.hash === SEARCH_HASH)
+	$effect(() => {
+		if (!isSearchPage) {
+			return
+		}
+
+		focusLibrarySearch()
+
+		// The full list is shown again after leaving the search.
+		return () => {
+			store.searchTerm = ''
+		}
+	})
 
 	const searchHandler = debounce((e: InputEvent) => {
 		const term = (e.target as HTMLInputElement).value
@@ -68,6 +84,7 @@
 		value={store.searchTerm}
 		type="text"
 		name="search"
+		data-library-search
 		placeholder={`${m.librarySearch()} ${name.toLowerCase()}`}
 		aria-label={`${m.librarySearch()} ${name.toLowerCase()}`}
 		class="h-12 min-w-0 flex-1 rounded-xl bg-transparent pl-3 text-body-md placeholder:text-onSurface/54 focus:outline-none focus-visible:outline-none"

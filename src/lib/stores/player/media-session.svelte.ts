@@ -25,7 +25,15 @@ type MediaSessionTrack = Pick<
  * The video a track streams from, or nothing if it plays from a local file. A track that
  * was downloaded while it streams keeps its frame until it is played again.
  */
-const getStreamedVideoId = (track: MediaSessionTrack): string | undefined => {
+const getStreamedVideoId = (
+	track: MediaSessionTrack,
+	output: PlaybackOutput | undefined,
+): string | undefined => {
+	// The equalizer can move a streamed song into the page of the app.
+	if (output === 'element' || output === 'graph') {
+		return undefined
+	}
+
 	const videoId = track.youtubeVideoId ?? getSavedYouTubeVideoId(track)
 	if (videoId === undefined) {
 		return undefined
@@ -180,7 +188,11 @@ export class MediaSessionController {
 		const player = this.#player
 		// A streamed song plays in the frame of YouTube, which has a session of its own.
 		const isPlayedHere = $derived(
-			!(isDesktopApp() && player.activeTrack && getStreamedVideoId(player.activeTrack)),
+			!(
+				isDesktopApp() &&
+				player.activeTrack &&
+				getStreamedVideoId(player.activeTrack, player.output)
+			),
 		)
 
 		$effect(() => {
@@ -319,7 +331,7 @@ export class MediaSessionController {
 	 */
 	#needsNativeCard(track: MediaSessionTrack, nowPlaying: NowPlaying): boolean {
 		const player = this.#player
-		const videoId = getStreamedVideoId(track)
+		const videoId = getStreamedVideoId(track, player.output)
 		if (videoId !== undefined) {
 			publishYouTubeMetadata(videoId, {
 				title: nowPlaying.title,
