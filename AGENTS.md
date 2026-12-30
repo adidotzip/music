@@ -2,12 +2,13 @@
 
 ## Project Overview
 
-**Adi Music** is a privacy-first local music PWA that runs in the browser, plus a Tauri desktop app that adds online discovery. Music files never leave the device. These features do send data elsewhere, keep the list and the wording in the app truthful:
+**Adi Music** is a privacy-first local music PWA that runs in the browser, plus a Tauri desktop app that adds online discovery and a Tauri Android app with native playback. Music files never leave the device. These features do send data elsewhere, keep the list and the wording in the app truthful:
 
 - Lyrics (`lyrics.adi.rest`): title, artist, album and duration of the playing track
 - Lyrics translation and romanization (Google Translate): the lyrics text, only when the listener asks for it
 - Animated artwork (`artwork.m8tec.top`): artist, album and title, **off by default**
-- Desktop only: YouTube Music (searches, names of artists in the library, ids of liked and played songs for similar ones), iTunes (search and metadata), Discord Rich Presence
+- Desktop and Android: YouTube Music (searches, names of artists in the library, ids of liked and played songs for similar ones), iTunes (search and metadata)
+- Desktop only: streaming and downloads from YouTube, Discord Rich Presence
 
 - **Client-only SPA** — `adapter-static` with `ssr = false` and `prerender = false` (`src/routes/+layout.ts`); nothing renders on a server
 - Local playback via File System Access API (Files API fallback), metadata in IndexedDB, scanning in a Web Worker
@@ -22,7 +23,7 @@ src/
 ├── routes/              # (app) main app, (marketing) landing page, (assets) dynamic assets
 └── lib/                 # Listed from the lowest layer to the highest
     ├── helpers/         # Utilities that know nothing about the app
-    ├── platform/        # Browser, service worker and desktop (Tauri) APIs
+    ├── platform/        # Browser, service worker, desktop and Android (Tauri) APIs
     ├── notifications/   # Snackbar
     ├── attachments/     # Svelte element attachments (ripple, tooltip)
     ├── server/          # Code for the prerendered assets
@@ -32,7 +33,9 @@ src/
     ├── discovery/       # Online songs: search, catalog, metadata, lyrics, downloads, playlist import, recommendations
     ├── stores/          # MainStore (settings, theme) and PlayerStore (playback)
     └── components/      # UI, including dialogs and menus
-src-tauri/src/           # Desktop backend, see DESKTOP.md
+src-tauri/src/           # Backend of the installed apps, see DESKTOP.md
+src-tauri/plugins/android/ # Kotlin code of the Android app, see ANDROID.md
+src-tauri/gen/android/   # Gradle project of the Android app
 ```
 
 ### Layers
@@ -40,7 +43,12 @@ src-tauri/src/           # Desktop backend, see DESKTOP.md
 A module may import its own folder and lower layers only. `scripts/check-architecture.ts` holds the exact layers and fails CI on a violation; type imports and auto-imported utilities count too. When a lower layer needs something from a higher one, move the shared part down or pass it in as an argument.
 
 - Durations are **milliseconds** in `DiscoverySong` and **seconds** everywhere else (tracks, player, lyrics). Convert only in `#lib/discovery/song.ts` and where a song is saved.
-- `invokeDesktop` is called from `platform/`, `discovery/innertube.ts` and the YouTube engine only.
+- `invokeNative` is called from `platform/`, `discovery/innertube.ts` and the YouTube engine only.
+- What the scanner imports runs in a web worker, where neither i18n messages nor native commands are available.
+
+### Platforms
+
+Ask `#lib/platform/desktop.ts` for what a feature needs: `isDesktopApp()` for streaming and downloads, `hasOnlineCatalog()` for looking things up online (desktop and Android), `isAndroidApp()` for native playback and files. **Streaming stays desktop-only.**
 
 Tests live in `__tests__/` next to the code. They use Vitest with fake-indexeddb; `clearDatabaseStores` is in `#lib/db/test-helpers.ts`.
 

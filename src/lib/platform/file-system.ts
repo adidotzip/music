@@ -1,9 +1,11 @@
+import type { NativeFile } from './native-file.ts'
+
 export const isFileSystemAccessSupported: boolean = 'showDirectoryPicker' in globalThis
 
-export type FileEntity = File | FileSystemFileHandle
+export type FileEntity = File | FileSystemFileHandle | NativeFile
 
 const supportedExtensions = ['aac', 'mp3', 'ogg', 'wav', 'flac', 'm4a', 'opus', 'webm']
-const supportedExtensionsWithDot = supportedExtensions.map((ext) => `.${ext}`)
+export const supportedExtensionsWithDot = supportedExtensions.map((ext) => `.${ext}`)
 
 export const isSupportedFile = (fileName: string): boolean => {
 	// On Windows .MP3 and .mp3 are both valid file extensions

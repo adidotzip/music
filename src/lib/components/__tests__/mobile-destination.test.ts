@@ -9,6 +9,7 @@ describe('getMobileDestination', () => {
 		['search', LIBRARY, 'tracks', '#search'],
 		['library', LIBRARY, 'albums', ''],
 		['library', `${LIBRARY}/[uuid]`, 'playlists', ''],
+		['discovery', '/(app)/discovery', undefined, ''],
 		['settings', '/(app)/settings', undefined, ''],
 		['settings', '/(app)/about', undefined, ''],
 		[undefined, '/(app)/player', undefined, ''],

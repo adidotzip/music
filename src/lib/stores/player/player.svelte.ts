@@ -1,13 +1,18 @@
 import { AudioGraph } from '#lib/audio/audio-graph.svelte.ts'
 import { canEqualizeStreams } from '#lib/audio/engine-youtube.svelte.ts'
 import {
+	NativePlaybackController,
+	type NativeRowChange,
+} from '#lib/audio/native-playback-controller.svelte.ts'
+import {
+	type PlaybackBackend,
 	PlaybackController,
 	type PlaybackOutput,
 	type TrackLoader,
 } from '#lib/audio/playback-controller.svelte.ts'
 import type { PlayHistorySnapshot } from '#lib/db/entities.ts'
 import { onDatabaseChange } from '#lib/db/events.ts'
-import { getDiscoveryTrackStates } from '#lib/discovery/save-track.ts'
+import { getPlayableTrackIds } from '#lib/discovery/owned-songs.ts'
 import { type DiscoverySong, songFromTrack } from '#lib/discovery/song.ts'
 import { getStreamAudio } from '#lib/discovery/stream-audio.ts'
 import { persist } from '#lib/helpers/persist.svelte.ts'
@@ -23,7 +28,7 @@ import { type FileLoadFailReason, resolveTrackFile } from '#lib/library/file-res
 import { formatArtists } from '#lib/library/format.ts'
 import { getLibraryValue, preloadLibraryValue, type TrackData } from '#lib/library/get/value.ts'
 import { createTrackQuery } from '#lib/library/get/value-queries.ts'
-import { isDesktopApp } from '#lib/platform/desktop.ts'
+import { hasOnlineCatalog, isAndroidApp, isDesktopApp } from '#lib/platform/desktop.ts'
 import { isMobile, isSafari } from '#lib/platform/ua.ts'
 import { EqualizerStore } from '#lib/stores/player/equalizer.svelte.ts'
 import { DiscordPresenceController } from './discord-presence.svelte.ts'
@@ -34,9 +39,11 @@ import {
 	isExternalTrackId,
 } from './external-tracks.ts'
 import { MediaSessionController } from './media-session.svelte.ts'
+import { getNativeItem } from './native-queue.ts'
 import { getNowPlaying, type NowPlaying } from './now-playing.ts'
 import { PlayHistoryTracker } from './play-history-tracker.ts'
 import { type QueueEntry, type QueueOrigin, QueueStore, type QueueView } from './queue.svelte.ts'
+import { persistQueue } from './queue-persistence.svelte.ts'
 import { RadioController } from './radio.ts'
 
 export type PlayerRepeat = 'none' | 'one' | 'all'
@@ -55,11 +62,15 @@ interface TrackEndPlan {
 	nextTrackId: number | null
 }
 
-type DiscoveryTrackStates = Awaited<ReturnType<typeof getDiscoveryTrackStates>>
-
 // How many seconds before track end to begin pre-buffering the next track.
 const PRE_BUFFER_THRESHOLD_SECONDS = 10
 const MAX_FAILED_STREAMS = 3
+/**
+ * How much of the queue the player of the Android app gets. It has to last for as long as the
+ * system keeps the page from adding more, 200 songs are more than half a day.
+ */
+const NATIVE_ROWS_BEFORE = 20
+const NATIVE_ROWS_AFTER = 200
 // Past this point "previous" restarts the current track.
 const RESTART_THRESHOLD_SECONDS = 3
 
@@ -88,13 +99,16 @@ export class PlayerStore {
 	/** Narrowed to `QueueView`, which cannot start audio. */
 	readonly queue: QueueView = this.#queue
 	readonly #history = new PlayHistoryTracker()
-	readonly #ms = new MediaSessionController(this)
+	/** The Android app has a native media session, a second one would only compete with it. */
+	readonly #ms = isAndroidApp() ? undefined : new MediaSessionController(this)
 	readonly equalizer = new EqualizerStore()
 
-	/** Mobile iOS does not allow changing volume */
-	readonly canChangeVolume = !(isMobile() && isSafari())
+	/** Mobile iOS does not allow changing volume, and phones have buttons for it. */
+	readonly canChangeVolume = !((isMobile() && isSafari()) || isAndroidApp())
 
-	readonly #controller: PlaybackController
+	readonly #controller: PlaybackBackend
+	/** The same as `#controller` in the Android app. */
+	readonly #native: NativePlaybackController | undefined
 	readonly #externalTracks = new ExternalTrackRegistry(() => this.#queue.getReachableTrackIds())
 	readonly #radio = new RadioController({
 		queue: this.#queue,
@@ -260,8 +274,15 @@ export class PlayerStore {
 		])
 		persist('player', this.#queue, ['shuffle'])
 
-		this.#controller = this.#createPlaybackController()
-		void this.#restoreLastTrack()
+		this.#native = isAndroidApp() ? this.#createNativeController() : undefined
+		this.#controller = this.#native ?? this.#createPlaybackController()
+		if (this.#native) {
+			persistQueue(this.#queue)
+			void this.#connectNativePlayer(this.#native)
+			this.#setupNativeQueueEffect(this.#native)
+		} else {
+			void this.#restoreLastTrack()
+		}
 		this.#removeDatabaseListener = this.#listenForDeletedTracks()
 		this.#removeOfflineListener = this.#pauseStreamsWhenOffline()
 
@@ -297,6 +318,107 @@ export class PlayerStore {
 				this.lastTrackId = null
 			}
 		}
+	}
+
+	#createNativeController(): NativePlaybackController {
+		return new NativePlaybackController({
+			getCurrentEntryId: () => this.#queue.current?.entryId,
+			getItem: getNativeItem,
+			onRowChange: this.#followNativePlayer,
+			onRepeat: () => {
+				this.#history.complete()
+				this.#beginHistory(this.#queue.current)
+			},
+			onTrackEnded: this.#handleTrackEnded,
+			onError: this.#handleError,
+		})
+	}
+
+	/** Shows what the native player plays, which can have started long before this page. */
+	async #connectNativePlayer(native: NativePlaybackController): Promise<void> {
+		const request = this.#listRequest
+		try {
+			const connection = await native.connect()
+			const active = connection.items[connection.index]
+			// The listener was faster and started something else.
+			if (!active || request !== this.#listRequest) {
+				return
+			}
+
+			const isKnown =
+				this.#queue.current?.entryId === active.entryId ||
+				this.#queue.playEntry(active.entryId) !== null
+			if (!isKnown) {
+				const { entryId, trackId } = active
+				this.#queue.restore(
+					{
+						source: connection.items.map((item) => ({
+							entryId: item.entryId,
+							trackId: item.trackId,
+						})),
+						sourceBeforeShuffle: null,
+						origin: null,
+						manual: [],
+					},
+					{
+						nextIndex: connection.index + 1,
+						current: { entryId, trackId, layer: 'source' },
+					},
+				)
+			}
+
+			native.restore(active.entryId, connection)
+			if (connection.isLoaded) {
+				this.#beginHistory(this.#queue.current)
+			}
+		} catch (error) {
+			snackbar.unexpectedError(error)
+		}
+	}
+
+	/** Keeps the native player supplied, it goes through the queue without this page. */
+	#setupNativeQueueEffect(native: NativePlaybackController): void {
+		$effect(() => {
+			const window = this.#queue.getWindow(
+				NATIVE_ROWS_BEFORE,
+				NATIVE_ROWS_AFTER,
+				this.repeat === 'all',
+			)
+			if (window) {
+				untrack(() => void native.syncQueue(window))
+			}
+		})
+
+		$effect(() => {
+			const { repeat } = this
+			const pauseAtEnd = repeat === 'none' && this.pauseAfterTrackWhenRepeatIsOff
+			untrack(() => native.setQueueBehavior(repeat, pauseAtEnd))
+		})
+	}
+
+	/** Moves the queue to where the native player is, without starting anything. */
+	#followNativePlayer = ({
+		entryId,
+		previousPosition,
+		isPreviousFinished,
+	}: NativeRowChange): void => {
+		if (isPreviousFinished) {
+			this.#history.complete()
+		} else {
+			this.#history.update(previousPosition, 0)
+		}
+
+		this.#listRequest += 1
+		const entry = this.#queue.playEntry(entryId)
+		if (entry) {
+			this.lastTrackId = entry.trackId
+			this.#beginHistory(entry)
+		}
+	}
+
+	#beginHistory(entry: QueueEntry | null): void {
+		const external = entry ? this.#externalTracks.get(entry.trackId) : undefined
+		this.#history.begin(entry?.trackId ?? null, external && createHistorySnapshot(external))
 	}
 
 	#listenForDeletedTracks(): () => void {
@@ -528,7 +650,7 @@ export class PlayerStore {
 
 	seek = (time: number): void => {
 		this.#controller.seek(time)
-		this.#ms.updatePosition(time)
+		this.#ms?.updatePosition(time)
 		this.#discordPresence.publish(time)
 	}
 
@@ -543,9 +665,8 @@ export class PlayerStore {
 		}
 
 		const { trackId } = entry
-		const external = this.#externalTracks.get(trackId)
 		this.lastTrackId = isExternalTrackId(trackId) ? null : trackId
-		this.#history.begin(trackId, external && createHistorySnapshot(external))
+		this.#beginHistory(entry)
 		void this.#controller.play(trackId, { ...options, fromBeginning: true })
 		if (this.#radio.enabled) {
 			void this.#refillRadio(trackId)
@@ -626,19 +747,19 @@ export class PlayerStore {
 		start: number | 'shuffle',
 		origin?: QueueOrigin,
 	): Promise<boolean> => {
-		if (!isDesktopApp()) {
+		if (!hasOnlineCatalog()) {
 			return false
 		}
 
 		this.#listRequest += 1
 		const request = this.#listRequest
-		const states = await getDiscoveryTrackStates(songs.map((song) => song.videoId))
+		const storedIds = await getPlayableTrackIds(songs)
 		if (request !== this.#listRequest) {
 			return true
 		}
 
 		const startSong = start === 'shuffle' ? undefined : songs[start]
-		const playable = this.#getPlayableSongs(songs, states, startSong)
+		const playable = this.#getPlayableSongs(songs, storedIds, startSong)
 		const startIndex = startSong ? playable.indexOf(startSong) : -1
 		if (playable.length === 0 || (startSong && startIndex < 0)) {
 			return false
@@ -646,40 +767,38 @@ export class PlayerStore {
 
 		this.playFrom(
 			startSong ? startIndex : 'shuffle',
-			this.#getPlaybackIds(playable, states),
+			this.#getPlaybackIds(playable, storedIds),
 			origin,
 		)
 
 		return true
 	}
 
-	/** Songs that are downloaded or can be streamed. Unavailable ones are only tried on demand. */
+	/** Songs on this device or that can be streamed. Unavailable ones are only tried on demand. */
 	#getPlayableSongs(
 		songs: readonly DiscoverySong[],
-		states: DiscoveryTrackStates,
+		storedIds: ReadonlyMap<string, number>,
 		startSong?: DiscoverySong,
 	): DiscoverySong[] {
-		const isOnline = navigator.onLine
+		const canStream = isDesktopApp() && navigator.onLine
 
 		return songs.filter(
 			(song) =>
-				states.get(song.videoId)?.isDownloaded ||
-				(isOnline && (!song.isUnavailable || song === startSong)),
+				storedIds.has(song.videoId) ||
+				(canStream && (!song.isUnavailable || song === startSong)),
 		)
 	}
 
-	#getPlaybackIds(songs: readonly DiscoverySong[], states: DiscoveryTrackStates): number[] {
-		const getStoredId = ({ videoId }: DiscoverySong): number | undefined => {
-			const state = states.get(videoId)
-
-			return state?.isDownloaded ? state.trackId : undefined
-		}
+	#getPlaybackIds(
+		songs: readonly DiscoverySong[],
+		storedIds: ReadonlyMap<string, number>,
+	): number[] {
 		const streamedIds = this.#externalTracks
-			.register(songs.filter((song) => getStoredId(song) === undefined))
+			.register(songs.filter((song) => !storedIds.has(song.videoId)))
 			.values()
 
 		return songs
-			.map((song) => getStoredId(song) ?? streamedIds.next().value)
+			.map((song) => storedIds.get(song.videoId) ?? streamedIds.next().value)
 			.filter((id) => id !== undefined)
 	}
 
@@ -688,17 +807,17 @@ export class PlayerStore {
 		songs: readonly DiscoverySong[],
 		position: 'next' | 'last',
 	): Promise<boolean> => {
-		if (!isDesktopApp()) {
+		if (!hasOnlineCatalog()) {
 			return false
 		}
 
-		const states = await getDiscoveryTrackStates(songs.map((song) => song.videoId))
-		const playable = this.#getPlayableSongs(songs, states)
+		const storedIds = await getPlayableTrackIds(songs)
+		const playable = this.#getPlayableSongs(songs, storedIds)
 		if (playable.length === 0) {
 			return false
 		}
 
-		this.#queue.enqueue(this.#getPlaybackIds(playable, states), position)
+		this.#queue.enqueue(this.#getPlaybackIds(playable, storedIds), position)
 
 		return true
 	}
@@ -755,11 +874,13 @@ export class PlayerStore {
 		this.repeat = repeat
 	}
 
-	#handleError = (reason: FileLoadFailReason): void => {
-		const name = truncate(this.activeTrack?.name ?? m.unknown(), 30)
+	#handleError = (reason: FileLoadFailReason, failedName?: string): void => {
+		const name = truncate(failedName ?? this.activeTrack?.name ?? m.unknown(), 30)
 		const errorMap = {
 			'not-found': m.playerAudioErrorNotFound,
-			'permission-denied': m.playerAudioErrorPermissionDenied,
+			'permission-denied': isAndroidApp()
+				? m.androidAudioPermissionDenied
+				: m.playerAudioErrorPermissionDenied,
 			error: m.playerAudioErrorLoadError,
 		} as const
 
@@ -814,8 +935,13 @@ export class PlayerStore {
 		this.#discordPresence.dispose()
 		this.#removeDatabaseListener()
 		this.#removeOfflineListener()
-		this.#ms.dispose()
-		this.#controller.abort()
+		this.#ms?.dispose()
+		if (this.#native) {
+			// Music goes on while the page is replaced.
+			this.#native.dispose()
+		} else {
+			this.#controller.abort()
+		}
 		this.#graph.dispose()
 	}
 }

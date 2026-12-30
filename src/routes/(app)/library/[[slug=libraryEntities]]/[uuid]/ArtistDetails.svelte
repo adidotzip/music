@@ -10,7 +10,7 @@
 	import { type ArtistProfile, findArtist, getArtistProfile } from '#lib/discovery/catalog.ts'
 	import type { DiscoverySong } from '#lib/discovery/song.ts'
 	import { formatArtists, formatNameOrUnknown, knownOrUndefined } from '#lib/library/format.ts'
-	import { isDesktopApp } from '#lib/platform/desktop.ts'
+	import { hasOnlineCatalog } from '#lib/platform/desktop.ts'
 
 	interface Props {
 		/** Name as stored in the library. */
@@ -25,7 +25,7 @@
 
 	const { name, trackCount, albumIds, menuItems, playMenuItems, onplay, tracks }: Props = $props()
 
-	const isDesktop = isDesktopApp()
+	const isCatalogAvailable = hasOnlineCatalog()
 
 	const loadProfile = async (artistName: string): Promise<ArtistProfile | null> => {
 		const artist = await findArtist(artistName)
@@ -33,7 +33,7 @@
 		return artist && getArtistProfile(artist.id)
 	}
 	const online = new RemoteResource(
-		() => (isDesktop ? knownOrUndefined(name) : undefined),
+		() => (isCatalogAvailable ? knownOrUndefined(name) : undefined),
 		loadProfile,
 	)
 	const profile = $derived(online.value)

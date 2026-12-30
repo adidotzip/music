@@ -1,13 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { recordListening } from '#lib/discovery/recommendations/signals.ts'
-import { isDesktopApp } from '#lib/platform/desktop.ts'
+import { hasOnlineCatalog } from '#lib/platform/desktop.ts'
 import { PlayHistoryTracker } from '#lib/stores/player/play-history-tracker.ts'
 
 vi.mock('#lib/discovery/recommendations/signals.ts', () => ({
 	recordListening: vi.fn(() => Promise.resolve()),
 }))
 vi.mock('#lib/library/play-history-actions.ts', () => ({ dbAddToPlayHistory: vi.fn() }))
-vi.mock('#lib/platform/desktop.ts', () => ({ isDesktopApp: vi.fn() }))
+vi.mock('#lib/platform/desktop.ts', () => ({ hasOnlineCatalog: vi.fn() }))
 
 const playFor = (seconds: number): void => {
 	const tracker = new PlayHistoryTracker()
@@ -18,7 +18,7 @@ const playFor = (seconds: number): void => {
 
 describe('listening outcomes', () => {
 	beforeEach(() => {
-		vi.mocked(isDesktopApp).mockReturnValue(true)
+		vi.mocked(hasOnlineCatalog).mockReturnValue(true)
 	})
 
 	afterEach(() => {
@@ -54,7 +54,7 @@ describe('listening outcomes', () => {
 	})
 
 	it('collects nothing on the website', () => {
-		vi.mocked(isDesktopApp).mockReturnValue(false)
+		vi.mocked(hasOnlineCatalog).mockReturnValue(false)
 		playFor(195)
 
 		expect(recordListening).not.toHaveBeenCalled()

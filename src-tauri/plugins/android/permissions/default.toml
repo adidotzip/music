@@ -1,0 +1,19 @@
+[default]
+description = "Everything the interface of Adi Music needs."
+permissions = [
+    "allow-connect-player",
+    "allow-play-item",
+    "allow-sync-queue",
+    "allow-play",
+    "allow-pause",
+    "allow-seek",
+    "allow-stop",
+    "allow-set-playback-options",
+    "allow-set-equalizer",
+    "allow-pick-directory",
+    "allow-pick-files",
+    "allow-list-audio-files",
+    "allow-release-access",
+    "allow-watch-insets",
+    "allow-set-back-handler",
+]

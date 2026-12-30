@@ -97,13 +97,34 @@ interface TryLoadEngineOptions {
 	reason: TrackLoadReason
 }
 
-interface SwitchAndPlayOptions {
+export interface SwitchAndPlayOptions {
 	gapless?: boolean
 	fromBeginning?: boolean
 }
 
-/** Which part of the web view produces the sound, and with it a system media card. */
-export type PlaybackOutput = 'element' | 'graph' | 'stream'
+/**
+ * What produces the sound, and with it a system media card. All but `native`, the player of
+ * the Android app, are parts of the web view.
+ */
+export type PlaybackOutput = 'element' | 'graph' | 'stream' | 'native'
+
+/** What the player needs to play one track after another. */
+export interface PlaybackBackend {
+	readonly playing: boolean
+	readonly duration: number
+	readonly loading: boolean
+	readonly currentTime: number
+	readonly output: PlaybackOutput | undefined
+	play: (trackId: number, options?: SwitchAndPlayOptions) => Promise<void>
+	preloadNext: (trackId: number) => Promise<void>
+	abortNext: () => void
+	pause: () => void
+	seek: (time: number) => void
+	abort: () => void
+	setVolume: (volume: number) => void
+	setEqualizer: (settings: EqualizerSettings | null) => void
+	setPlaybackRate: (rate: number, preservePitch: boolean) => void
+}
 
 const getOutput = (engine: AudioEngine): PlaybackOutput => {
 	if (engine instanceof YouTubeAudioEngine) {
@@ -114,7 +135,7 @@ const getOutput = (engine: AudioEngine): PlaybackOutput => {
 }
 
 /** @public */
-export class PlaybackController {
+export class PlaybackController implements PlaybackBackend {
 	readonly #graph: AudioGraph
 	readonly #options: AudioPlayerOptions
 

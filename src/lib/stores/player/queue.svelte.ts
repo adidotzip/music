@@ -1,5 +1,5 @@
 import { ManualQueue } from './manual-queue.svelte.ts'
-import type { QueueItem, UpcomingList } from './queue-entry.ts'
+import { type QueueItem, reserveEntryIds, type UpcomingList } from './queue-entry.ts'
 import { type QueueOrigin, SourceQueue } from './source-queue.svelte.ts'
 
 export type { QueueItem, QueueOrigin }
@@ -36,6 +36,29 @@ export interface QueueView {
 	removeEntries: (entryIds: readonly number[]) => void
 	moveEntry: (entryId: number, toSlot: QueueSlot) => void
 	clear: (layer: QueueLayer) => void
+}
+
+/** A part of the queue in the order it is played. */
+export interface QueueWindow {
+	rows: QueueItem[]
+	/** Position of the current row. */
+	index: number
+	/** Whether the first row follows the last one. */
+	isLoop: boolean
+}
+
+/** The queue apart from {@link QueuePosition}, which changes with every song. */
+export interface QueueRows {
+	source: readonly QueueItem[]
+	sourceBeforeShuffle: readonly QueueItem[] | null
+	origin: QueueOrigin | null
+	manual: readonly QueueItem[]
+}
+
+export interface QueuePosition {
+	/** Index of the source row after the current one. */
+	nextIndex: number
+	current: QueueEntry | null
 }
 
 const toEntry = (layer: QueueLayer, item: QueueItem): QueueEntry => ({
@@ -89,6 +112,67 @@ export class QueueStore {
 		}
 
 		return ids
+	}
+
+	/**
+	 * The current row with up to `before` rows that were played and `after` rows that follow.
+	 * At the end of a repeating queue its beginning follows.
+	 */
+	getWindow(before: number, after: number, loop: boolean): QueueWindow | null {
+		const current = this.#current
+		if (current === null) {
+			return null
+		}
+
+		const { rows: source, nextIndex } = this.#source
+		// While a queued row plays, the source row it interrupted lies before it.
+		const currentIndex = current.layer === 'source' ? nextIndex - 1 : nextIndex
+		const start = Math.max(0, currentIndex - before)
+		const previous = source.slice(start, Math.max(0, currentIndex))
+		const upcoming = [
+			...this.#manual.rows.slice(0, after),
+			...source.slice(nextIndex, nextIndex + after),
+		].slice(0, after)
+		const hasAllUpcoming =
+			upcoming.length === this.#manual.upcomingCount + this.#source.upcomingCount
+		const isLoop = loop && hasAllUpcoming && start === 0
+		const wrapped =
+			loop && hasAllUpcoming && !isLoop
+				? source.slice(0, Math.min(start, after - upcoming.length))
+				: []
+
+		return {
+			rows: [...previous, current, ...upcoming, ...wrapped],
+			index: previous.length,
+			isLoop,
+		}
+	}
+
+	getRows(): QueueRows {
+		return {
+			source: this.#source.rows,
+			sourceBeforeShuffle: this.#source.rowsBeforeShuffle,
+			origin: this.#source.origin,
+			manual: this.#manual.rows,
+		}
+	}
+
+	getPosition(): QueuePosition {
+		return { nextIndex: this.#source.nextIndex, current: this.#current }
+	}
+
+	/** Continues with the queue of an earlier session. */
+	restore(
+		{ source, sourceBeforeShuffle, origin, manual }: QueueRows,
+		position: QueuePosition,
+	): void {
+		const { nextIndex, current } = position
+		reserveEntryIds(
+			[...source, ...manual, ...(current ? [current] : [])].map((row) => row.entryId),
+		)
+		this.#source.restore(source, nextIndex, sourceBeforeShuffle, origin)
+		this.#manual.restore(manual)
+		this.#current = current
 	}
 
 	/** Selecting a source ends the active manual row; queued rows survive. */

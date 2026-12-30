@@ -1,4 +1,4 @@
-import { invokeDesktop } from '#lib/platform/desktop.ts'
+import { invokeNative } from '#lib/platform/desktop.ts'
 import type { AudioEngineImpl } from './engine.ts'
 import type { EqualizerSettings } from './equalizer-chain.ts'
 import {
@@ -180,7 +180,7 @@ export class YouTubeAudioEngine implements AudioEngineImpl {
 
 	async #load(videoId: string, signal: AbortSignal): Promise<void> {
 		try {
-			const url = await invokeDesktop<string>('youtube_embed_url')
+			const url = await invokeNative<string>('youtube_embed_url')
 			signal.throwIfAborted()
 			const parsed = new URL(url)
 			parsed.searchParams.set('videoId', videoId)

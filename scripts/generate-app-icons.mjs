@@ -87,4 +87,25 @@ for (const [index, size] of icoSizes.entries()) {
 }
 await writeFile(resolve(output, 'icon.ico'), Buffer.concat([icoHeader, ...icoFrames]))
 
+// Android cuts icons into the shape the launcher wants, so the badge stands on a background of
+// its own. Of 108 units, the inner 72 can be visible and the inner 66 always are.
+const androidOutput = resolve(root, 'src-tauri/gen/android/app/src/main/res')
+const androidDensities = { mdpi: 1, hdpi: 1.5, xhdpi: 2, xxhdpi: 3, xxxhdpi: 4 }
+const badgeSize = 68
+const badgeOffset = (108 - badgeSize) / 2
+const androidForeground = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 108 108"><clipPath id="badge"><circle cx="54" cy="54" r="${badgeSize * 0.465}"/></clipPath><image clip-path="url(#badge)" href="${sourceData}" x="${badgeOffset}" y="${badgeOffset}" width="${badgeSize}" height="${badgeSize}"/></svg>`
+const clef = await readFile(resolve(root, 'ios icons/music.icon/Assets/adi (1).svg'))
+const androidMonochrome = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 108 108"><image href="data:image/svg+xml;base64,${clef.toString('base64')}" x="22" y="22" width="64" height="64"/></svg>`
+for (const [density, scale] of Object.entries(androidDensities)) {
+	const folder = resolve(androidOutput, `mipmap-${density}`)
+	await mkdir(folder, { recursive: true })
+	for (const [name, svg] of [
+		['ic_launcher_foreground', androidForeground],
+		['ic_launcher_monochrome', androidMonochrome],
+	]) {
+		const png = new Resvg(svg, { fitTo: { mode: 'width', value: 108 * scale } })
+		await writeFile(resolve(folder, `${name}.png`), png.render().asPng())
+	}
+}
+
 console.log('Generated inset Adi Music icons from the rendered Default/icon-1024.png export.')

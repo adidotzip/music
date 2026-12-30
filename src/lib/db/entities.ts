@@ -1,4 +1,5 @@
 import type { FileEntity } from '#lib/platform/file-system.ts'
+import type { NativeDirectory } from '#lib/platform/native-file.ts'
 
 export type LibraryStoreName = 'tracks' | 'albums' | 'artists' | 'playlists'
 
@@ -175,7 +176,10 @@ export interface SongSignal {
 	updatedAt: number
 }
 
+export type DirectoryHandle = FileSystemDirectoryHandle | NativeDirectory
+
 export interface Directory {
 	id: number
-	handle: FileSystemDirectoryHandle
+	/** A {@link NativeDirectory} in the Android app. */
+	handle: DirectoryHandle
 }

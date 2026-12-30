@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The interface is always dark, no matter what the system prefers. -->
+    <style name="Theme.adi_music" parent="Theme.Material3.Dark.NoActionBar">
+        <item name="android:windowBackground">@color/surface</item>
+    </style>
+</resources>

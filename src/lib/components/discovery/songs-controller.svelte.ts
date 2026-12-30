@@ -8,6 +8,7 @@ import {
 } from '#lib/discovery/save-track.ts'
 import type { DiscoverySong } from '#lib/discovery/song.ts'
 import { toggleFavoriteTrack } from '#lib/library/playlists-actions.ts'
+import { isDesktopApp } from '#lib/platform/desktop.ts'
 import { getYouTubeVideoId } from '#lib/stores/player/external-tracks.ts'
 import type { PlayerStore } from '#lib/stores/player/player.svelte.ts'
 import type { QueueOrigin } from '#lib/stores/player/queue.svelte.ts'
@@ -84,6 +85,12 @@ export class SongsController {
 
 		this.#playbackId += 1
 		const playbackId = this.#playbackId
+		if (!isDesktopApp()) {
+			await this.playList([song], 0, { type: 'tracks', name: song.title })
+
+			return
+		}
+
 		if (this.playDownloaded(song)) {
 			return
 		}
@@ -117,9 +124,7 @@ export class SongsController {
 		this.#playbackId += 1
 		try {
 			if (!(await this.#player.playDiscoverySongs(songs, start, origin))) {
-				this.error = navigator.onLine
-					? m.catalogNothingPlayable()
-					: m.discoveryOfflineMessage()
+				this.#explainNothingPlayable()
 			}
 		} catch (error) {
 			snackbar.unexpectedError(error)
@@ -130,8 +135,12 @@ export class SongsController {
 		const state = this.getLibraryState(song)
 		if (state?.isDownloaded) {
 			this.#player.queue.enqueue([state.trackId], position)
-		} else {
+		} else if (isDesktopApp()) {
 			this.#player.queueDiscoverySong(song, position)
+		} else {
+			void this.enqueueList([song], song.title, position)
+
+			return
 		}
 
 		this.#announceEnqueued(song.videoId, song.title, position)
@@ -147,13 +156,26 @@ export class SongsController {
 			if (await this.#player.queueDiscoverySongs(songs, position)) {
 				this.#announceEnqueued('list', title, position)
 			} else {
-				this.error = navigator.onLine
-					? m.catalogNothingPlayable()
-					: m.discoveryOfflineMessage()
+				this.#explainNothingPlayable()
 			}
 		} catch (error) {
 			snackbar.unexpectedError(error)
 		}
+	}
+
+	#explainNothingPlayable(): void {
+		if (!isDesktopApp()) {
+			// Errors of the page can be out of sight on small screens.
+			snackbar({
+				id: 'streaming-desktop-only',
+				message: m.androidNotOnDevice(),
+				duration: 6000,
+			})
+
+			return
+		}
+
+		this.error = navigator.onLine ? m.catalogNothingPlayable() : m.discoveryOfflineMessage()
 	}
 
 	#announceEnqueued(id: string, title: string, position: 'next' | 'last'): void {

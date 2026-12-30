@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { invokeDesktop } from '#lib/platform/desktop.ts'
+import { invokeNative } from '#lib/platform/desktop.ts'
 import {
 	clearNativeMediaSession,
 	updateNativeMediaSession,
@@ -7,8 +7,8 @@ import {
 
 vi.mock('#lib/platform/desktop.ts', () => ({
 	isDesktopApp: () => true,
-	invokeDesktop: vi.fn(),
-	listenDesktop: vi.fn(),
+	invokeNative: vi.fn(),
+	listenNative: vi.fn(),
 }))
 
 const update = (title: string, positionSeconds = 1, cover = `https://example.com/${title}.jpg`) =>
@@ -20,7 +20,7 @@ const update = (title: string, positionSeconds = 1, cover = `https://example.com
 
 const getPayloads = () =>
 	vi
-		.mocked(invokeDesktop)
+		.mocked(invokeNative)
 		.mock.calls.filter(([command]) => command === 'native_media_update')
 		.map(([, args]) => args?.payload as Record<string, unknown>)
 
@@ -63,7 +63,7 @@ describe('updateNativeMediaSession', () => {
 
 	it('sends the cover again after a failure', async () => {
 		await update('Failure')
-		vi.mocked(invokeDesktop).mockRejectedValueOnce(new Error('unavailable'))
+		vi.mocked(invokeNative).mockRejectedValueOnce(new Error('unavailable'))
 		await expect(update('Failure', 2)).rejects.toThrow('unavailable')
 		await update('Failure', 3)
 
@@ -129,10 +129,10 @@ describe('updateNativeMediaSession', () => {
 
 	it('clears once', async () => {
 		await update('Cleared')
-		vi.mocked(invokeDesktop).mockClear()
+		vi.mocked(invokeNative).mockClear()
 		await clearNativeMediaSession()
 		await clearNativeMediaSession()
 
-		expect(invokeDesktop).toHaveBeenCalledOnce()
+		expect(invokeNative).toHaveBeenCalledOnce()
 	})
 })

@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { resolve } from '$app/paths'
 	import type { LibraryStoreName } from '#lib/db/entities.ts'
-	import { isDesktopApp } from '#lib/platform/desktop.ts'
+	import { hasOnlineCatalog } from '#lib/platform/desktop.ts'
 	import { isMobile } from '#lib/platform/ua.ts'
 	import Button from './Button.svelte'
 	import IconButton from './IconButton.svelte'
@@ -27,7 +27,7 @@
 	const props: Props = $props()
 	const main = useMainStore()
 	const isHandHeldDevice = isMobile()
-	const desktopApp = isDesktopApp()
+	const isCatalogAvailable = hasOnlineCatalog()
 	let isOnline = $state(typeof navigator === 'undefined' ? true : navigator.onLine)
 
 	const getHref = (slug: NavigationSlug): string =>
@@ -40,7 +40,7 @@
 		{ slug: 'albums', title: m.albums(), icon: 'album' },
 		{ slug: 'artists', title: m.artists(), icon: 'person' },
 		{ slug: 'playlists', title: m.playlists(), icon: 'playlist' },
-		...(desktopApp && isOnline
+		...(isCatalogAvailable && isOnline
 			? [{ slug: 'discovery' as const, title: m.discoveryTitle(), icon: 'compass' as const }]
 			: []),
 	])

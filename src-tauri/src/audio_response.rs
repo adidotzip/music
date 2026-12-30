@@ -1,5 +1,7 @@
 use serde::Serialize;
 
+use crate::framing::encode_frame;
+
 /// Largest song the web view stores in its offline library.
 pub const MAX_AUDIO_BYTES: usize = 300 * 1024 * 1024;
 
@@ -14,16 +16,9 @@ pub struct AudioInfo {
     pub save_error: Option<String>,
 }
 
-/// Frames audio for the web view: a little-endian `u32` header length, the JSON header and
-/// the raw bytes. The counterpart is `src/lib/discovery/audio-download.ts`.
+/// The counterpart is `src/lib/discovery/audio-download.ts`.
 pub fn encode_audio(info: &AudioInfo, audio: &[u8]) -> Result<Vec<u8>, String> {
-    let header = serde_json::to_vec(info).map_err(|e| e.to_string())?;
-    let header_length = u32::try_from(header.len()).map_err(|e| e.to_string())?;
-    let mut response = Vec::with_capacity(4 + header.len() + audio.len());
-    response.extend_from_slice(&header_length.to_le_bytes());
-    response.extend_from_slice(&header);
-    response.extend_from_slice(audio);
-    Ok(response)
+    encode_frame(info, audio)
 }
 
 #[cfg(test)]

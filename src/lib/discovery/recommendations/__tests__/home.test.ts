@@ -13,9 +13,13 @@ import {
 import { saveSongsAsPlaylist } from '#lib/discovery/save-playlist.ts'
 import { type DiscoverySong, songFromInnerTube } from '#lib/discovery/song.ts'
 import { dbClearPlayHistory } from '#lib/library/play-history-actions.ts'
-import { invokeDesktop } from '#lib/platform/desktop.ts'
+import { invokeNative } from '#lib/platform/desktop.ts'
 
-vi.mock('#lib/platform/desktop.ts', () => ({ invokeDesktop: vi.fn(), isDesktopApp: () => true }))
+vi.mock('#lib/platform/desktop.ts', () => ({
+	invokeNative: vi.fn(),
+	hasOnlineCatalog: () => true,
+	isDesktopApp: () => true,
+}))
 
 const LISTENING_DATA = /plays|completions|skips/
 
@@ -55,7 +59,7 @@ const createArtist = (name: string): InnerTubeArtist => ({
 
 /** A small world in which every artist has songs, releases and relatives. */
 const mockCatalog = (): void => {
-	vi.mocked(invokeDesktop).mockImplementation((command, args = {}) => {
+	vi.mocked(invokeNative).mockImplementation((command, args = {}) => {
 		const { artistName, artistId, videoId, query } = args as Record<string, string>
 		switch (command) {
 			case 'innertube_find_artist':
@@ -209,7 +213,7 @@ describe('Discovery home', () => {
 		await listenTo('Rocker')
 		await buildHome()
 
-		const sent = JSON.stringify(vi.mocked(invokeDesktop).mock.calls)
+		const sent = JSON.stringify(vi.mocked(invokeNative).mock.calls)
 		expect(sent).toContain('Rocker')
 		expect(sent).not.toContain('Song Rocker-0')
 		expect(sent).not.toMatch(LISTENING_DATA)
@@ -218,8 +222,8 @@ describe('Discovery home', () => {
 	it('survives a failing source and answers from the cache on the next build', async () => {
 		vi.spyOn(console, 'warn').mockImplementation(() => {})
 		await listenTo('Rocker')
-		const working = vi.mocked(invokeDesktop).getMockImplementation()
-		vi.mocked(invokeDesktop).mockImplementation((command, args) =>
+		const working = vi.mocked(invokeNative).getMockImplementation()
+		vi.mocked(invokeNative).mockImplementation((command, args) =>
 			command === 'innertube_search'
 				? Promise.reject(new Error('HTTP 500'))
 				: (working?.(command, args) ?? Promise.reject(new Error('No answer'))),
@@ -230,16 +234,16 @@ describe('Discovery home', () => {
 		expect(home.madeForYou.length).toBeGreaterThan(0)
 
 		mockCatalog()
-		vi.mocked(invokeDesktop).mockClear()
+		vi.mocked(invokeNative).mockClear()
 		await buildHome()
-		expect(vi.mocked(invokeDesktop).mock.calls.map(([command]) => command)).toEqual([
+		expect(vi.mocked(invokeNative).mock.calls.map(([command]) => command)).toEqual([
 			'innertube_search',
 		])
 	})
 
 	it('reports an error when nothing could be loaded', async () => {
 		vi.spyOn(console, 'warn').mockImplementation(() => {})
-		vi.mocked(invokeDesktop).mockRejectedValue(new Error('Offline'))
+		vi.mocked(invokeNative).mockRejectedValue(new Error('Offline'))
 
 		await expect(buildHome()).rejects.toThrow('Offline')
 	})

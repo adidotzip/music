@@ -6,6 +6,7 @@ import { workerAction } from '#lib/library/scan-actions/scanner/actions.ts'
 import { createImageRecord } from '#lib/library/scan-actions/scanner/steps/create-image-record.ts'
 import { dbImportTrack } from '#lib/library/scan-actions/scanner/steps/import-track.ts'
 import { parseTrackMetadata } from '#lib/library/scan-actions/scanner/steps/parse-track-metadata.ts'
+import type { NativeFile } from '#lib/platform/native-file.ts'
 
 vi.mock('#lib/library/scan-actions/scanner/steps/parse-track-metadata.ts', () => ({
 	parseTrackMetadata: vi.fn(),
@@ -97,5 +98,43 @@ describe('scanner', () => {
 		const tracks = await dbGetAllAndExpectLength('tracks', 1)
 		expect(tracks[0]?.directory).toBe(LEGACY_NO_NATIVE_DIRECTORY)
 		expect(tracks[0]?.imageHash).toBeUndefined()
+	})
+
+	it('keeps what is known about native files that did not change and removes missing ones', async () => {
+		const storage = 'content://com.android.externalstorage.documents/tree'
+		const createFile = (tree: string, name: string, lastModified = 0): NativeFile => ({
+			kind: 'native-file',
+			uri: `${storage}/${tree}/document/primary%3AMusic%2F${name}`,
+			name,
+			size: 1,
+			lastModified,
+		})
+		const scan = (...files: NativeFile[]) =>
+			workerAction({ action: 'native-directory-scan', dirId: DIRECTORY_ID, files })
+		vi.mocked(parseTrackMetadata).mockImplementation((file) =>
+			Promise.resolve({ data: { ...parsedData, name: file.name, metadataVersion: 2 } }),
+		)
+
+		await scan(
+			createFile('a', 'one.mp3'),
+			createFile('a', 'two.mp3'),
+			createFile('a', 'three.mp3'),
+		)
+		const before = await dbGetAllAndExpectLength('tracks', 3)
+		vi.mocked(parseTrackMetadata).mockClear()
+
+		// Unchanged, reached through another folder, and deleted.
+		await scan(createFile('a', 'one.mp3'), createFile('b', 'two.mp3'))
+		const after = await dbGetAllAndExpectLength('tracks', 2)
+
+		expect(vi.mocked(parseTrackMetadata).mock.calls.map(([file]) => file.name)).toEqual([
+			'two.mp3',
+		])
+		expect(after.map(({ id }) => id)).toEqual(
+			before.filter(({ name }) => name !== 'three.mp3').map(({ id }) => id),
+		)
+		expect(after.find(({ name }) => name === 'two.mp3')?.file).toEqual(
+			createFile('b', 'two.mp3'),
+		)
 	})
 })

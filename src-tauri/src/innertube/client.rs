@@ -9,6 +9,7 @@ use crate::http::{client, USER_AGENT};
 const HOME: &str = "https://music.youtube.com/";
 const API: &str = "https://music.youtube.com/youtubei/v1";
 /// Host of the clients that `post_as` speaks for.
+#[cfg(desktop)]
 const YOUTUBE_ORIGIN: &str = "https://www.youtube.com";
 const CONFIG_LIFETIME: Duration = Duration::from_secs(6 * 60 * 60);
 /// Some requests are rejected for reasons a new config cannot fix, so a config this
@@ -29,6 +30,7 @@ struct ClientConfig {
 
 /// Identity of a YouTube app. YouTube signs stream URLs for the app that asked, so the
 /// request headers, the client context and the later download all have to agree.
+#[cfg(desktop)]
 pub struct AppClient {
     pub name: &'static str,
     pub version: &'static str,
@@ -164,6 +166,7 @@ async fn execute(endpoint: &str, request: reqwest::RequestBuilder) -> Result<Val
     value.map_err(|e| RequestError::Failed(format!("InnerTube returned invalid JSON: {e}")))
 }
 
+#[cfg(desktop)]
 fn app_context(app: &AppClient, visitor_data: Option<&str>) -> Value {
     let mut client = json!({
         "clientName": app.name,
@@ -188,6 +191,7 @@ fn app_context(app: &AppClient, visitor_data: Option<&str>) -> Value {
     json!({ "client": client })
 }
 
+#[cfg(desktop)]
 fn app_request(app: &AppClient, endpoint: &str, mut body: Value, visitor_data: Option<&str>) -> reqwest::RequestBuilder {
     body["context"] = app_context(app, visitor_data);
     let mut request = client()
@@ -204,6 +208,7 @@ fn app_request(app: &AppClient, endpoint: &str, mut body: Value, visitor_data: O
 }
 
 /// Sends a request as one of YouTube's apps.
+#[cfg(desktop)]
 pub async fn post_as(app: &AppClient, endpoint: &str, body: Value) -> Result<Value, String> {
     // Requests without a visitor are taken for a bot more often, but can still succeed.
     let visitor_data = config(CONFIG_LIFETIME).await.ok().and_then(|config| config.visitor_data);
@@ -256,6 +261,7 @@ mod tests {
         assert_eq!(extract_string(html, "INNERTUBE_CLIENT_VERSION"), None);
     }
 
+    #[cfg(desktop)]
     #[test]
     fn app_requests_use_one_identity_throughout() {
         let app = AppClient {

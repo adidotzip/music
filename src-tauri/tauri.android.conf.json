@@ -1,0 +1,19 @@
+{
+	"build": {
+		"beforeBuildCommand": "node scripts/build-app.mjs"
+	},
+	"app": {
+		"windows": [
+			{
+				"title": "Adi Music",
+				"backgroundColor": "#240307"
+			}
+		]
+	},
+	"bundle": {
+		"createUpdaterArtifacts": false,
+		"android": {
+			"minSdkVersion": 26
+		}
+	}
+}

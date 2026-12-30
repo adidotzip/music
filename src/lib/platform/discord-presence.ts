@@ -1,4 +1,4 @@
-import { invokeDesktop } from './desktop.ts'
+import { invokeNative } from './desktop.ts'
 
 export interface DiscordPresencePayload {
 	title: string
@@ -54,11 +54,11 @@ const send = async (next: DiscordPresencePayload | 'clear'): Promise<void> => {
 	if (next === 'clear') {
 		lastSentAt = 0
 		lastSentSignature = ''
-		await invokeDesktop('discord_presence_clear')
+		await invokeNative('discord_presence_clear')
 	} else {
 		lastSentAt = Date.now()
 		lastSentSignature = getSignature(next)
-		await invokeDesktop('discord_presence_update', { payload: next })
+		await invokeNative('discord_presence_update', { payload: next })
 	}
 }
 

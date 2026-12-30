@@ -29,7 +29,7 @@
 		FAVORITE_PLAYLIST_ID,
 		removeTrackEntryFromPlaylist,
 	} from '#lib/library/playlists-actions.ts'
-	import { isDesktopApp } from '#lib/platform/desktop.ts'
+	import { hasOnlineCatalog } from '#lib/platform/desktop.ts'
 	import type { QueueOrigin } from '#lib/stores/player/queue.svelte.ts'
 	import ArtistDetails from './ArtistDetails.svelte'
 	import PlaylistOnlineStatus from './PlaylistOnlineStatus.svelte'
@@ -39,7 +39,7 @@
 	const main = useMainStore()
 	const dialogs = useDialogsStore()
 	const player = usePlayer()
-	const isDesktop = isDesktopApp()
+	const isCatalogAvailable = hasOnlineCatalog()
 
 	initPageQueries(() => data)
 
@@ -241,7 +241,7 @@
 			</div>
 		</section>
 
-		{#if slug === 'playlists' && isDesktop}
+		{#if slug === 'playlists' && isCatalogAvailable}
 			<div class="pb-4">
 				<PlaylistOnlineStatus playlistId={item.id} source={(item as Playlist).source} />
 			</div>

@@ -1,4 +1,5 @@
 import { resolve } from '$app/paths'
+import { isAndroidApp } from './desktop.ts'
 
 const UPDATE_CHECK_INTERVAL = 30 * 60 * 1000
 
@@ -21,7 +22,8 @@ export interface RegisterSwOptions {
 
 /** @public */
 export const registerServiceWorker = async (options: RegisterSwOptions = {}) => {
-	if (import.meta.env.DEV || !('serviceWorker' in navigator)) {
+	// The Android app contains all files itself, its web view keeps service workers away from them.
+	if (import.meta.env.DEV || isAndroidApp() || !('serviceWorker' in navigator)) {
 		return
 	}
 

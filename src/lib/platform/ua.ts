@@ -2,6 +2,7 @@ const isMobileRegex = /Android|iPhone|iPad|iPod/i
 const isMacRegex = /Macintosh|Mac OS X/i
 const isWindowsRegex = /Windows/i
 const isAndroidRegex = /Android/i
+const androidWebViewRegex = /Android.*; wv\)/
 
 const runOnce = <T>(fn: () => T): (() => T) => {
 	let result: T
@@ -19,8 +20,16 @@ const runOnce = <T>(fn: () => T): (() => T) => {
 	}
 }
 
+/** The web view of an app, as opposed to a browser. */
+const isAndroidWebView = (): boolean => androidWebViewRegex.test(navigator.userAgent)
+
 /** @public */
 export const isMobile = runOnce((): boolean => {
+	// Tablets count as desktops, but the Android app is made for touch on all of them.
+	if (isAndroidWebView()) {
+		return true
+	}
+
 	if (navigator.userAgentData) {
 		return navigator.userAgentData.mobile
 	}

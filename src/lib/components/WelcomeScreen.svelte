@@ -3,9 +3,11 @@
 	import { fade, fly } from 'svelte/transition'
 	import Button from '#lib/components/Button.svelte'
 	import Icon from '#lib/components/icon/Icon.svelte'
+	import { isAndroidApp } from '#lib/platform/desktop.ts'
 
 	const STORAGE_KEY = 'adi-music-welcome-v1'
 
+	const isAndroid = isAndroidApp()
 	let isVisible = $state(false)
 
 	onMount(() => {
@@ -87,9 +89,11 @@
 						<Icon type="lockCheck" class="size-5" />
 					</div>
 					<div>
-						<div class="text-title-sm">{m.welcomeStorageTitle()}</div>
+						<div class="text-title-sm">
+							{isAndroid ? m.androidWelcomeStorageTitle() : m.welcomeStorageTitle()}
+						</div>
 						<p class="mt-1 text-body-sm text-onSurfaceVariant">
-							{m.welcomeStorageText()}
+							{isAndroid ? m.androidWelcomeStorageText() : m.welcomeStorageText()}
 						</p>
 					</div>
 				</div>
@@ -103,7 +107,7 @@
 					<div>
 						<div class="text-title-sm">{m.welcomeAccountTitle()}</div>
 						<p class="mt-1 text-body-sm text-onSurfaceVariant">
-							{m.welcomeAccountText()}
+							{isAndroid ? m.androidWelcomeAccountText() : m.welcomeAccountText()}
 						</p>
 					</div>
 				</div>
