@@ -4,7 +4,6 @@ import android.app.Activity
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.content.res.Configuration
-import android.media.AudioManager
 import android.webkit.WebView
 import androidx.activity.result.ActivityResult
 import androidx.appcompat.app.AppCompatActivity
@@ -43,22 +42,17 @@ class SetEqualizerArgs {
 class AdiAndroidPlugin(private val activity: Activity) : Plugin(activity) {
     private val player = PlayerBridge(activity.applicationContext)
     private val library = LibraryAccess(activity.applicationContext)
-    private val system = SystemInterface(activity as AppCompatActivity)
-    private var webView: WebView? = null
+    private val system = SystemInterface()
 
-    override fun load(webView: WebView) {
-        this.webView = webView
-        // The volume buttons change the music, also while nothing plays.
-        activity.volumeControlStream = AudioManager.STREAM_MUSIC
-        system.attach(webView)
-    }
+    override fun load(webView: WebView) = system.attach(webView)
 
-    override fun onConfigurationChanged(newConfig: Configuration) {
-        webView?.let { system.applyTextSize(it, newConfig) }
-    }
+    override fun onWebViewHistoryChanged(webView: WebView) = system.onHistoryChanged(webView)
+
+    override fun onConfigurationChanged(newConfig: Configuration) = system.applyTextSize(newConfig)
 
     override fun onDestroy(activity: AppCompatActivity) {
-        if (activity === this.activity) {
+        if (activity === system.activity) {
+            system.detach(activity)
             player.disconnect()
         }
     }

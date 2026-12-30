@@ -3,7 +3,7 @@
 //! `plugins/android`.
 
 use tauri::http::{header, Request, Response, StatusCode};
-use tauri::{Manager, Wry};
+use tauri::{AppHandle, Manager, RunEvent, WebviewWindowBuilder, Wry};
 use tauri_plugin_adi_android::AdiAndroid;
 
 use crate::framing::encode_frame;
@@ -31,15 +31,9 @@ fn read_tags(android: &AdiAndroid<Wry>, request: &Request<Vec<u8>>) -> Result<Ve
     encode_frame(&tags, &cover).map_err(|error| (StatusCode::INTERNAL_SERVER_ERROR, error))
 }
 
-/// Only pages of the app may read the library.
-fn allowed_origin(request: &Request<Vec<u8>>) -> &str {
-    let origin = request.headers().get(header::ORIGIN).and_then(|origin| origin.to_str().ok());
-    match origin {
-        // The development server has the address of the computer.
-        Some(origin) if cfg!(debug_assertions) || origin == "http://tauri.localhost" => origin,
-        _ => "null",
-    }
-}
+/// Only pages of the app may read the library, the web view keeps the answer from all others.
+/// The development server has the address of the computer.
+const ALLOWED_ORIGIN: &str = if cfg!(debug_assertions) { "*" } else { "http://tauri.localhost" };
 
 fn respond(android: &AdiAndroid<Wry>, request: &Request<Vec<u8>>) -> Response<Vec<u8>> {
     let (status, body) = match read_tags(android, request) {
@@ -50,9 +44,30 @@ fn respond(android: &AdiAndroid<Wry>, request: &Request<Vec<u8>>) -> Response<Ve
     Response::builder()
         .status(status)
         .header(header::CONTENT_TYPE, "application/octet-stream")
-        .header(header::ACCESS_CONTROL_ALLOW_ORIGIN, allowed_origin(request))
+        .header(header::ACCESS_CONTROL_ALLOW_ORIGIN, ALLOWED_ORIGIN)
         .body(body)
         .expect("valid response")
+}
+
+/// Playback keeps the process alive after the app was swiped away. Opening it again only
+/// creates an empty activity then.
+fn open_window(app: &AppHandle, activity_id: i32) -> tauri::Result<()> {
+    let config = &app.config().app.windows[0];
+    WebviewWindowBuilder::from_config(app, config)?.activity_id(activity_id).build()?;
+    Ok(())
+}
+
+fn handle_event(app: &AppHandle, event: RunEvent) {
+    match event {
+        // Without a window there can still be music.
+        RunEvent::ExitRequested { code: None, api, .. } => api.prevent_exit(),
+        RunEvent::ActivityRequested { activity_id, .. } => {
+            if let Err(error) = open_window(app, activity_id) {
+                eprintln!("Could not open the window again: {error}");
+            }
+        }
+        _ => {}
+    }
 }
 
 pub fn run() {
@@ -77,6 +92,7 @@ pub fn run() {
             discovery::innertube_lyrics,
             discovery::innertube_resolve_metadata,
         ])
-        .run(tauri::generate_context!())
-        .expect("error while running Adi Music");
+        .build(tauri::generate_context!())
+        .expect("error while starting Adi Music")
+        .run(handle_event);
 }

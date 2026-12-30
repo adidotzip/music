@@ -13,6 +13,7 @@ android {
 
     defaultConfig {
         minSdk = 26
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         consumerProguardFiles("consumer-rules.pro")
     }
 
@@ -21,8 +22,14 @@ android {
         targetCompatibility = JavaVersion.VERSION_1_8
     }
 
+    // What the tests have in common, whether they run here or on a device.
+    sourceSets {
+        getByName("test").java.srcDir("src/sharedTest/java")
+        getByName("androidTest").java.srcDir("src/sharedTest/java")
+    }
+
     testOptions {
-        unitTests.isReturnDefaultValues = true
+        unitTests.isIncludeAndroidResources = true
     }
 }
 
@@ -39,5 +46,9 @@ dependencies {
     implementation("androidx.media3:media3-session:$media3Version")
     implementation(project(":tauri-android"))
     testImplementation("junit:junit:4.13.2")
-    testImplementation("org.json:json:20250517")
+    testImplementation("org.robolectric:robolectric:4.16.1")
+    testImplementation("com.fasterxml.jackson.core:jackson-databind:2.15.3")
+    androidTestImplementation("androidx.test:runner:1.7.0")
+    androidTestImplementation("androidx.test.ext:junit:1.3.0")
+    androidTestImplementation("com.fasterxml.jackson.core:jackson-databind:2.15.3")
 }

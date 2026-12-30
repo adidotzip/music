@@ -135,7 +135,8 @@
 
 	/* The smallest phones only have room for one label. */
 	@container (width <= --theme(--breakpoint-xss)) {
-		.library .label {
+		.library .label,
+		.compact .label {
 			position: absolute;
 			width: 1px;
 			height: 1px;

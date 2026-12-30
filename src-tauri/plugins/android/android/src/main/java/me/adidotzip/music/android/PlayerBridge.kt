@@ -246,7 +246,9 @@ class PlayerBridge(private val context: Context) : Player.Listener, MediaControl
 
         val state = createState(player)
         transition?.let { state.put("transition", it) }
-        state.put("isFinished", isItemFinished || player.playbackState == Player.STATE_ENDED)
+        val hasEnded = events.contains(Player.EVENT_PLAYBACK_STATE_CHANGED) &&
+            player.playbackState == Player.STATE_ENDED
+        state.put("isFinished", isItemFinished || hasEnded)
         transition = null
         isItemFinished = false
         send(state)

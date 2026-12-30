@@ -14,6 +14,7 @@
 </script>
 
 <Button
+	ariaLabel={rest.tooltip}
 	{...rest}
 	kind="blank"
 	class={[

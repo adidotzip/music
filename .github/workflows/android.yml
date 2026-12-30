@@ -11,9 +11,11 @@ on:
       - "pnpm-lock.yaml"
       - "vite.config.ts"
       - "scripts/build-app.mjs"
+      - "scripts/check-android-app.mjs"
   push:
     branches:
       - main
+      - claude/laughing-babbage-4we41w
     paths:
       - ".github/workflows/android.yml"
       - "src-tauri/**"
@@ -22,6 +24,7 @@ on:
       - "pnpm-lock.yaml"
       - "vite.config.ts"
       - "scripts/build-app.mjs"
+      - "scripts/check-android-app.mjs"
 
 permissions:
   contents: read
@@ -87,3 +90,70 @@ jobs:
             src-tauri/gen/android/app/build/outputs/apk/universal/release/*.apk
             src-tauri/gen/android/app/build/outputs/bundle/universalRelease/*.aab
           if-no-files-found: error
+
+  # Hosted runners can accelerate the emulator, so the app is used with a real web view there.
+  emulator:
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - api: 36
+            image: system-images;android-36;google_apis;x86_64
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          version: 12.10.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: pnpm
+      - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master
+        with:
+          toolchain: stable
+          targets: x86_64-linux-android
+      - name: Install the Android SDK
+        env:
+          IMAGE: ${{ matrix.image }}
+        run: |
+          echo "JAVA_HOME=$JAVA_HOME_17_X64" >> "$GITHUB_ENV"
+          echo "NDK_HOME=$ANDROID_HOME/ndk/$NDK_VERSION" >> "$GITHUB_ENV"
+          echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install \
+            "platforms;android-37.0" "build-tools;37.0.0" "ndk;$NDK_VERSION" "emulator" "$IMAGE" > /dev/null
+      - name: Install frontend dependencies
+        run: pnpm install --frozen-lockfile
+      - name: Build a debug app
+        env:
+          CARGO_PROFILE_DEV_DEBUG: 0
+        run: pnpm tauri android build --debug --apk --target x86_64
+      - name: Build the device tests
+        working-directory: src-tauri/gen/android
+        run: ./gradlew :tauri-plugin-adi-android:assembleDebugAndroidTest
+      - name: Start the emulator
+        env:
+          IMAGE: ${{ matrix.image }}
+        run: |
+          sudo chmod 666 /dev/kvm
+          echo no | "$ANDROID_HOME/cmdline-tools/latest/bin/avdmanager" create avd -n test -k "$IMAGE" -d pixel_5
+          nohup "$ANDROID_HOME/emulator/emulator" -avd test -no-window -no-audio -no-boot-anim \
+            -no-snapshot -no-metrics -gpu swiftshader_indirect -memory 4096 > emulator.log 2>&1 &
+          timeout 300 adb wait-for-device shell \
+            'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done; input keyevent KEYCODE_WAKEUP; wm dismiss-keyguard'
+      - name: Test playback on the device
+        run: |
+          adb install -t src-tauri/plugins/android/android/build/outputs/apk/androidTest/debug/*.apk
+          adb shell am instrument -w me.adidotzip.music.android.test/androidx.test.runner.AndroidJUnitRunner | tee instrumentation.txt
+          grep -q "^OK (" instrumentation.txt
+      - name: Use the app
+        run: node scripts/check-android-app.mjs src-tauri/gen/android/app/build/outputs/apk/universal/debug/app-universal-debug.apk android-screenshots
+      - name: Upload screenshots and logs
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: android-emulator-${{ matrix.api }}
+          path: |
+            android-screenshots
+            emulator.log
+          if-no-files-found: ignore
