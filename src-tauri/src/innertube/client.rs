@@ -109,11 +109,14 @@ fn extract_string(source: &str, key: &str) -> Option<String> {
     Some(tail[..end].to_string())
 }
 
-fn context(cfg: &ClientConfig) -> Value {
+/// Set in the body of a request to receive names in another language than English.
+const LANGUAGE: &str = "/context/client/hl";
+
+fn context(cfg: &ClientConfig, language: &str) -> Value {
     let mut client = json!({
         "clientName": "WEB_REMIX",
         "clientVersion": cfg.version,
-        "hl": "en",
+        "hl": language,
         "gl": "US"
     });
     if let Some(visitor) = &cfg.visitor_data {
@@ -124,7 +127,8 @@ fn context(cfg: &ClientConfig) -> Value {
 
 async fn send(endpoint: &str, body: &Value, cfg: &ClientConfig) -> Result<Value, RequestError> {
     let mut body = body.clone();
-    body["context"] = context(cfg);
+    let language = body.pointer(LANGUAGE).and_then(Value::as_str).unwrap_or("en").to_string();
+    body["context"] = context(cfg, &language);
 
     let url = format!("{API}/{endpoint}?key={}&prettyPrint=false", cfg.key);
     let version = HeaderValue::from_str(&cfg.version).map_err(|e| RequestError::Failed(e.to_string()))?;
@@ -295,8 +299,8 @@ mod tests {
     #[test]
     fn context_omits_missing_visitor_data() {
         let mut cfg = ClientConfig { key: "key".into(), version: "1".into(), visitor_data: None };
-        assert!(context(&cfg)["client"].get("visitorData").is_none());
+        assert!(context(&cfg, "en")["client"].get("visitorData").is_none());
         cfg.visitor_data = Some("visitor".into());
-        assert_eq!(context(&cfg)["client"]["visitorData"], "visitor");
+        assert_eq!(context(&cfg, "en")["client"]["visitorData"], "visitor");
     }
 }

@@ -233,7 +233,23 @@ pub async fn artist(artist_id: &str) -> Result<ArtistPage, String> {
             page.thumbnail = found.thumbnail;
         }
     }
+    if let Some(playlist_id) = page.songs_playlist_id.clone().filter(|_| page.songs.iter().any(|song| song.duration.is_empty())) {
+        if let Ok(playlist) = super::playlist::playlist(&playlist_id).await {
+            fill_durations(&mut page.songs, &playlist.page.tracks);
+        }
+    }
     Ok(page)
+}
+
+/// The shelf of an artist states how often a song was played instead of how long it is.
+fn fill_durations(songs: &mut [MusicItem], detailed: &[MusicItem]) {
+    for song in songs.iter_mut().filter(|song| song.duration.is_empty()) {
+        if let Some(details) = detailed.iter().find(|other| other.video_id == song.video_id)
+            .or_else(|| detailed.iter().find(|other| other.title == song.title && other.album == song.album))
+        {
+            song.duration = details.duration.clone();
+        }
+    }
 }
 
 /// Every release behind the `more` link of a shelf.
@@ -383,6 +399,19 @@ mod tests {
                 shelf("Fans might also like", vec![card("Drake", "50M subscribers", "UC2"), card("The Weeknd", "Me", "UC1")])
             ]}}}}]}}
         })
+    }
+
+    #[test]
+    fn takes_missing_durations_from_the_song_list() {
+        let song = |id: &str, title: &str, duration: &str| MusicItem {
+            video_id: id.into(),
+            title: title.into(),
+            duration: duration.into(),
+            ..MusicItem::default()
+        };
+        let mut songs = [song("a", "A", ""), song("video", "B", ""), song("c", "C", ""), song("d", "D", "1:00")];
+        fill_durations(&mut songs, &[song("audio", "B", "3:00"), song("a", "A", "2:00"), song("d", "D", "9:00")]);
+        assert_eq!(songs.map(|song| song.duration), ["2:00", "3:00", "", "1:00"]);
     }
 
     #[test]

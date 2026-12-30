@@ -135,3 +135,20 @@ export const pickQueriedArtist = (
 
 	return name ? artists.find(({ title }) => normalizeSongArtist(title) === name) : undefined
 }
+
+const NON_LATIN_LETTER = /(?!\p{Script=Latin})\p{L}/u
+
+/**
+ * Finds the artist a query names. Search results contain romanized names, so names in other
+ * scripts need the lookup that also knows the native ones.
+ */
+export const findQueriedArtist = async (
+	query: string,
+): Promise<InnerTubeSearchEntity | undefined> => {
+	const artist = pickQueriedArtist(query, await searchArtists(query))
+	if (artist || !NON_LATIN_LETTER.test(query)) {
+		return artist
+	}
+
+	return (await findArtist(query)) ?? undefined
+}

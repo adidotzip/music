@@ -5,6 +5,7 @@ import { clearDatabaseStores } from '#lib/db/test-helpers.ts'
 import {
 	dedupeArtists,
 	findArtist,
+	findQueriedArtist,
 	getArtistProfile,
 	getPlaylistPreview,
 	pickQueriedArtist,
@@ -184,5 +185,24 @@ describe('artist search', () => {
 			query: 'nirvana',
 			kind: 'artists',
 		})
+	})
+
+	it('looks up native names that the results only contain romanized', async () => {
+		vi.mocked(invokeDesktop).mockImplementation((command) =>
+			Promise.resolve(
+				command === 'innertube_find_artist'
+					? createEntity('UC1', '米津玄師')
+					: [createEntity('UC1', 'Kenshi Yonezu')],
+			),
+		)
+
+		expect((await findQueriedArtist('米津玄師'))?.id).toBe('UC1')
+	})
+
+	it('does not look up the artist of every song title', async () => {
+		vi.mocked(invokeDesktop).mockResolvedValue([createEntity('UC1', 'Queen')])
+
+		expect(await findQueriedArtist('bohemian rhapsody')).toBeUndefined()
+		expect(invokeDesktop).toHaveBeenCalledOnce()
 	})
 })

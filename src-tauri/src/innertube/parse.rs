@@ -6,7 +6,7 @@ pub const UNKNOWN_ARTIST: &str = "Unknown artist";
 /// Placeholder shown for songs without a known album.
 pub const UNKNOWN_ALBUM: &str = "Single";
 
-#[derive(Clone, Debug, Serialize)]
+#[derive(Clone, Debug, Default, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct MusicItem {
     pub video_id: String,

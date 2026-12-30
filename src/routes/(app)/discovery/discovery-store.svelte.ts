@@ -2,8 +2,8 @@ import { errorMessage, SongsController } from '#lib/components/discovery/songs-c
 import { onDatabaseChange } from '#lib/db/events.ts'
 import {
 	type ArtistProfile,
+	findQueriedArtist,
 	getArtistProfile,
-	pickQueriedArtist,
 	searchArtists,
 } from '#lib/discovery/catalog.ts'
 import {
@@ -333,7 +333,7 @@ export class DiscoveryStore extends SongsController {
 
 		let profile: ArtistProfile | null = null
 		try {
-			const artist = pickQueriedArtist(query, await searchArtists(query))
+			const artist = await findQueriedArtist(query)
 			profile = artist ? await getArtistProfile(artist.id) : null
 		} catch (error) {
 			console.warn('Failed to look up the searched artist', error)
