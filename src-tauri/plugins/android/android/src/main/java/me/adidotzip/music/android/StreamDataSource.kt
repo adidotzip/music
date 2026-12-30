@@ -1,6 +1,7 @@
 package me.adidotzip.music.android
 
 import android.net.Uri
+import android.util.Log
 import androidx.annotation.OptIn
 import androidx.media3.common.C
 import androidx.media3.common.util.UnstableApi
@@ -113,6 +114,7 @@ class StreamDataSource private constructor(
                 if (error === failure || client >= MAX_CLIENTS) {
                     throw error
                 }
+                Log.w(TAG, "Client $client does not get $videoId: ${error.message}")
                 // The first client is the most capable one, so its reason is the most accurate.
                 failure = failure ?: error
             }
@@ -188,5 +190,6 @@ class StreamDataSource private constructor(
         const val SCHEME = "adi-stream"
         private const val PART_BYTES = 1024 * 1024L
         private const val MAX_CLIENTS = 10
+        private const val TAG = "AdiStream"
     }
 }

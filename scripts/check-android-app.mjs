@@ -195,9 +195,12 @@ const checkStreaming = async () => {
 			title: 'Song Streamed', durationMs: 0,
 		},
 	})`)
-	await sleep(20_000)
+	const end = Date.now() + TIMEOUT_MS
+	while (!isPlaying('Streamed') && Date.now() < end) {
+		await sleep(1000)
+	}
 	console.log(isPlaying('Streamed') ? '✓ a song streams' : '- the song does not stream here:')
-	console.log(shell('logcat -d -s ExoPlayerImplInternal:E').split('\n').slice(-12).join('\n'))
+	console.log(shell('logcat -d -s AdiStream ExoPlayerImplInternal').split('\n').slice(0, 20).join('\n'))
 }
 
 const addMusic = () => {
