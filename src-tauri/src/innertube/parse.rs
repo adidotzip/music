@@ -24,6 +24,9 @@ pub struct MusicItem {
     pub genre: Option<String>,
     pub itunes_track_id: Option<u64>,
     pub is_explicit: bool,
+    /// Listed by YouTube Music, but not playable in the region of the client.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub is_unavailable: bool,
 }
 
 #[derive(Clone, Debug, Serialize)]
@@ -73,7 +76,7 @@ fn is_duration_part(part: &str) -> bool {
         && segments.iter().all(|s| !s.is_empty() && s.chars().all(|c| c.is_ascii_digit()))
 }
 
-fn is_year_part(part: &str) -> bool {
+pub fn is_year_part(part: &str) -> bool {
     let trimmed = part.trim();
     trimmed.len() == 4
         && trimmed.chars().all(|c| c.is_ascii_digit())
@@ -122,7 +125,20 @@ pub fn extract_best_thumbnail(renderer: &Value) -> String {
         .unwrap_or_default()
 }
 
-const PART_SEPARATORS: [&str; 2] = ["•", "·"];
+/// The widest offered image up to `max_width`, in its original shape.
+pub fn extract_wide_thumbnail(value: &Value, max_width: u64) -> String {
+    let mut lists = Vec::new();
+    walk(value, "thumbnails", &mut lists);
+    let width = |thumb: &&Value| thumb.get("width").and_then(Value::as_u64).unwrap_or(0);
+    let thumbs: Vec<&Value> = lists.into_iter().filter_map(Value::as_array).flatten().collect();
+    thumbs.iter().copied().filter(|thumb| width(thumb) <= max_width).max_by_key(width)
+        .or_else(|| thumbs.iter().copied().min_by_key(width))
+        .and_then(|thumb| thumb.get("url").and_then(Value::as_str))
+        .unwrap_or_default()
+        .to_string()
+}
+
+const PART_SEPARATORS: [char; 2] = ['•', '·'];
 const ARTIST_JOINERS: [&str; 8] = [",", "&", "and", "x", "feat.", "ft.", "with", ", &"];
 
 fn clean_artist(name: &str) -> &str {
@@ -132,8 +148,33 @@ fn clean_artist(name: &str) -> &str {
 fn links_to_artist(run: &Value) -> bool {
     let Some(endpoint) = run.pointer("/navigationEndpoint/browseEndpoint") else { return false; };
     endpoint.get("browseId").and_then(Value::as_str).is_some_and(|id| id.starts_with("UC"))
-        || endpoint.pointer("/browseEndpointContextSupportedConfigs/browseEndpointContextMusicConfig/pageType")
-            .and_then(Value::as_str) == Some("MUSIC_PAGE_TYPE_ARTIST")
+        || page_type(endpoint) == Some("MUSIC_PAGE_TYPE_ARTIST")
+}
+
+/// The text of every part between the bullets of a line.
+pub fn split_parts(text: &str) -> impl Iterator<Item = &str> {
+    text.split(PART_SEPARATORS).map(str::trim).filter(|part| !part.is_empty())
+}
+
+fn page_type(endpoint: &Value) -> Option<&str> {
+    endpoint.pointer("/browseEndpointContextSupportedConfigs/browseEndpointContextMusicConfig/pageType")
+        .and_then(Value::as_str)
+}
+
+/// Playlists and artist pages keep the album in a column of its own, after artists and plays.
+fn find_linked_album(columns: &[Value]) -> Option<String> {
+    columns.iter().skip(2)
+        .filter_map(|column| column.pointer("/musicResponsiveListItemFlexColumnRenderer/text"))
+        .find(|text| {
+            let mut endpoints = Vec::new();
+            walk(text, "browseEndpoint", &mut endpoints);
+            endpoints.iter().any(|endpoint| {
+                page_type(endpoint) == Some("MUSIC_PAGE_TYPE_ALBUM")
+                    || endpoint.get("browseId").and_then(Value::as_str).is_some_and(|id| id.starts_with("MPRE"))
+            })
+        })
+        .map(runs_text)
+        .filter(|album| !album.trim().is_empty())
 }
 
 /// Splits the credit `artist` the way YouTube Music does, one text run per artist. Only
@@ -141,7 +182,7 @@ fn links_to_artist(run: &Value) -> bool {
 fn parse_artists(text: &Value, artist: &str) -> Vec<String> {
     let Some(runs) = text.get("runs").and_then(Value::as_array) else { return Vec::new(); };
     let run_text = |run: &Value| run.get("text").and_then(Value::as_str).unwrap_or_default().to_string();
-    runs.split(|run| PART_SEPARATORS.contains(&run_text(run).trim()))
+    runs.split(|run| matches!(run_text(run).trim(), "•" | "·"))
         .find(|part| clean_artist(&part.iter().map(run_text).collect::<String>()) == artist)
         .filter(|part| part.iter().any(links_to_artist))
         .map(|part| {
@@ -209,7 +250,9 @@ pub fn parse_item(renderer: &Value) -> Option<MusicItem> {
 
     let artist = clean_artist(clean_parts.first().copied().unwrap_or(UNKNOWN_ARTIST)).to_string();
     let artists = parse_artists(metadata_text, &artist);
-    let album = clean_parts.get(1).copied().unwrap_or(UNKNOWN_ALBUM).to_string();
+    let album = clean_parts.get(1).map(|album| album.to_string())
+        .or_else(|| find_linked_album(columns?))
+        .unwrap_or_else(|| UNKNOWN_ALBUM.to_string());
 
     let duration = renderer.get("fixedColumns").and_then(Value::as_array)
         .and_then(|values| values.first())
@@ -247,6 +290,8 @@ pub fn parse_item(renderer: &Value) -> Option<MusicItem> {
         genre: None,
         itunes_track_id: None,
         is_explicit,
+        is_unavailable: renderer.get("musicItemRendererDisplayPolicy").and_then(Value::as_str)
+            == Some("MUSIC_ITEM_RENDERER_DISPLAY_POLICY_GREY_OUT"),
     })
 }
 
@@ -255,6 +300,24 @@ pub fn parse_queue_song(response: &Value, video_id: &str) -> Option<MusicItem> {
     let mut renderers = Vec::new();
     walk(response, "playlistPanelVideoRenderer", &mut renderers);
     renderers.into_iter().filter_map(parse_item).find(|item| item.video_id == video_id)
+}
+
+/// Rows of a radio queue. Songs that also exist as a video come wrapped together with it.
+pub fn parse_related_songs(response: &Value) -> Vec<MusicItem> {
+    let mut panels = Vec::new();
+    walk(response, "playlistPanelRenderer", &mut panels);
+    let mut seen = std::collections::HashSet::new();
+    panels.into_iter()
+        .filter_map(|panel| panel.get("contents")?.as_array())
+        .flatten()
+        .filter_map(|row| {
+            row.get("playlistPanelVideoRenderer").or_else(|| {
+                row.pointer("/playlistPanelVideoWrapperRenderer/primaryRenderer/playlistPanelVideoRenderer")
+            })
+        })
+        .filter_map(parse_item)
+        .filter(|item| seen.insert(item.video_id.clone()))
+        .collect()
 }
 
 pub fn parse_search_items(response: &Value) -> Vec<MusicItem> {
@@ -274,7 +337,9 @@ pub fn parse_search_items(response: &Value) -> Vec<MusicItem> {
                 "global chart", "viral chart", "music chart", "daily chart",
                 "weekly chart", "charts", "playlist", "mix", "radio",
             ];
-            if chart_terms.iter().any(|term| title.contains(term) || album.contains(term)) {
+            // A row that stands for one video is a song, whatever its title is.
+            let is_song = renderer.pointer("/playlistItemData/videoId").is_some();
+            if !is_song && chart_terms.iter().any(|term| title.contains(term) || album.contains(term)) {
                 continue;
             }
             if !items.iter().any(|existing: &MusicItem| existing.video_id == item.video_id) {
@@ -308,16 +373,10 @@ pub fn parse_search_entities(response: &Value, kind: &str) -> Vec<SearchEntity> 
                 return None;
             }
 
-            let mut browse_endpoints = Vec::new();
-            walk(renderer, "browseEndpoint", &mut browse_endpoints);
-            let browse_id = renderer
-                .pointer("/navigationEndpoint/browseEndpoint/browseId")
-                .and_then(Value::as_str)
-                .or_else(|| {
-                    browse_endpoints
-                        .iter()
-                        .find_map(|endpoint| endpoint.get("browseId").and_then(Value::as_str))
-                });
+            // Links inside the row lead elsewhere, a song for example links to its artist.
+            let endpoint = renderer.pointer("/navigationEndpoint/browseEndpoint")
+                .or_else(|| renderer.pointer("/title/runs/0/navigationEndpoint/browseEndpoint"));
+            let browse_id = endpoint.and_then(|endpoint| endpoint.get("browseId")).and_then(Value::as_str);
             let mut watch_endpoints = Vec::new();
             walk(renderer, "watchEndpoint", &mut watch_endpoints);
             let playlist_id = renderer
@@ -342,15 +401,10 @@ pub fn parse_search_entities(response: &Value, kind: &str) -> Vec<SearchEntity> 
             } else {
                 id
             };
-            let mut music_configs = Vec::new();
-            walk(renderer, "browseEndpointContextMusicConfig", &mut music_configs);
-            let page_type = music_configs
-                .iter()
-                .find_map(|config| config.get("pageType").and_then(Value::as_str));
+            let page_type = endpoint.and_then(page_type);
             let valid_kind = match kind {
-                "artists" => {
-                    id.starts_with("UC") || page_type == Some("MUSIC_PAGE_TYPE_ARTIST")
-                }
+                // Channels of listeners have ids like those of artists.
+                "artists" => page_type.map_or(id.starts_with("UC"), |kind| kind == "MUSIC_PAGE_TYPE_ARTIST"),
                 "albums" => {
                     id.starts_with("MPRE") || page_type == Some("MUSIC_PAGE_TYPE_ALBUM")
                 }
@@ -450,6 +504,39 @@ mod tests {
     }
 
     #[test]
+    fn does_not_mistake_the_artist_link_of_a_song_for_an_artist() {
+        let artist_page = |kind: &str| json!({"browseEndpoint": {
+            "browseId": "UCartist",
+            "browseEndpointContextSupportedConfigs": {"browseEndpointContextMusicConfig": {"pageType": kind}}
+        }});
+        let column = |run: Value| json!({"musicResponsiveListItemFlexColumnRenderer": {"text": {"runs": [run]}}});
+        let song = json!({"musicResponsiveListItemRenderer": {"flexColumns": [
+            column(json!({"text": "A Song"})),
+            column(json!({"text": "Example Artist", "navigationEndpoint": artist_page("MUSIC_PAGE_TYPE_ARTIST")}))
+        ]}});
+        assert!(parse_search_entities(&song, "artists").is_empty());
+
+        let row = |kind: &str| json!({"musicResponsiveListItemRenderer": {
+            "flexColumns": [column(json!({"text": "Example Artist"}))],
+            "navigationEndpoint": artist_page(kind)
+        }});
+        assert_eq!(parse_search_entities(&row("MUSIC_PAGE_TYPE_ARTIST"), "artists")[0].title, "Example Artist");
+        assert!(parse_search_entities(&row("MUSIC_PAGE_TYPE_USER_CHANNEL"), "artists").is_empty());
+    }
+
+    #[test]
+    fn finds_songs_whose_title_sounds_like_a_chart() {
+        let response = json!({"musicResponsiveListItemRenderer": {
+            "flexColumns": [
+                {"musicResponsiveListItemFlexColumnRenderer": {"text": {"runs": [{"text": "Radio Ga Ga (Remix)"}]}}},
+                {"musicResponsiveListItemFlexColumnRenderer": {"text": {"runs": [{"text": "Queen"}]}}}
+            ],
+            "playlistItemData": {"videoId": "video-123"}
+        }});
+        assert_eq!(parse_search_items(&response).len(), 1);
+    }
+
+    #[test]
     fn parses_playlist_ids_from_playlist_results() {
         let response = json!({
             "contents": [
@@ -529,6 +616,24 @@ mod tests {
         assert_eq!(song.album, UNKNOWN_ALBUM);
         assert_eq!(song.duration, "2:42");
         assert!(parse_queue_song(&response, "another-id").is_none());
+    }
+
+    #[test]
+    fn reads_related_songs_without_their_video_versions() {
+        let row = |id: &str| json!({"playlistPanelVideoRenderer": {
+            "title": {"runs": [{"text": id}]},
+            "longBylineText": {"runs": [{"text": "Artist • First Album • 2020"}]},
+            "videoId": id
+        }});
+        let response = json!({"playlistPanelRenderer": {"contents": [
+            row("a"),
+            {"playlistPanelVideoWrapperRenderer": {"primaryRenderer": row("b"), "counterpart": [{"counterpartRenderer": row("b-video")}]}},
+            row("a"),
+            {"automixPreviewVideoRenderer": {}}
+        ]}});
+        let songs = parse_related_songs(&response);
+        assert_eq!(songs.iter().map(|song| song.video_id.as_str()).collect::<Vec<_>>(), ["a", "b"]);
+        assert_eq!((songs[0].album.as_str(), songs[0].year.as_deref()), ("First Album", Some("2020")));
     }
 
     #[test]

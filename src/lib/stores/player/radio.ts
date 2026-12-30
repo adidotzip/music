@@ -3,7 +3,7 @@ import {
 	getRecommendationQueries,
 	pickNextSong,
 	pickUpcomingSongs,
-} from '#lib/discovery/recommendations.ts'
+} from '#lib/discovery/radio-recommendations.ts'
 import { type DiscoverySong, songFromInnerTube } from '#lib/discovery/song.ts'
 import type { QueueStore } from './queue.svelte.ts'
 

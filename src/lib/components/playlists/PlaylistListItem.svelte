@@ -40,6 +40,8 @@
 		menuItems,
 	}: Props = $props()
 
+	let brokenCover = $state('')
+
 	const query = createLibraryValueQuery(
 		() => 'playlists',
 		() => playlistId,
@@ -78,8 +80,21 @@
 				{@render icon(playlist)}
 			{/if}
 		{:else}
-			<div class="rounded-3xl bg-surfaceContainerHigh p-2 text-onSurfaceVariant/54">
-				<Icon type={icon ?? fallbackIcon()} />
+			{const cover = $derived(playlist?.source?.artworkUrl)}
+			<div
+				class="grid size-10 place-items-center overflow-hidden rounded-xl bg-surfaceContainerHigh text-onSurfaceVariant"
+			>
+				{#if cover && cover !== brokenCover && !icon}
+					<img
+						src={cover}
+						alt=""
+						loading="lazy"
+						class="size-full object-cover"
+						onerror={() => (brokenCover = cover)}
+					>
+				{:else}
+					<Icon type={icon ?? fallbackIcon()} />
+				{/if}
 			</div>
 		{/if}
 

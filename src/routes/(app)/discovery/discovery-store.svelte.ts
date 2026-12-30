@@ -1,4 +1,11 @@
+import { errorMessage, SongsController } from '#lib/components/discovery/songs-controller.svelte.ts'
 import { onDatabaseChange } from '#lib/db/events.ts'
+import {
+	type ArtistProfile,
+	getArtistProfile,
+	pickQueriedArtist,
+	searchArtists,
+} from '#lib/discovery/catalog.ts'
 import {
 	type InnerTubeEntitySearchKind,
 	type InnerTubeSearchEntity,
@@ -8,16 +15,10 @@ import {
 import {
 	cacheSearchResults,
 	getCachedSearchResults,
-	mapInnerTubeSong,
+	mapInnerTubeSongs,
 } from '#lib/discovery/metadata-cache.ts'
-import { importYouTubeMusicPlaylist } from '#lib/discovery/playlist-import.ts'
-import { isAppleArtworkUrl, resolveSongMetadata } from '#lib/discovery/resolve-metadata.ts'
-import {
-	type DiscoveryTrackLibraryState,
-	getDiscoveryTrackStates,
-	getSavedDiscoveryTracks,
-	saveDiscoverySong,
-} from '#lib/discovery/save-track.ts'
+import { discoveryHome } from '#lib/discovery/recommendations/home-state.svelte.ts'
+import { getSavedDiscoveryTracks } from '#lib/discovery/save-track.ts'
 import {
 	type DiscoverySong,
 	hasIncompleteMetadata,
@@ -25,12 +26,9 @@ import {
 	normalizeSongTitle,
 	songFromSavedTrack,
 } from '#lib/discovery/song.ts'
-import { toggleFavoriteTrack } from '#lib/library/playlists-actions.ts'
-import { getYouTubeVideoId } from '#lib/stores/player/external-tracks.ts'
-import type { PlayerStore } from '#lib/stores/player/player.svelte.ts'
 import {
-	DEFAULT_CATEGORY,
 	type DiscoveryCategoryId,
+	FOR_YOU_CATEGORY,
 	getCategoryQuery,
 	isDiscoveryCategoryId,
 } from './categories.ts'
@@ -76,38 +74,25 @@ const narrowToExactMatches = (query: string, songs: DiscoverySong[]): DiscoveryS
 	return matches.length > 0 ? matches : songs
 }
 
-const errorMessage = (error: unknown, fallback: string): string => {
-	console.warn(fallback, error)
-
-	// Native commands reject with plain strings.
-	return typeof error === 'string' && error ? error : fallback
-}
-
-export class DiscoveryStore {
-	readonly #player: PlayerStore
-
+export class DiscoveryStore extends SongsController {
 	activeTab: DiscoveryTab = $state('discover')
 	searchKind: DiscoverySearchKind = $state('songs')
 	/** Null while showing the results of a search. */
-	category: DiscoveryCategoryId | null = $state(DEFAULT_CATEGORY)
+	category: DiscoveryCategoryId | null = $state(FOR_YOU_CATEGORY)
 	query = $state('')
-	error = $state('')
 	isOnline = $state(navigator.onLine)
 
+	#queriedArtist: ArtistProfile | null | undefined = $state.raw()
+	#queriedArtistQuery = ''
 	#results: DiscoverySong[] = $state.raw([])
 	#entities: InnerTubeSearchEntity[] = $state.raw([])
 	#saved: DiscoverySong[] = $state.raw([])
-	#libraryStates: ReadonlyMap<string, DiscoveryTrackLibraryState> = $state.raw(new Map())
-	#busyIds: ReadonlySet<string> = $state.raw(new Set())
-	#busyPlaylistIds: ReadonlySet<string> = $state.raw(new Set())
-	#enrichingIds: ReadonlySet<string> = $state.raw(new Set())
 	#isSearching = $state(false)
 	#isSearchingEntities = $state(false)
 	#isLoadingSaved = $state(false)
 
 	/** Changes with every search, results of an older one are discarded. */
 	#searchId = 0
-	#playbackId = 0
 
 	readonly songs = $derived(this.activeTab === 'saved' ? this.#saved : this.#results)
 	readonly entities = $derived(this.#entities)
@@ -120,21 +105,11 @@ export class DiscoveryStore {
 				: this.#isSearchingEntities,
 	)
 
-	get #activeVideoId(): string | undefined {
-		const { activeTrack } = this.#player
-
-		return activeTrack && getYouTubeVideoId(activeTrack)
-	}
-
-	constructor(player: PlayerStore) {
-		this.#player = player
-	}
-
-	getLibraryState = (song: DiscoverySong) => this.#libraryStates.get(song.videoId)
-	isActive = (song: DiscoverySong): boolean => this.#activeVideoId === song.videoId
-	isPlaying = (song: DiscoverySong): boolean => this.isActive(song) && this.#player.playing
-	isBusy = (song: DiscoverySong): boolean => this.#busyIds.has(song.videoId)
-	isEnriching = (song: DiscoverySong): boolean => this.#enrichingIds.has(song.videoId)
+	/** The artist the query names. Undefined while unknown, null when there is none. */
+	readonly queriedArtist = $derived(this.#queriedArtist)
+	readonly isHome = $derived(
+		this.activeTab === 'discover' && !this.query && this.category === FOR_YOU_CATEGORY,
+	)
 
 	/** Restores the previous visit and keeps the lists current until the returned cleanup runs. */
 	mount(): () => void {
@@ -162,7 +137,6 @@ export class DiscoveryStore {
 				)
 			) {
 				void this.#loadSaved()
-				void this.#refreshLibraryStates()
 			}
 		})
 
@@ -179,7 +153,6 @@ export class DiscoveryStore {
 
 		return () => {
 			this.#searchId += 1
-			this.#playbackId += 1
 			this.#saveSession()
 			window.removeEventListener('online', this.#handleOnline)
 			window.removeEventListener('offline', this.#handleOffline)
@@ -211,40 +184,23 @@ export class DiscoveryStore {
 		this.category = category
 		this.query = ''
 		this.searchKind = 'songs'
-		void this.#load()
-	}
-
-	searchRelated = (term: string): void => {
-		this.searchKind = 'songs'
-		this.search(term)
-	}
-
-	isImportingPlaylist = (entity: InnerTubeSearchEntity): boolean =>
-		this.#busyPlaylistIds.has(entity.id)
-
-	importPlaylist = async (entity: InnerTubeSearchEntity): Promise<void> => {
-		if (this.#busyPlaylistIds.has(entity.id)) {
-			return
+		this.#queriedArtist = null
+		this.#queriedArtistQuery = ''
+		if (category === FOR_YOU_CATEGORY) {
+			this.#showNothing()
+		} else {
+			void this.#load()
 		}
+	}
 
+	/** Home brings its own content. Results still on their way belong to another view. */
+	#showNothing(): void {
+		this.#searchId += 1
 		this.error = ''
-		this.#busyPlaylistIds = new Set([...this.#busyPlaylistIds, entity.id])
-		try {
-			const imported = await importYouTubeMusicPlaylist(entity.id)
-			snackbar({
-				id: `discovery-import-${entity.id}`,
-				message: m.discoveryPlaylistImportComplete({
-					name: imported.name,
-					count: imported.importedCount,
-				}),
-			})
-		} catch (error) {
-			this.error = errorMessage(error, m.discoveryErrorImportPlaylist())
-		} finally {
-			this.#busyPlaylistIds = new Set(
-				[...this.#busyPlaylistIds].filter((id) => id !== entity.id),
-			)
-		}
+		this.#results = []
+		this.#entities = []
+		this.#isSearching = false
+		this.#isSearchingEntities = false
 	}
 
 	showSaved = (): void => {
@@ -254,177 +210,38 @@ export class DiscoveryStore {
 	}
 
 	refresh = (): void => {
-		if (this.query && this.searchKind !== 'songs') {
+		if (this.isHome) {
+			discoveryHome.refresh()
+		} else if (this.query && this.searchKind !== 'songs') {
 			void this.#loadEntities()
 		} else {
 			void this.#load({ force: true })
 		}
 	}
 
-	play = async (song: DiscoverySong): Promise<void> => {
-		this.error = ''
-		if (this.isActive(song)) {
-			this.#player.togglePlay()
-
-			return
-		}
-
-		this.#playbackId += 1
-		const playbackId = this.#playbackId
-		if (this.#playDownloaded(song)) {
-			return
-		}
-
-		if (!navigator.onLine) {
-			this.error = m.discoveryOfflineMessage()
-
-			return
-		}
-
-		const withCover = await this.#withAlbumCover(song)
-		if (playbackId === this.#playbackId) {
-			this.#player.playDiscoverySong(withCover)
-		}
-	}
-
-	enqueue = (song: DiscoverySong, position: 'next' | 'last'): void => {
-		const state = this.getLibraryState(song)
-		if (state?.isDownloaded) {
-			this.#player.queue.enqueue([state.trackId], position)
-		} else {
-			this.#player.queueDiscoverySong(song, position)
-		}
-
-		const { title } = song
-		snackbar({
-			id: `discovery-queue-${song.videoId}`,
-			message:
-				position === 'next'
-					? m.discoveryPlayingNext({ title })
-					: m.discoveryAddedToQueue({ title }),
-		})
-	}
-
-	toggleFavorite = (song: DiscoverySong): Promise<void> =>
-		this.#runBusy(song, m.discoveryErrorFavorites(), async () => {
-			const wasFavorite = this.getLibraryState(song)?.isFavorite ?? false
-			const trackId = await saveDiscoverySong(song)
-			if (!(await toggleFavoriteTrack(wasFavorite, trackId))) {
-				throw new Error('Favorites were not updated')
-			}
-
-			snackbar({
-				id: `discovery-fav-${song.videoId}`,
-				message: wasFavorite
-					? m.discoveryRemovedFromFavorites()
-					: m.discoveryAddedToFavorites(),
-				controls: {
-					label: m.discoveryUndo(),
-					action: () => void toggleFavoriteTrack(!wasFavorite, trackId),
-				},
-			})
-		})
-
-	/** Saves the metadata of a song, so that it can be referenced by a playlist. */
-	saveForPlaylist = async (song: DiscoverySong): Promise<number | undefined> => {
-		let trackId: number | undefined
-		await this.#runBusy(song, m.discoveryErrorPlaylist(), async () => {
-			trackId = await saveDiscoverySong(song)
-		})
-
-		return trackId
-	}
-
-	refreshMetadata = async (song: DiscoverySong): Promise<void> => {
-		if (this.isEnriching(song)) {
-			return
-		}
-
-		try {
-			await this.#enrich(song)
-			snackbar({ id: `meta-${song.videoId}`, message: m.discoveryMetadataRefreshed() })
-		} catch (error) {
-			this.error = errorMessage(error, m.discoveryErrorMetadata())
-		}
+	protected override getListedSongs(): readonly DiscoverySong[] {
+		return [...this.#results, ...this.#saved, ...(this.#queriedArtist?.songs ?? [])]
 	}
 
 	/**
-	 * Plays the stored audio, followed by the other downloaded songs of the list. Search results
-	 * stream while online instead, because only streams continue with similar songs.
+	 * Search results stream while online even if they are downloaded, because only streams
+	 * continue with similar songs.
 	 */
-	#playDownloaded(song: DiscoverySong): boolean {
-		const state = this.getLibraryState(song)
+	protected override playDownloaded(song: DiscoverySong): boolean {
 		const isStreamPreferred = this.isOnline && this.activeTab === 'discover'
-		if (!state?.isDownloaded || isStreamPreferred) {
+		if (!this.getLibraryState(song)?.isDownloaded || isStreamPreferred) {
 			return false
 		}
 
-		const downloadedIds = this.songs
-			.map(this.getLibraryState)
-			.filter((other) => other !== undefined)
-			.filter((other) => other.isDownloaded)
-			.map((other) => other.trackId)
-		this.#player.playFrom(downloadedIds.indexOf(state.trackId), downloadedIds)
+		this.playDownloadedFrom(song, this.songs)
 
 		return true
 	}
 
-	/**
-	 * The operating system shows the cover of what is playing, for which a video
-	 * thumbnail is a poor fit.
-	 */
-	async #withAlbumCover(song: DiscoverySong): Promise<DiscoverySong> {
-		if (isAppleArtworkUrl(song.artwork)) {
-			return song
-		}
-
-		try {
-			const { song: resolved, appleArtwork } = await resolveSongMetadata(song)
-			this.#replaceSong(resolved)
-
-			return appleArtwork ? { ...resolved, artwork: appleArtwork } : resolved
-		} catch {
-			// Playback matters more than its cover.
-			return song
-		}
-	}
-
-	async #runBusy(
-		song: DiscoverySong,
-		failureMessage: string,
-		action: () => Promise<void>,
-	): Promise<void> {
-		const { videoId } = song
-		if (this.#busyIds.has(videoId)) {
-			return
-		}
-
-		this.error = ''
-		this.#busyIds = new Set([...this.#busyIds, videoId])
-		try {
-			await action()
-			await this.#refreshLibraryStates()
-		} catch (error) {
-			this.error = errorMessage(error, failureMessage)
-		} finally {
-			this.#busyIds = new Set([...this.#busyIds].filter((id) => id !== videoId))
-		}
-	}
-
-	#replaceSong(song: DiscoverySong): void {
-		const replace = (songs: DiscoverySong[]) =>
-			songs.map((other) => (other.videoId === song.videoId ? song : other))
-		this.#results = replace(this.#results)
-	}
-
-	async #enrich(song: DiscoverySong): Promise<void> {
-		const { videoId } = song
-		this.#enrichingIds = new Set([...this.#enrichingIds, videoId])
-		try {
-			this.#replaceSong((await resolveSongMetadata(song)).song)
-		} finally {
-			this.#enrichingIds = new Set([...this.#enrichingIds].filter((id) => id !== videoId))
-		}
+	protected override replaceSong(song: DiscoverySong): void {
+		this.#results = this.#results.map((other) =>
+			other.videoId === song.videoId ? song : other,
+		)
 	}
 
 	async #enrichIncomplete(songs: readonly DiscoverySong[], searchId: number): Promise<void> {
@@ -438,7 +255,7 @@ export class DiscoveryStore {
 			}
 
 			try {
-				await this.#enrich(song)
+				await this.enrich(song)
 			} catch {
 				// The song stays usable with what is already known about it.
 			}
@@ -446,13 +263,14 @@ export class DiscoveryStore {
 	}
 
 	async #load({ force = false } = {}): Promise<void> {
-		const query = this.query || getCategoryQuery(this.category ?? DEFAULT_CATEGORY)
+		const query = this.query || getCategoryQuery(this.category ?? FOR_YOU_CATEGORY)
 		this.#searchId += 1
 		const searchId = this.#searchId
 		this.error = ''
 		this.#entities = []
 		this.#isSearchingEntities = false
-		if (!this.isOnline) {
+		if (!(this.isOnline && query)) {
+			this.#results = []
 			this.#isSearching = false
 
 			return
@@ -460,7 +278,6 @@ export class DiscoveryStore {
 
 		const cached = getCachedSearchResults(query)
 		this.#results = cached ?? []
-		void this.#refreshLibraryStates()
 		if (cached && !force) {
 			this.#isSearching = false
 			void this.#enrichIncomplete(cached, searchId)
@@ -470,7 +287,7 @@ export class DiscoveryStore {
 
 		this.#isSearching = true
 		try {
-			const found = (await searchInnerTube(query)).map(mapInnerTubeSong)
+			const found = mapInnerTubeSongs(await searchInnerTube(query))
 			if (searchId !== this.#searchId) {
 				return
 			}
@@ -481,7 +298,6 @@ export class DiscoveryStore {
 				this.error = m.discoveryEmptySearch()
 			}
 			cacheSearchResults(query, songs)
-			void this.#refreshLibraryStates()
 			void this.#enrichIncomplete(songs, searchId)
 		} catch (error) {
 			if (searchId === this.#searchId) {
@@ -495,7 +311,36 @@ export class DiscoveryStore {
 	}
 
 	#loadSearch(): Promise<void> {
+		void this.#loadQueriedArtist()
+
 		return this.searchKind === 'songs' ? this.#load() : this.#loadEntities()
+	}
+
+	/** The profile complements the results, so they neither wait for it nor fail with it. */
+	async #loadQueriedArtist(): Promise<void> {
+		const { query } = this
+		if (this.#queriedArtistQuery === query) {
+			return
+		}
+
+		this.#queriedArtistQuery = query
+		this.#queriedArtist = undefined
+		if (!(query && this.isOnline)) {
+			this.#queriedArtist = null
+
+			return
+		}
+
+		let profile: ArtistProfile | null = null
+		try {
+			const artist = pickQueriedArtist(query, await searchArtists(query))
+			profile = artist ? await getArtistProfile(artist.id) : null
+		} catch (error) {
+			console.warn('Failed to look up the searched artist', error)
+		}
+		if (this.#queriedArtistQuery === query) {
+			this.#queriedArtist = profile
+		}
 	}
 
 	async #loadEntities(): Promise<void> {
@@ -518,7 +363,10 @@ export class DiscoveryStore {
 
 		this.#isSearchingEntities = true
 		try {
-			const entities = await searchInnerTubeEntities(query, kind)
+			const entities =
+				kind === 'artists'
+					? await searchArtists(query)
+					: await searchInnerTubeEntities(query, kind)
 			if (searchId !== this.#searchId) {
 				return
 			}
@@ -545,20 +393,10 @@ export class DiscoveryStore {
 			this.#saved = (await getSavedDiscoveryTracks())
 				.map(songFromSavedTrack)
 				.filter((song) => song !== undefined)
-			await this.#refreshLibraryStates()
 		} catch (error) {
 			this.error = errorMessage(error, m.discoveryErrorLoadSaved())
 		} finally {
 			this.#isLoadingSaved = false
-		}
-	}
-
-	async #refreshLibraryStates(): Promise<void> {
-		const songs = [...this.#results, ...this.#saved]
-		try {
-			this.#libraryStates = await getDiscoveryTrackStates(songs.map((song) => song.videoId))
-		} catch (error) {
-			console.warn('Failed to read the library state of Discovery songs', error)
 		}
 	}
 

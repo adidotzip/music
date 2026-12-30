@@ -17,12 +17,6 @@
 	import type { TrackRowLocator } from '#lib/components/tracks/use-track-menu-items.ts'
 	import { type Playlist, UNKNOWN_ITEM } from '#lib/db/entities.ts'
 	import { initPageQueries } from '#lib/db/query/page-query.svelte.ts'
-	import { getInnerTubeArtistArtwork } from '#lib/discovery/innertube.ts'
-	import {
-		downloadYouTubeMusicPlaylistOffline,
-		type PlaylistOfflineDownloadResult,
-		playlistContainsYouTubeTracks,
-	} from '#lib/discovery/playlist-import.ts'
 	import {
 		createManagedArtwork,
 		getAlbumManagedArtworkSource,
@@ -35,17 +29,15 @@
 	} from '#lib/library/playlists-actions.ts'
 	import { isDesktopApp } from '#lib/platform/desktop.ts'
 	import type { QueueOrigin } from '#lib/stores/player/queue.svelte.ts'
+	import ArtistDetails from './ArtistDetails.svelte'
+	import PlaylistOnlineStatus from './PlaylistOnlineStatus.svelte'
 
 	const { data } = $props()
 
 	const main = useMainStore()
 	const dialogs = useDialogsStore()
 	const player = usePlayer()
-
-	/** Null unless a download is running. */
-	let downloadProgress = $state.raw<{ completed: number; total: number } | null>(null)
-	let artistArtwork = $state<string>()
-	let playlistHasYouTubeTracks = $state(false)
+	const isDesktop = isDesktopApp()
 
 	initPageQueries(() => data)
 
@@ -53,119 +45,7 @@
 	const tracks = $derived(data.tracksQuery.value)
 	const slug = $derived(data.slug)
 
-	$effect(() => {
-		const artistName = slug === 'artists' ? item.name : undefined
-		if (!(artistName && isDesktopApp())) {
-			artistArtwork = undefined
-			return
-		}
-
-		let cancelled = false
-		artistArtwork = undefined
-		untrack(() => {
-			void getInnerTubeArtistArtwork(artistName)
-				.then((url) => {
-					if (!cancelled) {
-						artistArtwork = url
-					}
-				})
-				.catch((error: unknown) => {
-					if (!cancelled) {
-						console.warn('Could not load YouTube artist artwork', error)
-					}
-				})
-		})
-
-		return () => {
-			cancelled = true
-		}
-	})
-
 	const isFavoritesView = $derived(slug === 'playlists' && item.id === FAVORITE_PLAYLIST_ID)
-
-	$effect(() => {
-		if (slug !== 'playlists') {
-			playlistHasYouTubeTracks = false
-			return
-		}
-
-		const playlistTracks = tracks
-		if (!('entries' in playlistTracks)) {
-			playlistHasYouTubeTracks = false
-			return
-		}
-
-		const playlistId = item.id
-		let cancelled = false
-		playlistHasYouTubeTracks = false
-		untrack(() => {
-			void playlistContainsYouTubeTracks(playlistId)
-				.then((hasTracks) => {
-					if (!cancelled) {
-						playlistHasYouTubeTracks = hasTracks
-					}
-				})
-				.catch((error: unknown) => {
-					if (!cancelled) {
-						snackbar.unexpectedError(error)
-					}
-				})
-		})
-
-		return () => {
-			cancelled = true
-		}
-	})
-
-	const getDownloadMessage = (result: PlaylistOfflineDownloadResult) => {
-		const failureDetails = result.failures
-			.map(({ title, reason }) => `${title}: ${reason}`)
-			.join('\n')
-		const stoppedEarly =
-			result.skipped > 0 && result.stopReason
-				? `${m.youtubePlaylistStoppedEarly({ count: result.skipped })} ${result.stopReason}`
-				: ''
-
-		if (result.failed > 0) {
-			return [
-				m.youtubePlaylistDownloadedPartially({
-					count: result.downloaded,
-					failed: result.failed,
-				}),
-				failureDetails,
-				stoppedEarly,
-			]
-				.filter(Boolean)
-				.join('\n')
-		}
-
-		return [
-			result.downloaded > 0
-				? m.youtubePlaylistDownloaded({ count: result.downloaded })
-				: m.youtubePlaylistAlreadyOffline(),
-			stoppedEarly,
-		]
-			.filter(Boolean)
-			.join('\n')
-	}
-
-	const downloadPlaylistOffline = async () => {
-		const playlistId = item.id
-		downloadProgress = { completed: 0, total: rows.count }
-		try {
-			const result = await downloadYouTubeMusicPlaylistOffline(playlistId, (completed, total) => {
-				downloadProgress = { completed, total }
-			})
-			snackbar({
-				id: `youtube-playlist-download-${playlistId}`,
-				message: getDownloadMessage(result),
-			})
-		} catch (error) {
-			snackbar.unexpectedError(error)
-		} finally {
-			downloadProgress = null
-		}
-	}
 
 	const artworkSrc = createManagedArtwork(() => {
 		if (slug !== 'playlists') {
@@ -276,103 +156,7 @@
 	<Header title={data.singularTitle()} />
 {/if}
 
-<div class="@container flex grow flex-col px-4 pb-4">
-	<section
-		class={[
-			'flex w-full flex-col gap-5 py-5 @2xl:flex-row @2xl:items-center',
-			slug === 'artists' ? 'artist-header' : '',
-		]}
-	>
-		{#if slug === 'albums'}
-			<AnimatedArtwork
-				artist={formatArtists((item as AlbumData).artists)}
-				album={(item as AlbumData).name}
-				src={artworkSrc()}
-				alt={item.name}
-				fallbackIcon="album"
-				class="mx-auto aspect-square w-full max-w-64 shrink-0 rounded-2xl @2xl:mx-0 @2xl:w-56"
-			/>
-		{:else if slug === 'artists'}
-			<div
-				class="mx-auto grid aspect-square w-40 shrink-0 place-items-center rounded-full bg-surfaceContainerHigh @2xl:mx-0 @2xl:size-48"
-			>
-				{#if artistArtwork}
-					<img
-						src={artistArtwork}
-						alt={item.name}
-						class="size-full rounded-full object-cover"
-						onerror={() => (artistArtwork = undefined)}
-					>
-				{:else}
-					<Icon type="person" class="size-20 text-onSurfaceVariant" />
-				{/if}
-			</div>
-		{:else}
-			<Artwork
-				src={artworkSrc()}
-				fallbackIcon="playlist"
-				class="mx-auto h-49 shrink-0 rounded-2xl"
-			/>
-		{/if}
-
-		<div class="flex min-w-0 grow flex-col justify-center gap-2 text-center @2xl:text-left">
-			<div class="text-label-md font-medium uppercase tracking-wide text-onSurfaceVariant">
-				{data.singularTitle()}
-			</div>
-			<h1 class="text-headline-large font-semibold tracking-tight text-onSurface">
-				{formatNameOrUnknown(item.name)}
-			</h1>
-			{#if description}
-				<div class="text-body-md text-onSurfaceVariant">{description}</div>
-			{/if}
-			{#if artists}
-				<div class="text-body-lg text-onSurfaceVariant">{artists}</div>
-			{/if}
-			<div class="text-body-sm text-onSurfaceVariant">
-				{#if slug === 'albums' && (item as AlbumData).year !== UNKNOWN_ITEM}
-					{(item as AlbumData).year}
-					·
-				{/if}
-				{m.libraryTracksCount({ count: rows.count })}
-			</div>
-
-			<div class="mt-3 flex flex-wrap items-center justify-center gap-2 @2xl:justify-start">
-				<Button
-					kind="filled"
-					class="min-w-28"
-					disabled={rows.count === 0}
-					onclick={() => player.playFrom(0, rows.trackIds(), queueOrigin)}
-				>
-					<Icon type="play" />
-					{m.play()}
-				</Button>
-				<Button
-					kind="outlined"
-					disabled={rows.count === 0}
-					onclick={() => player.playFrom('shuffle', rows.trackIds(), queueOrigin)}
-				>
-					<Icon type="shuffle" />
-					{m.shuffle()}
-				</Button>
-				{#if playlistHasYouTubeTracks}
-					<Button
-						kind="outlined"
-						disabled={downloadProgress !== null || rows.count === 0}
-						onclick={downloadPlaylistOffline}
-					>
-						<Icon type="download" />
-						{downloadProgress
-							? m.youtubePlaylistDownloading(downloadProgress)
-							: m.youtubePlaylistDownload()}
-					</Button>
-				{/if}
-				{#if menuItems}
-					<MenuButton tooltip={m.more()} menuItems={() => menuItems} />
-				{/if}
-			</div>
-		</div>
-	</section>
-
+{#snippet tracksList()}
 	<TracksListContainer
 		source={tracksSource}
 		predefinedMenuItems={{
@@ -383,4 +167,89 @@
 		}}
 		menuItems={slug === 'playlists' ? playlistTrackMenuItems : undefined}
 	/>
+{/snippet}
+
+<div class="@container flex grow flex-col px-4 pb-4">
+	{#if slug === 'artists'}
+		<ArtistDetails
+			name={item.name}
+			trackCount={rows.count}
+			albumIds={data.artistAlbumsQuery.value}
+			{menuItems}
+			onplay={(start) => player.playFrom(start, rows.trackIds(), queueOrigin)}
+			tracks={tracksList}
+		/>
+	{:else}
+		<section class="flex w-full flex-col gap-5 py-5 @2xl:flex-row @2xl:items-center">
+			{#if slug === 'albums'}
+				<AnimatedArtwork
+					artist={formatArtists((item as AlbumData).artists)}
+					album={(item as AlbumData).name}
+					src={artworkSrc()}
+					alt={item.name}
+					fallbackIcon="album"
+					class="mx-auto aspect-square w-full max-w-64 shrink-0 rounded-2xl @2xl:mx-0 @2xl:w-56"
+				/>
+			{:else}
+				<Artwork
+					src={artworkSrc() ?? (item as Playlist).source?.artworkUrl}
+					fallbackIcon="playlist"
+					class="mx-auto h-49 shrink-0 rounded-2xl"
+				/>
+			{/if}
+
+			<div class="flex min-w-0 grow flex-col justify-center gap-2 text-center @2xl:text-left">
+				<div class="text-label-lg text-onSurfaceVariant">
+					{data.singularTitle()}
+				</div>
+				<h1 class="text-headline-md font-semibold text-onSurface">
+					{formatNameOrUnknown(item.name)}
+				</h1>
+				{#if description}
+					<div class="text-body-md text-onSurfaceVariant">{description}</div>
+				{/if}
+				{#if artists}
+					<div class="text-body-lg text-onSurfaceVariant">{artists}</div>
+				{/if}
+				<div class="text-body-sm text-onSurfaceVariant">
+					{#if slug === 'albums' && (item as AlbumData).year !== UNKNOWN_ITEM}
+						{(item as AlbumData).year}
+						·
+					{/if}
+					{m.libraryTracksCount({ count: rows.count })}
+				</div>
+
+				<div class="mt-3 flex flex-wrap items-center justify-center gap-2 @2xl:justify-start">
+					<Button
+						kind="filled"
+						class="min-w-28"
+						disabled={rows.count === 0}
+						onclick={() => player.playFrom(0, rows.trackIds(), queueOrigin)}
+					>
+						<Icon type="play" />
+						{m.play()}
+					</Button>
+					<Button
+						kind="toned"
+						disabled={rows.count === 0}
+						onclick={() => player.playFrom('shuffle', rows.trackIds(), queueOrigin)}
+					>
+						<Icon type="shuffle" />
+						{m.shuffle()}
+					</Button>
+					{#if menuItems}
+						<MenuButton tooltip={m.more()} menuItems={() => menuItems} />
+					{/if}
+				</div>
+			</div>
+		</section>
+
+		{#if slug === 'playlists' && isDesktop}
+			<div class="pb-4">
+				<PlaylistOnlineStatus playlistId={item.id} source={(item as Playlist).source} />
+			</div>
+		{/if}
+
+		{@render tracksList()}
+	{/if}
 </div>

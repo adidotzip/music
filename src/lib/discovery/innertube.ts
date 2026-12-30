@@ -1,4 +1,3 @@
-import { isYouTubeImageUrl } from '#lib/helpers/utils/youtube-image.ts'
 import { invokeDesktop } from '#lib/platform/desktop.ts'
 import { type AudioDownload, decodeAudioDownload } from './audio-download.ts'
 
@@ -17,6 +16,8 @@ export interface InnerTubeSong {
 	genre?: string
 	itunesTrackId?: number
 	isExplicit: boolean
+	/** Listed by the source, but not playable at the moment. */
+	isUnavailable?: boolean
 }
 
 export interface InnerTubeSearchEntity {
@@ -33,9 +34,67 @@ export interface ResolvedInnerTubeSong extends InnerTubeSong {
 	isFinal: boolean
 }
 
-export interface InnerTubePlaylist {
+export interface InnerTubeTrackPage {
+	tracks: InnerTubeSong[]
+	/** Rows that name no playable video, e.g. deleted and private ones. */
+	skipped: number
+	/** Requests the next page. Missing on the last one. */
+	continuation?: string | null
+}
+
+export interface InnerTubePlaylist extends InnerTubeTrackPage {
 	playlistId: string
 	title: string
+	description: string
+	thumbnail: string
+	/** Size of the whole playlist as stated by its header. */
+	trackCount?: number | null
+}
+
+export type InnerTubeReleaseKind = 'album' | 'single' | 'ep'
+
+export interface InnerTubeRelease {
+	id: string
+	title: string
+	kind: InnerTubeReleaseKind
+	year?: string | null
+	thumbnail: string
+}
+
+export interface InnerTubeBrowseTarget {
+	browseId: string
+	params?: string | null
+}
+
+export interface InnerTubeReleaseShelf {
+	items: InnerTubeRelease[]
+	/** Leads to the full list when the shelf shows only a part of it. */
+	more?: InnerTubeBrowseTarget | null
+}
+
+export interface InnerTubeArtist {
+	id: string
+	name: string
+	description: string
+	banner: string
+	thumbnail: string
+	/** Formatted by the source, e.g. `12.3M`. */
+	subscribers?: string | null
+	monthlyListeners?: string | null
+	isVerified: boolean
+	songs: InnerTubeSong[]
+	songsPlaylistId?: string | null
+	albums: InnerTubeReleaseShelf
+	singles: InnerTubeReleaseShelf
+	related: InnerTubeSearchEntity[]
+}
+
+export interface InnerTubeAlbum {
+	id: string
+	title: string
+	kind: InnerTubeReleaseKind
+	artists: { name: string; id?: string | null }[]
+	year?: string | null
 	description: string
 	thumbnail: string
 	tracks: InnerTubeSong[]
@@ -68,30 +127,6 @@ export interface YtdlpDownloadOptions {
 	saveToMusicDir?: boolean
 }
 
-const artistArtworkRequests = new Map<string, Promise<string | undefined>>()
-
-export const getInnerTubeArtistArtwork = (artistName: string): Promise<string | undefined> => {
-	const key = artistName.trim().toLocaleLowerCase()
-	if (!key) {
-		return Promise.resolve(undefined)
-	}
-
-	let request = artistArtworkRequests.get(key)
-	if (!request) {
-		request = invokeDesktop<string | null>('innertube_artist_artwork', { artistName })
-			.then((url) =>
-				url?.startsWith('https://') && isYouTubeImageUrl(url) ? url : undefined,
-			)
-			.catch((error: unknown) => {
-				artistArtworkRequests.delete(key)
-				throw error
-			})
-		artistArtworkRequests.set(key, request)
-	}
-
-	return request
-}
-
 export const searchInnerTube = (query: string): Promise<InnerTubeSong[]> =>
 	invokeDesktop('innertube_search', { query })
 
@@ -102,6 +137,28 @@ export const searchInnerTubeEntities = (
 
 export const getInnerTubePlaylist = (playlistId: string): Promise<InnerTubePlaylist> =>
 	invokeDesktop('innertube_playlist', { playlistId })
+
+export const getInnerTubePlaylistPage = (continuation: string): Promise<InnerTubeTrackPage> =>
+	invokeDesktop('innertube_playlist_page', { continuation })
+
+/** Finds the artist with exactly this name. */
+export const findInnerTubeArtist = (artistName: string): Promise<InnerTubeSearchEntity | null> =>
+	invokeDesktop('innertube_find_artist', { artistName })
+
+export const getInnerTubeArtist = (artistId: string): Promise<InnerTubeArtist> =>
+	invokeDesktop('innertube_artist', { artistId })
+
+export const getInnerTubeArtistReleases = ({
+	browseId,
+	params,
+}: InnerTubeBrowseTarget): Promise<InnerTubeRelease[]> =>
+	invokeDesktop('innertube_artist_releases', { browseId, params })
+
+export const getInnerTubeAlbum = (albumId: string): Promise<InnerTubeAlbum> =>
+	invokeDesktop('innertube_album', { albumId })
+
+export const getInnerTubeRelatedSongs = (videoId: string): Promise<InnerTubeSong[]> =>
+	invokeDesktop('innertube_related_songs', { videoId })
 
 export const getInnerTubeLyrics = (videoId: string): Promise<InnerTubeTranscript> =>
 	invokeDesktop('innertube_lyrics', { videoId })

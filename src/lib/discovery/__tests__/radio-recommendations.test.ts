@@ -3,7 +3,7 @@ import {
 	getRecommendationQueries,
 	pickNextSong,
 	pickUpcomingSongs,
-} from '#lib/discovery/recommendations.ts'
+} from '#lib/discovery/radio-recommendations.ts'
 import type { DiscoverySong } from '#lib/discovery/song.ts'
 
 const createSong = (videoId: string, overrides: Partial<DiscoverySong> = {}): DiscoverySong => ({

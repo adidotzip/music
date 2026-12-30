@@ -1,0 +1,146 @@
+<script lang="ts">
+	import ArtistHero from '#lib/components/discovery/ArtistHero.svelte'
+	import ArtistSections from '#lib/components/discovery/ArtistSections.svelte'
+	import { RemoteResource } from '#lib/components/discovery/remote-resource.svelte.ts'
+	import { SongsController } from '#lib/components/discovery/songs-controller.svelte.ts'
+	import LibraryGridItem from '#lib/components/library-grid/LibraryGridItem.svelte'
+	import MenuButton from '#lib/components/MenuButton.svelte'
+	import type { MenuItem } from '#lib/components/menu/types.ts'
+	import { type ArtistProfile, findArtist, getArtistProfile } from '#lib/discovery/catalog.ts'
+	import type { DiscoverySong } from '#lib/discovery/song.ts'
+	import { formatArtists, formatNameOrUnknown, knownOrUndefined } from '#lib/library/format.ts'
+	import { isDesktopApp } from '#lib/platform/desktop.ts'
+
+	interface Props {
+		/** Name as stored in the library. */
+		name: string
+		trackCount: number
+		albumIds: readonly number[]
+		menuItems: MenuItem[] | null
+		onplay: (start: 0 | 'shuffle') => void
+		tracks: Snippet
+	}
+
+	const { name, trackCount, albumIds, menuItems, onplay, tracks }: Props = $props()
+
+	const isDesktop = isDesktopApp()
+
+	const loadProfile = async (artistName: string): Promise<ArtistProfile | null> => {
+		const artist = await findArtist(artistName)
+
+		return artist && getArtistProfile(artist.id)
+	}
+	const online = new RemoteResource(
+		() => (isDesktop ? knownOrUndefined(name) : undefined),
+		loadProfile,
+	)
+	const profile = $derived(online.value)
+
+	let allSongs = $state.raw<{ artistId: string; songs: DiscoverySong[] }>()
+	const songs = $derived(
+		(allSongs?.artistId === profile?.id && allSongs?.songs) || (profile?.songs ?? []),
+	)
+	const store = new SongsController(usePlayer(), () => songs)
+
+	let view = $state<'profile' | 'library'>('profile')
+	const isProfileShown = $derived(Boolean(profile) && view === 'profile')
+	const views = $derived([
+		{ id: 'profile', label: m.artistOverview() },
+		{ id: 'library', label: `${m.artistInLibrary()} · ${trackCount}` },
+	] as const)
+</script>
+
+<div class="flex flex-col gap-6 py-5">
+	<ArtistHero
+		name={formatNameOrUnknown(name)}
+		image={profile?.thumbnail}
+		banner={profile?.banner}
+		isVerified={profile?.isVerified}
+		facts={[
+			profile?.monthlyListeners,
+			profile?.subscribers && m.artistSubscribers({ count: profile.subscribers }),
+			!profile && m.libraryTracksCount({ count: trackCount }),
+		]}
+		description={profile?.description}
+		canPlay={trackCount > 0}
+		onplay={() => onplay(0)}
+		onshuffle={() => onplay('shuffle')}
+	>
+		{#snippet actions()}
+			{#if menuItems}
+				<MenuButton tooltip={m.more()} {menuItems} />
+			{/if}
+		{/snippet}
+	</ArtistHero>
+
+	{#if profile}
+		<div class="flex flex-wrap gap-2" role="group" aria-label={m.artistViews()}>
+			{#each views as { id, label } (id)}
+				<button
+					type="button"
+					aria-pressed={view === id}
+					class={[
+						'interactable rounded-full px-4 py-2 text-label-lg transition-colors',
+						view === id
+							? 'bg-secondaryContainer text-onSecondaryContainer'
+							: 'bg-surfaceContainerHigh text-onSurfaceVariant',
+					]}
+					onclick={() => (view = id)}
+				>
+					{label}
+				</button>
+			{/each}
+		</div>
+	{/if}
+
+	{#if store.error}
+		<p
+			class="rounded-2xl bg-errorContainer px-4 py-3 text-body-md text-onErrorContainer"
+			role="status"
+		>
+			{store.error}
+		</p>
+	{/if}
+
+	{#if profile && isProfileShown}
+		<ArtistSections
+			{profile}
+			{songs}
+			{store}
+			onsongsload={(loaded) => (allSongs = { artistId: profile.id, songs: loaded })}
+		/>
+	{:else}
+		{#if albumIds.length > 0}
+			<section class="flex flex-col gap-3" aria-labelledby="library-albums-heading">
+				<h2 id="library-albums-heading" class="text-title-lg font-semibold text-onSurface">
+					{m.albums()}
+				</h2>
+				<div class="album-grid grid gap-2" role="list">
+					{#each albumIds as albumId (albumId)}
+						<LibraryGridItem type="albums" itemId={albumId} class="" style="">
+							{#snippet children(album)}
+								<div class="truncate text-onSurface">{formatNameOrUnknown(album.name)}</div>
+								<div class="truncate">{formatArtists(album.artists)}</div>
+							{/snippet}
+						</LibraryGridItem>
+					{/each}
+				</div>
+			</section>
+		{/if}
+
+		<section class="flex flex-col gap-3" aria-labelledby="library-tracks-heading">
+			<h2 id="library-tracks-heading" class="text-title-lg font-semibold text-onSurface">
+				{m.tracks()}
+			</h2>
+			{@render tracks()}
+		</section>
+	{/if}
+</div>
+
+<style lang="postcss">
+	@reference '../../../../../app.css';
+
+	.album-grid {
+		grid-template-columns: repeat(auto-fill, minmax(--spacing(36), 1fr));
+	}
+</style>

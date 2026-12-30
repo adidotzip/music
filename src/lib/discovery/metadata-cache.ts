@@ -64,6 +64,13 @@ const searchKey = (query: string): string => query.trim().toLowerCase()
 export const getCachedSongMetadata = (videoId: string): DiscoverySong | undefined =>
 	readSongCache()[videoId]?.song
 
+/** Prefers the cached, richer description of every song that has one. */
+export const withCachedMetadata = (songs: readonly DiscoverySong[]): DiscoverySong[] => {
+	const cache = readSongCache()
+
+	return songs.map((song) => cache[song.videoId]?.song ?? song)
+}
+
 export const cacheSongMetadata = (songs: readonly DiscoverySong[]): void => {
 	if (songs.length === 0) {
 		return
@@ -111,10 +118,14 @@ export const cacheSearchResults = (query: string, songs: readonly DiscoverySong[
 	writeCache(SEARCH_CACHE_KEY, searches, MAX_CACHED_SEARCHES)
 }
 
-/** Maps a search result, keeping richer fields already known about the same video. */
-export const mapInnerTubeSong = (item: InnerTubeSong): DiscoverySong => {
-	const song = songFromInnerTube(item)
-	const cached = getCachedSongMetadata(item.videoId)
+/** Maps search results, keeping richer fields already known about the same videos. */
+export const mapInnerTubeSongs = (items: readonly InnerTubeSong[]): DiscoverySong[] => {
+	const cache = readSongCache()
 
-	return cached ? mergeSongMetadata(cached, song) : song
+	return items.map((item) => {
+		const song = songFromInnerTube(item)
+		const cached = cache[item.videoId]?.song
+
+		return cached ? mergeSongMetadata(cached, song) : song
+	})
 }

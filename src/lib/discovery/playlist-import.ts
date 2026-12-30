@@ -1,20 +1,21 @@
 import { getDatabase } from '#lib/db/database.ts'
-import type { Playlist } from '#lib/db/entities.ts'
-import {
-	dbBatchModifyPlaylistsSelection,
-	dbCreatePlaylist,
-	dbRemovePlaylist,
-} from '#lib/library/playlists-actions.ts'
-import { dbRemoveTracks } from '#lib/library/remove.ts'
+import type { Playlist, Track } from '#lib/db/entities.ts'
+import { getSavedYouTubeVideoId, hasStoredAudio } from '#lib/library/discovery-tracks.ts'
 import { downloadSong, getErrorReason } from './download.ts'
-import { getInnerTubePlaylist } from './innertube.ts'
-import { cacheSongMetadata, getCachedSongMetadata, mapInnerTubeSong } from './metadata-cache.ts'
-import { getSavedDiscoveryTrack, saveDiscoverySong } from './save-track.ts'
+import {
+	getInnerTubePlaylist,
+	getInnerTubePlaylistPage,
+	type InnerTubeSong,
+	type InnerTubeTrackPage,
+} from './innertube.ts'
+import { mapInnerTubeSongs, withCachedMetadata } from './metadata-cache.ts'
+import { saveSongsAsPlaylist } from './save-playlist.ts'
 import { type DiscoverySong, songFromSavedTrack } from './song.ts'
 
 const YOUTUBE_HOSTS = ['music.youtube.com', 'youtube.com', 'www.youtube.com', 'm.youtube.com']
 const PLAYLIST_ID = /^[\w-]{10,100}$/
-const SAVE_BATCH_SIZE = 8
+/** A long playlist can repeat songs for a whole page, an endless one repeats forever. */
+const MAX_PAGES_WITHOUT_NEW_SONGS = 5
 const CONCURRENT_DOWNLOADS = 2
 const NETWORK_OR_BLOCKING_ERROR =
 	/\b(network|fetch failed|failed to fetch|connection (?:refused|reset|closed|error|timed out)|failed to connect|connect(?:ion)? (?:error|failed|timed out)|error sending request|dns|name resolution|timed? out|timeout|http(?: error)?\s*(?:403|429|5\d\d)|forbidden|rate.?limit|too many requests|not a bot|block(?:ed|ing))\b/i
@@ -41,113 +42,165 @@ export const parseYouTubeMusicPlaylistId = (input: string): string => {
 export const isYouTubeMusicPlaylist = (playlist: Playlist): boolean =>
 	playlist.source?.type === 'youtube' || playlist.description.includes(LEGACY_IMPORT_MARKER)
 
+export interface PlaylistProgress {
+	completed: number
+	/** Unknown until the source tells it. */
+	total?: number
+}
+
+export interface PlaylistImportOptions {
+	onProgress?: (progress: PlaylistProgress) => void
+	/** Aborting before the playlist is saved leaves the library untouched. */
+	signal?: AbortSignal
+}
+
 export interface ImportedYouTubePlaylist {
 	playlistId: number
 	name: string
 	importedCount: number
+	/** Songs that are deleted, private or not playable at the moment. */
+	unavailableCount: number
+	/** Set when only the first part could be read. Importing again completes it. */
+	incompleteReason?: string
 }
 
-const findImportedPlaylist = async (sourceId: string): Promise<Playlist | undefined> => {
-	const db = await getDatabase()
-	const playlists = await db.getAll('playlists')
-
-	return playlists.find(
-		(playlist) => playlist.source?.type === 'youtube' && playlist.source.id === sourceId,
-	)
+interface RemotePlaylist {
+	title: string
+	description: string
+	artworkUrl: string
+	/** Every song once, in playlist order. */
+	songs: DiscoverySong[]
+	unavailableCount: number
+	incompleteReason?: string
 }
 
-interface SavedSongs {
-	trackIds: number[]
-	createdTrackIds: number[]
-}
+/** Reads every page. A failure after the first page keeps what was read so far. */
+const fetchRemotePlaylist = async (
+	sourceId: string,
+	{ onProgress, signal }: PlaylistImportOptions,
+): Promise<RemotePlaylist> => {
+	const playlist = await getInnerTubePlaylist(sourceId)
+	const items = new Map<string, InnerTubeSong>()
+	const requested = new Set<string>()
+	const total = playlist.trackCount ?? undefined
+	let processed = 0
+	let skipped = 0
+	let pagesWithoutNewSongs = 0
+	let incompleteReason: string | undefined
 
-/** Records every created track in `saved`, so a failed import can be rolled back. */
-const saveSongs = async (songs: readonly DiscoverySong[], saved: SavedSongs): Promise<void> => {
-	const saveSong = async (song: DiscoverySong): Promise<number> => {
-		const existing = await getSavedDiscoveryTrack(song.videoId)
-		const trackId = await saveDiscoverySong(song)
-		if (!existing) {
-			saved.createdTrackIds.push(trackId)
-		}
-
-		return trackId
-	}
-
-	for (let offset = 0; offset < songs.length; offset += SAVE_BATCH_SIZE) {
-		// Every save of the batch has to settle before a rollback can know what to remove.
-		const results = await Promise.allSettled(
-			songs.slice(offset, offset + SAVE_BATCH_SIZE).map(saveSong),
-		)
-		for (const result of results) {
-			if (result.status === 'rejected') {
-				throw result.reason
+	const addPage = (page: InnerTubeTrackPage): void => {
+		const previousSize = items.size
+		for (const track of page.tracks) {
+			if (!items.has(track.videoId)) {
+				items.set(track.videoId, track)
 			}
-			saved.trackIds.push(result.value)
 		}
+		pagesWithoutNewSongs = items.size === previousSize ? pagesWithoutNewSongs + 1 : 0
+		skipped += page.skipped
+		processed += page.tracks.length + page.skipped
+		onProgress?.({
+			completed: processed,
+			// The header can lag behind the actual list.
+			total: total === undefined ? undefined : Math.max(total, processed),
+		})
+	}
+
+	signal?.throwIfAborted()
+	addPage(playlist)
+	let { continuation } = playlist
+	while (continuation) {
+		// A source that repeats itself must not keep the import running forever.
+		if (requested.has(continuation) || pagesWithoutNewSongs >= MAX_PAGES_WITHOUT_NEW_SONGS) {
+			incompleteReason = m.youtubeImportErrorRepeatedPage()
+			break
+		}
+
+		requested.add(continuation)
+		let page: InnerTubeTrackPage
+		try {
+			page = await getInnerTubePlaylistPage(continuation)
+		} catch (error) {
+			console.warn(`Playlist import stopped after ${processed} tracks`, error)
+			incompleteReason = getErrorReason(error)
+			break
+		}
+
+		signal?.throwIfAborted()
+		addPage(page)
+		continuation = page.continuation
+	}
+
+	const songs = mapInnerTubeSongs([...items.values()])
+	const missing = incompleteReason || total === undefined ? 0 : Math.max(0, total - processed)
+
+	return {
+		title: playlist.title,
+		description: playlist.description,
+		artworkUrl: playlist.thumbnail,
+		songs,
+		unavailableCount:
+			skipped + missing + songs.filter(({ isUnavailable }) => isUnavailable).length,
+		incompleteReason,
 	}
 }
 
-const rollback = async (
-	createdTrackIds: readonly number[],
-	createdPlaylistId: number | undefined,
-): Promise<void> => {
-	try {
-		if (createdPlaylistId !== undefined) {
-			await dbRemovePlaylist(createdPlaylistId)
-		}
-		await dbRemoveTracks(createdTrackIds)
-	} catch (error) {
-		console.error('Failed to roll back playlist import', error)
-	}
-}
-
-/**
- * Imports playlist metadata only, no audio is requested. Importing the same playlist
- * again adds its new tracks to the existing local playlist.
- */
-export const importYouTubeMusicPlaylist = async (
-	input: string,
+const importPlaylist = async (
+	sourceId: string,
+	options: PlaylistImportOptions,
 ): Promise<ImportedYouTubePlaylist> => {
-	const sourceId = parseYouTubeMusicPlaylistId(input)
-	const source = await getInnerTubePlaylist(sourceId)
-	const uniqueTracks = new Map(source.tracks.map((track) => [track.videoId, track]))
-	if (uniqueTracks.size === 0) {
+	const remote = await fetchRemotePlaylist(sourceId, options)
+	const { songs, unavailableCount, incompleteReason } = remote
+	if (songs.length === 0) {
 		throw new Error(m.youtubeImportErrorEmpty())
 	}
 
-	const songs = [...uniqueTracks.values()].map(mapInnerTubeSong)
-	cacheSongMetadata(songs)
+	const { playlistId, name } = await saveSongsAsPlaylist({
+		name: remote.title || m.youtubePlaylistDefaultName(),
+		description: [m.youtubePlaylistImportedDescription(), remote.description]
+			.filter(Boolean)
+			.join('\n\n'),
+		source: {
+			type: 'youtube',
+			id: sourceId,
+			artworkUrl: remote.artworkUrl.startsWith('https://') ? remote.artworkUrl : undefined,
+			unavailableCount,
+			isComplete: incompleteReason === undefined,
+		},
+		songs,
+	})
 
-	const saved: SavedSongs = { trackIds: [], createdTrackIds: [] }
-	let createdPlaylistId: number | undefined
+	return { playlistId, name, importedCount: songs.length, unavailableCount, incompleteReason }
+}
+
+const runningImports = new Map<string, Promise<ImportedYouTubePlaylist>>()
+
+/**
+ * Imports the metadata of a whole playlist, no audio is requested. Importing the same
+ * playlist again brings the existing local playlist up to date. Songs the listener added
+ * to it and songs removed from the source are kept.
+ */
+export const importYouTubeMusicPlaylist = (
+	input: string,
+	options: PlaylistImportOptions = {},
+): Promise<ImportedYouTubePlaylist> => {
+	let sourceId: string
 	try {
-		await saveSongs(songs, saved)
-
-		const existing = await findImportedPlaylist(sourceId)
-		const name = existing?.name ?? (source.title || m.youtubePlaylistDefaultName())
-		if (!existing) {
-			const description = [m.youtubePlaylistImportedDescription(), source.description]
-				.filter(Boolean)
-				.join('\n\n')
-			createdPlaylistId = await dbCreatePlaylist(name, description, {
-				type: 'youtube',
-				id: sourceId,
-			})
-		}
-
-		const playlistId = existing?.id ?? createdPlaylistId
-		invariant(playlistId !== undefined)
-		await dbBatchModifyPlaylistsSelection({
-			trackIds: saved.trackIds,
-			playlistsIdsAddTo: [playlistId],
-			playlistsIdsRemoveFrom: [],
-		})
-
-		return { playlistId, name, importedCount: saved.trackIds.length }
+		sourceId = parseYouTubeMusicPlaylistId(input)
 	} catch (error) {
-		await rollback(saved.createdTrackIds, createdPlaylistId)
-		throw error
+		return Promise.reject(error)
 	}
+
+	const running = runningImports.get(sourceId)
+	if (running) {
+		return running
+	}
+
+	const request = importPlaylist(sourceId, options).finally(() => {
+		runningImports.delete(sourceId)
+	})
+	runningImports.set(sourceId, request)
+
+	return request
 }
 
 export interface PlaylistOfflineDownloadResult {
@@ -155,28 +208,38 @@ export interface PlaylistOfflineDownloadResult {
 	downloaded: number
 	alreadyDownloaded: number
 	failed: number
+	/** Not attempted, because the download stopped early. */
 	skipped: number
+	isCancelled: boolean
 	failures: { title: string; reason: string }[]
 	stopReason?: string
 }
 
-const getPlaylistSongs = async (playlistId: number): Promise<DiscoverySong[]> => {
+const getPlaylistYouTubeTracks = async (playlistId: number): Promise<Track[]> => {
 	const db = await getDatabase()
-	const entries = await db.getAllFromIndex('playlistEntries', 'playlistId', playlistId)
-	const tracks = await Promise.all(entries.map((entry) => db.get('tracks', entry.trackId)))
+	const tx = db.transaction(['playlistEntries', 'tracks'])
+	const entries = await tx.objectStore('playlistEntries').index('playlistId').getAll(playlistId)
+	const tracks = await Promise.all(
+		entries.map((entry) => tx.objectStore('tracks').get(entry.trackId)),
+	)
 
-	return tracks
-		.map((track) => track && songFromSavedTrack(track))
-		.filter((song) => song !== undefined)
-		.map((song) => getCachedSongMetadata(song.videoId) ?? song)
+	return tracks.filter(
+		(track) => track !== undefined && getSavedYouTubeVideoId(track) !== undefined,
+	) as Track[]
 }
 
-export const playlistContainsYouTubeTracks = async (playlistId: number): Promise<boolean> => {
-	const db = await getDatabase()
-	const entries = await db.getAllFromIndex('playlistEntries', 'playlistId', playlistId)
-	const tracks = await Promise.all(entries.map((entry) => db.get('tracks', entry.trackId)))
+export interface PlaylistDownloadState {
+	/** Tracks with a YouTube source, local files are not counted. */
+	total: number
+	downloaded: number
+}
 
-	return tracks.some((track) => track !== undefined && songFromSavedTrack(track) !== undefined)
+export const getPlaylistDownloadState = async (
+	playlistId: number,
+): Promise<PlaylistDownloadState> => {
+	const tracks = await getPlaylistYouTubeTracks(playlistId)
+
+	return { total: tracks.length, downloaded: tracks.filter(hasStoredAudio).length }
 }
 
 const isNetworkOrBlockingError = (error: unknown, reason: string): boolean => {
@@ -187,33 +250,46 @@ const isNetworkOrBlockingError = (error: unknown, reason: string): boolean => {
 	return messages.some((message) => NETWORK_OR_BLOCKING_ERROR.test(message))
 }
 
-/** Downloads the audio of every YouTube track in a playlist. */
+export interface PlaylistDownloadOptions {
+	onProgress?: (completed: number, total: number) => void
+	/** Songs already being downloaded are finished, so nothing is left half-saved. */
+	signal?: AbortSignal
+}
+
+/** Downloads the YouTube tracks of a playlist that have no stored audio yet. */
 export const downloadYouTubeMusicPlaylistOffline = async (
 	playlistId: number,
-	onProgress?: (completed: number, total: number) => void,
+	{ onProgress, signal }: PlaylistDownloadOptions = {},
 ): Promise<PlaylistOfflineDownloadResult> => {
-	const songs = await getPlaylistSongs(playlistId)
-	if (songs.length === 0) {
+	const tracks = await getPlaylistYouTubeTracks(playlistId)
+	if (tracks.length === 0) {
 		throw new Error(m.youtubePlaylistNothingToDownload())
 	}
 
-	const total = songs.length
+	const songs = withCachedMetadata(
+		tracks
+			.filter((track) => !hasStoredAudio(track))
+			.map(songFromSavedTrack)
+			.filter((song) => song !== undefined),
+	)
+	const total = tracks.length
 	const result: PlaylistOfflineDownloadResult = {
 		total,
 		downloaded: 0,
-		alreadyDownloaded: 0,
+		alreadyDownloaded: total - songs.length,
 		failed: 0,
 		skipped: 0,
+		isCancelled: false,
 		failures: [],
 	}
-	let completed = 0
+	let completed = result.alreadyDownloaded
 	let stopRequested = false
 	let stopReason: string | undefined
 	onProgress?.(completed, total)
 
 	const pending = songs.values()
 	const worker = async () => {
-		while (!stopRequested) {
+		while (!(stopRequested || signal?.aborted)) {
 			const next = pending.next()
 			if (next.done) {
 				return
@@ -243,6 +319,7 @@ export const downloadYouTubeMusicPlaylistOffline = async (
 	// Bounded to avoid saturating the network and the disk.
 	await Promise.all(Array.from({ length: CONCURRENT_DOWNLOADS }, worker))
 	result.skipped = total - completed
+	result.isCancelled = signal?.aborted === true && result.skipped > 0
 	if (stopReason) {
 		result.stopReason = stopReason
 	}

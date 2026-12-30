@@ -4,17 +4,24 @@ import { getDatabase } from '#lib/db/database.ts'
 import type { Playlist, Track } from '#lib/db/entities.ts'
 import { clearDatabaseStores } from '#lib/db/test-helpers.ts'
 import { downloadSong } from '#lib/discovery/download.ts'
-import { getInnerTubePlaylist, type InnerTubeSong } from '#lib/discovery/innertube.ts'
+import {
+	getInnerTubePlaylist,
+	getInnerTubePlaylistPage,
+	type InnerTubeSong,
+} from '#lib/discovery/innertube.ts'
 import {
 	downloadYouTubeMusicPlaylistOffline,
+	getPlaylistDownloadState,
 	importYouTubeMusicPlaylist,
 	isYouTubeMusicPlaylist,
 	parseYouTubeMusicPlaylistId,
-	playlistContainsYouTubeTracks,
 } from '#lib/discovery/playlist-import.ts'
-import * as playlistActions from '#lib/library/playlists-actions.ts'
+import { getLibraryItemIds } from '#lib/library/get/ids.ts'
 
-vi.mock('#lib/discovery/innertube.ts', () => ({ getInnerTubePlaylist: vi.fn() }))
+vi.mock('#lib/discovery/innertube.ts', () => ({
+	getInnerTubePlaylist: vi.fn(),
+	getInnerTubePlaylistPage: vi.fn(),
+}))
 vi.mock('#lib/discovery/download.ts', () => ({
 	downloadSong: vi.fn(),
 	getErrorReason: (error: Error) => error.message,
@@ -39,8 +46,50 @@ const mockSource = (...videoIds: string[]) => {
 		description: 'Songs for the drive',
 		thumbnail: '',
 		tracks: videoIds.map(createSong),
+		skipped: 0,
 	})
 }
+
+const PAGE_SIZE = 100
+
+const createVideoIds = (count: number, start = 0): string[] =>
+	Array.from({ length: count }, (_, index) => `video-${start + index}`)
+
+/** Serves the ids in pages, the way YouTube Music does. */
+const mockPagedSource = (videoIds: string[], trackCount: number | null = videoIds.length) => {
+	const getPage = (index: number) => {
+		const start = index * PAGE_SIZE
+		const hasMore = start + PAGE_SIZE < videoIds.length
+
+		return {
+			tracks: videoIds.slice(start, start + PAGE_SIZE).map(createSong),
+			skipped: 0,
+			continuation: hasMore ? `page-${index + 1}` : null,
+		}
+	}
+	vi.mocked(getInnerTubePlaylist).mockResolvedValue({
+		playlistId: PLAYLIST_ID,
+		title: 'Long Playlist',
+		description: '',
+		thumbnail: '',
+		trackCount,
+		...getPage(0),
+	})
+	vi.mocked(getInnerTubePlaylistPage).mockImplementation((continuation) =>
+		Promise.resolve(getPage(Number(continuation.replace('page-', '')))),
+	)
+}
+
+/** Video ids in the order the playlist page shows them. */
+const readPlaylistVideoIds = async (playlistId: number): Promise<string[]> => {
+	const db = await getDatabase()
+	const entries = await db.getAllFromIndex('playlistEntries', 'playlistId', playlistId)
+	const tracks = await Promise.all(entries.map((entry) => db.get('tracks', entry.trackId)))
+
+	return tracks.map((track) => track?.uuid.replace('discovery:youtube:', '') ?? '')
+}
+
+const getDownloadedTrackIds = () => getLibraryItemIds('tracks', { sort: 'name', order: 'asc' })
 
 const readStores = async () => {
 	const db = await getDatabase()
@@ -105,15 +154,208 @@ describe('playlist import', () => {
 		expect(entries).toHaveLength(2)
 	})
 
-	it('removes everything it created when it fails', async () => {
-		mockSource('video-1', 'video-2')
-		vi.spyOn(playlistActions, 'dbBatchModifyPlaylistsSelection').mockRejectedValue(
-			new Error('failed'),
+	it('imports every page of a long playlist in order', async () => {
+		const videoIds = createVideoIds(1234)
+		mockPagedSource(videoIds)
+		const onProgress = vi.fn()
+
+		const result = await importYouTubeMusicPlaylist(PLAYLIST_ID, { onProgress })
+
+		expect(result).toMatchObject({ importedCount: 1234, unavailableCount: 0 })
+		expect(result.incompleteReason).toBeUndefined()
+		expect(getInnerTubePlaylistPage).toHaveBeenCalledTimes(12)
+		expect(await readPlaylistVideoIds(result.playlistId)).toEqual(videoIds)
+		expect(onProgress).toHaveBeenNthCalledWith(1, { completed: 100, total: 1234 })
+		expect(onProgress).toHaveBeenLastCalledWith({ completed: 1234, total: 1234 })
+		expect(downloadSong).not.toHaveBeenCalled()
+	})
+
+	it('keeps imported songs out of the downloaded tracks of the library', async () => {
+		mockPagedSource(createVideoIds(150))
+
+		const { playlistId } = await importYouTubeMusicPlaylist(PLAYLIST_ID)
+
+		expect(await getDownloadedTrackIds()).toEqual([])
+		expect(await getPlaylistDownloadState(playlistId)).toEqual({ total: 150, downloaded: 0 })
+	})
+
+	it('imports songs that are repeated on several pages once', async () => {
+		const videoIds = [...createVideoIds(100), ...createVideoIds(100, 50)]
+		mockPagedSource(videoIds)
+
+		const { playlistId, importedCount } = await importYouTubeMusicPlaylist(PLAYLIST_ID)
+
+		expect(importedCount).toBe(150)
+		expect(await readPlaylistVideoIds(playlistId)).toEqual(createVideoIds(150))
+	})
+
+	it('continues behind a page without any playable song', async () => {
+		mockPagedSource(createVideoIds(300))
+		const getPage = vi.mocked(getInnerTubePlaylistPage).getMockImplementation()
+		vi.mocked(getInnerTubePlaylistPage).mockImplementation((continuation) =>
+			continuation === 'page-1'
+				? Promise.resolve({ tracks: [], skipped: 100, continuation: 'page-2' })
+				: (getPage?.(continuation) ?? Promise.reject(new Error('No page'))),
 		)
+
+		const result = await importYouTubeMusicPlaylist(PLAYLIST_ID)
+
+		expect(result).toMatchObject({ importedCount: 200, unavailableCount: 100 })
+		expect(result.incompleteReason).toBeUndefined()
+	})
+
+	it('counts unavailable songs and still lists them', async () => {
+		vi.mocked(getInnerTubePlaylist).mockResolvedValue({
+			playlistId: PLAYLIST_ID,
+			title: 'Road Trip',
+			description: '',
+			thumbnail: '',
+			trackCount: 5,
+			tracks: [createSong('video-1'), { ...createSong('video-2'), isUnavailable: true }],
+			skipped: 2,
+		})
+
+		const result = await importYouTubeMusicPlaylist(PLAYLIST_ID)
+		const { tracks, playlists } = await readStores()
+
+		// Two rows without a video, one flagged song and one the list never mentions.
+		expect(result).toMatchObject({ importedCount: 2, unavailableCount: 4 })
+		expect(tracks.map((track) => track.isUnavailable ?? false)).toEqual([false, true])
+		expect(playlists[0]?.source?.unavailableCount).toBe(4)
+	})
+
+	it('keeps what it got when a later page fails and completes it next time', async () => {
+		vi.spyOn(console, 'warn').mockImplementation(() => {})
+		const videoIds = createVideoIds(250)
+		mockPagedSource(videoIds)
+		vi.mocked(getInnerTubePlaylistPage).mockRejectedValue(new Error('HTTP 429'))
+
+		const partial = await importYouTubeMusicPlaylist(PLAYLIST_ID)
+
+		expect(partial).toMatchObject({ importedCount: 100, incompleteReason: 'HTTP 429' })
+		expect((await readStores()).playlists[0]?.source?.isComplete).toBe(false)
+
+		mockPagedSource(videoIds)
+		const complete = await importYouTubeMusicPlaylist(PLAYLIST_ID)
+
+		expect(complete.playlistId).toBe(partial.playlistId)
+		expect((await readStores()).playlists[0]?.source?.isComplete).toBe(true)
+		expect(await readPlaylistVideoIds(complete.playlistId)).toEqual(videoIds)
+	})
+
+	it('stops when the source keeps returning the same page', async () => {
+		mockSource('video-1')
+		const page = { tracks: [createSong('video-1')], skipped: 0, continuation: 'again' }
+		vi.mocked(getInnerTubePlaylist).mockResolvedValue({
+			playlistId: PLAYLIST_ID,
+			title: 'Loop',
+			description: '',
+			thumbnail: '',
+			...page,
+		})
+		vi.mocked(getInnerTubePlaylistPage).mockResolvedValue(page)
+
+		const result = await importYouTubeMusicPlaylist(PLAYLIST_ID)
+
+		expect(result.importedCount).toBe(1)
+		expect(result.incompleteReason).toBeDefined()
+		expect(getInnerTubePlaylistPage).toHaveBeenCalledOnce()
+	})
+
+	it('leaves the library untouched when it is cancelled', async () => {
+		mockPagedSource(createVideoIds(300))
+		const controller = new AbortController()
+
+		await expect(
+			importYouTubeMusicPlaylist(PLAYLIST_ID, {
+				signal: controller.signal,
+				onProgress: ({ completed }) => {
+					if (completed === 200) {
+						controller.abort()
+					}
+				},
+			}),
+		).rejects.toMatchObject({ name: 'AbortError' })
+
+		expect(await readStores()).toEqual({ tracks: [], playlists: [], entries: [] })
+	})
+
+	it('shares one request between concurrent imports of the same playlist', async () => {
+		mockPagedSource(createVideoIds(120))
+
+		await Promise.all([
+			importYouTubeMusicPlaylist(PLAYLIST_ID),
+			importYouTubeMusicPlaylist(PLAYLIST_ID),
+		])
+
+		expect(getInnerTubePlaylist).toHaveBeenCalledOnce()
+		expect((await readStores()).playlists).toHaveLength(1)
+	})
+
+	it('saves nothing at all when storing fails', async () => {
+		mockSource('video-1', 'video-2')
+		const { add } = IDBObjectStore.prototype
+		vi.spyOn(IDBObjectStore.prototype, 'add').mockImplementation(function (
+			this: IDBObjectStore,
+			...args
+		) {
+			if (this.name === 'playlistEntries') {
+				throw new Error('failed')
+			}
+
+			return add.apply(this, args)
+		})
 
 		await expect(importYouTubeMusicPlaylist(PLAYLIST_ID)).rejects.toThrow('failed')
 
 		expect(await readStores()).toEqual({ tracks: [], playlists: [], entries: [] })
+	})
+
+	it('downloads only the missing tracks', async () => {
+		mockSource('video-1', 'video-2', 'video-3')
+		const { playlistId } = await importYouTubeMusicPlaylist(PLAYLIST_ID)
+		const db = await getDatabase()
+		const track = await db.getFromIndex('tracks', 'uuid', 'discovery:youtube:video-2')
+		if (!track) {
+			throw new Error('Expected the imported track to exist.')
+		}
+		// fake-indexeddb does not preserve `File.size`.
+		await db.put('tracks', {
+			...track,
+			file: { name: 'video-2.m4a', size: 5 } as Track['file'],
+		})
+		vi.mocked(downloadSong).mockResolvedValue({ trackId: 1, alreadyDownloaded: false })
+
+		expect(await downloadYouTubeMusicPlaylistOffline(playlistId)).toMatchObject({
+			total: 3,
+			downloaded: 2,
+			alreadyDownloaded: 1,
+		})
+		expect(vi.mocked(downloadSong).mock.calls.map(([song]) => song.videoId)).toEqual([
+			'video-1',
+			'video-3',
+		])
+		expect(await getPlaylistDownloadState(playlistId)).toEqual({ total: 3, downloaded: 1 })
+		expect(await getDownloadedTrackIds()).toEqual([track.id])
+	})
+
+	it('finishes the running downloads and leaves out the rest when cancelled', async () => {
+		mockSource(...createVideoIds(10))
+		const { playlistId } = await importYouTubeMusicPlaylist(PLAYLIST_ID)
+		const controller = new AbortController()
+		vi.mocked(downloadSong).mockImplementation(() => {
+			controller.abort()
+
+			return Promise.resolve({ trackId: 1, alreadyDownloaded: false })
+		})
+
+		const result = await downloadYouTubeMusicPlaylistOffline(playlistId, {
+			signal: controller.signal,
+		})
+
+		expect(result.isCancelled).toBe(true)
+		expect(result.downloaded + result.skipped).toBe(10)
+		expect(result.skipped).toBeGreaterThan(0)
 	})
 
 	it('recognises playlists imported by earlier versions', () => {
@@ -136,12 +378,13 @@ describe('playlist import', () => {
 		})
 		const onProgress = vi.fn()
 
-		expect(await downloadYouTubeMusicPlaylistOffline(playlistId, onProgress)).toEqual({
+		expect(await downloadYouTubeMusicPlaylistOffline(playlistId, { onProgress })).toEqual({
 			total: 3,
 			downloaded: 1,
 			alreadyDownloaded: 1,
 			failed: 1,
 			skipped: 0,
+			isCancelled: false,
 			failures: [{ title: 'Title video-2', reason: 'This video is unavailable.' }],
 		})
 		expect(onProgress).toHaveBeenLastCalledWith(3, 3)
@@ -194,7 +437,7 @@ describe('playlist import', () => {
 			throw new Error('Expected the user-created playlist to exist.')
 		}
 		expect(isYouTubeMusicPlaylist(userPlaylist)).toBe(false)
-		expect(await playlistContainsYouTubeTracks(playlistId)).toBe(true)
+		expect(await getPlaylistDownloadState(playlistId)).toEqual({ total: 2, downloaded: 0 })
 		expect(await downloadYouTubeMusicPlaylistOffline(playlistId)).toMatchObject({
 			total: 2,
 			downloaded: 2,

@@ -2,6 +2,7 @@ import { AudioGraph } from '#lib/audio/audio-graph.svelte.ts'
 import { PlaybackController, type TrackLoader } from '#lib/audio/playback-controller.svelte.ts'
 import type { PlayHistorySnapshot } from '#lib/db/entities.ts'
 import { onDatabaseChange } from '#lib/db/events.ts'
+import { getDiscoveryTrackStates } from '#lib/discovery/save-track.ts'
 import { type DiscoverySong, songFromTrack } from '#lib/discovery/song.ts'
 import { persist } from '#lib/helpers/persist.svelte.ts'
 import { clamp } from '#lib/helpers/utils/clamp.ts'
@@ -16,6 +17,7 @@ import { type FileLoadFailReason, resolveTrackFile } from '#lib/library/file-res
 import { formatArtists } from '#lib/library/format.ts'
 import { getLibraryValue, type TrackData } from '#lib/library/get/value.ts'
 import { createTrackQuery } from '#lib/library/get/value-queries.ts'
+import { isDesktopApp } from '#lib/platform/desktop.ts'
 import { isMobile, isSafari } from '#lib/platform/ua.ts'
 import { EqualizerStore } from '#lib/stores/player/equalizer.svelte.ts'
 import { DiscordPresenceController } from './discord-presence.svelte.ts'
@@ -48,6 +50,7 @@ interface TrackEndPlan {
 
 // How many seconds before track end to begin pre-buffering the next track.
 const PRE_BUFFER_THRESHOLD_SECONDS = 10
+const MAX_FAILED_STREAMS = 3
 
 export const PLAYER_PLAYBACK_RATE_MIN = 0.5
 export const PLAYER_PLAYBACK_RATE_MAX = 2
@@ -89,6 +92,11 @@ export class PlayerStore {
 	readonly #discordPresence: DiscordPresenceController
 	readonly #removeDatabaseListener: () => void
 	readonly #removeOfflineListener: () => void
+
+	/** Changes with every request to play something, a slower older one is discarded. */
+	#listRequest = 0
+	/** Songs in a row that failed to stream. */
+	#failedStreams = 0
 
 	lastTrackId = $state<number | null>(null)
 
@@ -186,7 +194,10 @@ export class PlayerStore {
 		getTrackManagedArtworkSource(this.activeTrack, 'full'),
 	)
 	readonly artworkSrc = $derived(
-		this.#activeExternalTrack ? this.#activeExternalTrack.artworkUrl : this.#artwork(),
+		this.#activeExternalTrack
+			? this.#activeExternalTrack.artworkUrl
+			: // Imported songs have no stored cover until they are downloaded.
+				(this.#artwork() ?? this.activeTrack?.artworkUrl),
 	)
 
 	get volume() {
@@ -287,7 +298,8 @@ export class PlayerStore {
 			if (videoId && !hasStoredAudio(track)) {
 				// Direct audio urls are not consistently playable inside WebViews,
 				// the embedded YouTube player is.
-				return navigator.onLine
+				// Streaming is a feature of the desktop app, the website plays local files only.
+				return isDesktopApp() && navigator.onLine
 					? { status: 'youtube', videoId, duration: track.duration }
 					: { status: 'error' }
 			}
@@ -432,6 +444,7 @@ export class PlayerStore {
 	 * navigation no-op, so the existing session remains untouched.
 	 */
 	#beginEntryPlayback = (entry: QueueEntry | null, options: { gapless?: boolean } = {}): void => {
+		this.#listRequest += 1
 		if (entry === null) {
 			return
 		}
@@ -487,6 +500,7 @@ export class PlayerStore {
 
 		// An explicit playlist/album/artist selection owns playback until it ends.
 		// Do not let an earlier Discovery Radio session append unrelated tracks.
+		this.#listRequest += 1
 		this.#radio.stop()
 		this.#beginEntryPlayback(this.#queue.setSource(list, start, origin))
 	}
@@ -502,16 +516,71 @@ export class PlayerStore {
 
 	/** Streams a song and continues with similar ones once the queue is empty. */
 	playDiscoverySong = (song: DiscoverySong): void => {
-		if (!navigator.onLine) {
+		if (!(isDesktopApp() && navigator.onLine)) {
 			return
 		}
 
+		this.#listRequest += 1
 		this.#radio.start(song)
 		this.#streamSong(song)
 	}
 
+	/**
+	 * Plays a list of songs, e.g. an online album. Downloaded ones play from the device, the
+	 * others are streamed. Returns false when nothing of the list can be played right now.
+	 */
+	playDiscoverySongs = async (
+		songs: readonly DiscoverySong[],
+		start: number | 'shuffle',
+		origin?: QueueOrigin,
+	): Promise<boolean> => {
+		if (!isDesktopApp()) {
+			return false
+		}
+
+		this.#listRequest += 1
+		const request = this.#listRequest
+		const states = await getDiscoveryTrackStates(songs.map((song) => song.videoId))
+		if (request !== this.#listRequest) {
+			return true
+		}
+
+		const isOnline = navigator.onLine
+		const getStoredId = ({ videoId }: DiscoverySong): number | undefined => {
+			const state = states.get(videoId)
+
+			return state?.isDownloaded ? state.trackId : undefined
+		}
+		const startSong = start === 'shuffle' ? undefined : songs[start]
+		const playable = songs.filter(
+			(song) =>
+				getStoredId(song) !== undefined ||
+				(isOnline && (!song.isUnavailable || song === startSong)),
+		)
+		const startIndex = startSong ? playable.indexOf(startSong) : -1
+		if (playable.length === 0 || (startSong && startIndex < 0)) {
+			return false
+		}
+
+		const streamedIds = this.#externalTracks
+			.register(playable.filter((song) => getStoredId(song) === undefined))
+			.values()
+		const ids = playable.map((song) => getStoredId(song) ?? streamedIds.next().value)
+		this.playFrom(
+			startSong ? startIndex : 'shuffle',
+			ids.filter((id) => id !== undefined),
+			origin,
+		)
+
+		return true
+	}
+
 	/** Queues a streamed song, it is not saved to the library. */
 	queueDiscoverySong = (song: DiscoverySong, position: 'next' | 'last'): void => {
+		if (!isDesktopApp()) {
+			return
+		}
+
 		this.#queue.enqueue(this.#externalTracks.register([song]), position)
 	}
 
@@ -571,12 +640,33 @@ export class PlayerStore {
 			message: errorMap[reason]({ name }),
 			duration: 10_000,
 		})
+		this.#skipFailedStream()
+	}
+
+	/** A song removed from YouTube must not end a playlist, a broken connection should. */
+	#skipFailedStream(): void {
+		const track = this.activeTrack
+		const isStream =
+			track !== undefined && getYouTubeVideoId(track) !== undefined && !hasStoredAudio(track)
+		this.#failedStreams += 1
+		if (
+			isStream &&
+			isDesktopApp() &&
+			navigator.onLine &&
+			this.#failedStreams < MAX_FAILED_STREAMS &&
+			this.#queue.peekNext(false) !== null
+		) {
+			this.#beginEntryPlayback(this.#queue.advance(false))
+		}
 	}
 
 	#setupPlayHistoryUpdateEffect(): void {
 		$effect(() => {
 			const currentTime = this.currentTime
 			const duration = this.duration
+			if (currentTime > 0) {
+				this.#failedStreams = 0
+			}
 			untrack(() => this.#history.update(currentTime, duration))
 		})
 	}

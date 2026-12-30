@@ -139,6 +139,16 @@ vi.mock('#lib/library/get/value-queries.ts', () => ({
 	}),
 }))
 
+const trackStates = new Map<
+	string,
+	{ trackId: number; isDownloaded: boolean; isFavorite: boolean }
+>()
+
+vi.mock('#lib/discovery/save-track.ts', async (importOriginal) => ({
+	...(await importOriginal<object>()),
+	getDiscoveryTrackStates: () => Promise.resolve(trackStates),
+}))
+
 vi.mock('#lib/helpers/persist.svelte.ts', () => ({
 	persist: vi.fn(),
 }))
@@ -902,6 +912,19 @@ describe('PlayerStore', () => {
 })
 
 describe('PlayerStore Discovery queue', () => {
+	const setDesktop = (isDesktop: boolean) => {
+		Object.assign(window, { __TAURI__: isDesktop ? { core: { invoke: vi.fn() } } : undefined })
+	}
+
+	beforeEach(() => {
+		setDesktop(true)
+	})
+
+	afterEach(() => {
+		setDesktop(false)
+		trackStates.clear()
+	})
+
 	const song = (videoId: string) => ({
 		trackId: videoId,
 		videoId,
@@ -928,5 +951,53 @@ describe('PlayerStore Discovery queue', () => {
 		player.playDiscoverySong(song('second'))
 
 		expect(player.queue.count('manual')).toBe(1)
+	})
+
+	const getUpcomingIds = () =>
+		Array.from(
+			{ length: player.queue.count('source') },
+			(_, index) => player.queue.itemAt('source', index)?.trackId ?? 0,
+		)
+
+	it('plays a list in order and mixes downloaded with streamed songs', async () => {
+		trackStates.set('b', { trackId: 7, isDownloaded: true, isFavorite: false })
+
+		const isStarted = await player.playDiscoverySongs([song('a'), song('b'), song('c')], 0)
+
+		expect(isStarted).toBe(true)
+		expect(player.activeTrack?.name).toBe('a')
+		const [second = 0, third = 0] = getUpcomingIds()
+		expect(second).toBe(7)
+		expect(player.getExternalTrack(third)?.name).toBe('c')
+	})
+
+	it('leaves out unavailable songs', async () => {
+		const songs = [song('a'), { ...song('b'), isUnavailable: true }, song('c')]
+
+		await player.playDiscoverySongs(songs, 0)
+
+		expect(getUpcomingIds().map((id) => player.getExternalTrack(id)?.name)).toEqual(['c'])
+	})
+
+	it('does not start a list when something else was played meanwhile', async () => {
+		const pending = player.playDiscoverySongs([song('a'), song('b')], 0)
+		seedTrack(3)
+		player.playFrom(0, [3])
+		await pending
+
+		expect(player.activeTrack?.id).toBe(3)
+		expect(getUpcomingIds()).toEqual([])
+	})
+
+	it('streams nothing on the website', async () => {
+		setDesktop(false)
+
+		player.playDiscoverySong(song('a'))
+		player.queueDiscoverySong(song('b'), 'last')
+
+		expect(await player.playDiscoverySongs([song('a')], 0)).toBe(false)
+		expect(player.queue.count('manual')).toBe(0)
+		expect(player.queue.count('source')).toBe(0)
+		expect(ctrl.play).not.toHaveBeenCalled()
 	})
 })

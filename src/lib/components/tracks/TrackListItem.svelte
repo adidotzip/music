@@ -5,6 +5,7 @@
 		createManagedArtwork,
 		getTrackManagedArtworkSource,
 	} from '#lib/library/artwork/managed-artwork.svelte.ts'
+	import { getSavedYouTubeVideoId, hasStoredAudio } from '#lib/library/discovery-tracks.ts'
 	import { formatArtists, formatNameOrUnknown } from '#lib/library/format.ts'
 	import { createTrackQuery, type TrackData } from '#lib/library/get/value-queries.ts'
 	import Artwork from '../Artwork.svelte'
@@ -72,6 +73,21 @@
 
 	const artworkSrc = createManagedArtwork(() => getTrackManagedArtworkSource(track, 'small'))
 
+	/** Only tracks with an online source can be in the library without their audio. */
+	const onlineState = $derived.by(() => {
+		if (!track || externalTrack || getSavedYouTubeVideoId(track) === undefined) {
+			return undefined
+		}
+
+		if (hasStoredAudio(track)) {
+			return { icon: 'check', label: m.discoverySavedOffline() } as const
+		}
+
+		return track.isUnavailable
+			? ({ icon: 'alertCircle', label: m.trackUnavailable() } as const)
+			: undefined
+	})
+
 	const menu = useMenu()
 	const menuItemsWithItem = $derived(track && menuItems?.bind(null, track))
 </script>
@@ -81,6 +97,7 @@
 	tabindex={-1}
 	class={[
 		'track-item-container group relative h-18 text-left',
+		onlineState?.icon === 'alertCircle' && 'opacity-60',
 		active ? 'bg-onSurfaceVariant/10 text-onSurfaceVariant' : 'color-onSurfaceVariant',
 		className,
 		selected && 'bg-primary/5',
@@ -130,7 +147,7 @@
 
 	<div role="gridcell">
 		<Artwork
-			src={artworkSrc()}
+			src={artworkSrc() ?? track?.artworkUrl}
 			alt={track?.name}
 			class={['mr-4 hidden! h-10 w-10 rounded-sm @xs:flex!', loading && 'opacity-50']}
 		>
@@ -160,8 +177,13 @@
 				<div class={[active ? 'text-primary' : 'color-onSurface', 'truncate']}>
 					{track.name}
 				</div>
-				<div class="truncate overflow-hidden">
-					{formatArtists(track.artists)}
+				<div class="flex items-center gap-1 overflow-hidden">
+					{#if onlineState}
+						<span role="img" aria-label={onlineState.label} title={onlineState.label}>
+							<Icon type={onlineState.icon} class="size-4 text-primary" />
+						</span>
+					{/if}
+					<span class="truncate">{formatArtists(track.artists)}</span>
 				</div>
 			</div>
 

@@ -1,4 +1,4 @@
-import type { Track } from '#lib/db/entities.ts'
+import type { PlayHistorySnapshot, Track } from '#lib/db/entities.ts'
 import {
 	isRejectedYouTubeArtworkUrl,
 	isYouTubeAlbumArtworkUrl,
@@ -26,6 +26,8 @@ export interface DiscoverySong {
 	itunesTrackId?: number
 	isExplicit: boolean
 	metadataResolved?: boolean
+	/** Listed by the source, but not playable at the moment. */
+	isUnavailable?: boolean
 }
 
 // These placeholders are also persisted inside the metadata cache, so they are data
@@ -39,7 +41,8 @@ const ARTIST_SEPARATOR = /\s*;\s*|\s*,\s+(?!the\s)/i
 const BRACKETS = /\([^)]*\)|\[[^\]]*\]/g
 const TITLE_NOISE =
 	/\b(official audio|official video|official music video|lyrics video|lyric video|lyrics|visualizer|audio|video|hd|4k)\b/g
-const NON_ALPHANUMERIC = /[^a-z0-9 ]/g
+const ACCENTS = /[\u0300-\u036f]/g
+const NON_ALPHANUMERIC = /[^\p{L}\p{M}\p{N} ]/gu
 const WHITESPACE = /\s+/g
 const TOPIC_VEVO_SUFFIX = /\s+-\s+(topic|vevo)$/i
 
@@ -82,6 +85,9 @@ export const parseDurationMs = (value: string): number => {
 
 export const normalizeSongTitle = (value: string): string =>
 	value
+		.normalize('NFD')
+		.replace(ACCENTS, '')
+		.normalize('NFC')
 		.toLowerCase()
 		.replace(BRACKETS, ' ')
 		.replace(TITLE_NOISE, ' ')
@@ -91,6 +97,10 @@ export const normalizeSongTitle = (value: string): string =>
 
 export const normalizeSongArtist = (value: string): string =>
 	normalizeSongTitle(value.replace(TOPIC_VEVO_SUFFIX, ''))
+
+/** Identifies the same song across sources and re-uploads. */
+export const getSongKey = (title: string, artist: string): string =>
+	`${normalizeSongTitle(title)}|${normalizeSongArtist(artist)}`
 
 const isMissing = (value: string | undefined, placeholder: string): boolean => {
 	const trimmed = value?.trim() ?? ''
@@ -165,6 +175,7 @@ export const mergeSongMetadata = (
 	itunesTrackId: incoming.itunesTrackId ?? existing.itunesTrackId,
 	isExplicit: incoming.isExplicit ?? existing.isExplicit,
 	metadataResolved: incoming.metadataResolved ?? existing.metadataResolved,
+	isUnavailable: incoming.isUnavailable,
 })
 
 export const hasIncompleteMetadata = (song: DiscoverySong): boolean =>
@@ -189,6 +200,7 @@ export const songFromInnerTube = (item: InnerTubeSong): DiscoverySong => ({
 	genre: item.genre,
 	itunesTrackId: item.itunesTrackId,
 	isExplicit: item.isExplicit,
+	...(item.isUnavailable ? { isUnavailable: true } : {}),
 })
 
 /** Describes a track, saved or streamed, that plays the given YouTube video. */
@@ -209,6 +221,21 @@ export const songFromTrack = (track: Track, videoId: string): DiscoverySong => {
 		isExplicit: false,
 	}
 }
+
+/** Describes a streamed song from the history, undefined when it cannot be streamed again. */
+export const songFromSnapshot = (snapshot: PlayHistorySnapshot): DiscoverySong | undefined =>
+	snapshot.youtubeVideoId
+		? {
+				trackId: snapshot.youtubeVideoId,
+				videoId: snapshot.youtubeVideoId,
+				title: snapshot.name,
+				artist: snapshot.artist,
+				album: snapshot.album,
+				artwork: snapshot.artworkUrl,
+				duration: snapshot.duration,
+				isExplicit: false,
+			}
+		: undefined
 
 export const songFromSavedTrack = (track: Track): DiscoverySong | undefined => {
 	const videoId = getSavedYouTubeVideoId(track)

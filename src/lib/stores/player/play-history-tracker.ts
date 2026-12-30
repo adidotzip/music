@@ -1,8 +1,14 @@
 import type { PlayHistorySnapshot } from '#lib/db/entities.ts'
+import { type ListeningOutcome, recordListening } from '#lib/discovery/recommendations/signals.ts'
 import { dbAddToPlayHistory } from '#lib/library/play-history-actions.ts'
+import { isDesktopApp } from '#lib/platform/desktop.ts'
 
 const TIME_THRESHOLD_SECONDS = 30
 const PERCENT_THRESHOLD = 0.5
+/** Leaving a song sooner is a misclick, not an opinion about it. */
+const MIN_SKIP_SECONDS = 2
+/** Leaving a song this late counts as having heard all of it. */
+const COMPLETED_PERCENT = 0.9
 
 export class PlayHistoryTracker {
 	#trackId: number | null = null
@@ -32,6 +38,7 @@ export class PlayHistoryTracker {
 	complete(): void {
 		this.#maxPlayedTime = this.#duration
 		this.#maybeRecord()
+		this.#recordOutcome()
 		this.#maxPlayedTime = 0
 		this.#recorded = false
 		this.#trackId = null
@@ -53,6 +60,30 @@ export class PlayHistoryTracker {
 
 	#finalize(): void {
 		this.#maybeRecord()
+		this.#recordOutcome()
 		this.#trackId = null
+	}
+
+	/** Recommendations exist in the desktop app only, so nothing else collects data for them. */
+	#recordOutcome(): void {
+		const trackId = this.#trackId
+		if (trackId === null || this.#duration <= 0 || !isDesktopApp()) {
+			return
+		}
+
+		let outcome: ListeningOutcome
+		if (this.#maxPlayedTime >= this.#duration * COMPLETED_PERCENT) {
+			outcome = 'completed'
+		} else if (this.#recorded) {
+			outcome = 'played'
+		} else if (this.#maxPlayedTime >= MIN_SKIP_SECONDS) {
+			outcome = 'skipped'
+		} else {
+			return
+		}
+
+		recordListening(this.#snapshot ?? trackId, outcome).catch((error: unknown) => {
+			console.warn('Failed to remember how a song was received', error)
+		})
 	}
 }
