@@ -7,6 +7,7 @@
 	import IconButton from '#lib/components/IconButton.svelte'
 	import LibraryNavigation from '#lib/components/LibraryNavigation.svelte'
 	import { discoveryHome } from '#lib/discovery/recommendations/home-state.svelte.ts'
+	import { isMobile } from '#lib/platform/ua.ts'
 	import { FOR_YOU_CATEGORY, getCategoryLabel } from './categories.ts'
 	import type { DiscoverySearchKind } from './discovery-store.svelte.ts'
 	import { DiscoveryStore } from './discovery-store.svelte.ts'
@@ -71,7 +72,11 @@
 <LibraryNavigation variant="rail" activeSlug="discovery" layoutMode="list" isWideLayout={false} />
 
 <main
-	class="mx-auto flex w-full max-w-(--app-max-content-width) grow flex-col px-4 pt-(--safe-area-inset-top) pb-[calc(var(--bottom-overlay-height)+3rem)] sm:pr-8 sm:pl-24"
+	class={[
+		'mx-auto flex w-full max-w-(--app-max-content-width) grow flex-col px-4 pt-(--safe-area-inset-top) pb-[calc(var(--bottom-overlay-height)+3rem)] sm:pr-8',
+		// The navigation rail moves to the bottom on handheld devices only.
+		isMobile() ? 'sm:pl-24' : 'pl-20 sm:pl-24',
+	]}
 >
 	<header class="flex flex-col gap-5 pt-5 pb-6 sm:pt-8">
 		<div class="flex flex-wrap items-center gap-3">
@@ -88,7 +93,7 @@
 		</div>
 
 		<form
-			class="flex w-full max-w-2xl items-center gap-2 rounded-full bg-surfaceContainerHigh px-2 transition-colors focus-within:bg-surfaceContainerHighest"
+			class="flex w-full max-w-2xl items-center gap-2 rounded-full bg-surfaceContainerHigh px-2 transition-colors focus-within:bg-surfaceContainerHighest has-[input:focus-visible]:ring-2 has-[input:focus-visible]:ring-primary"
 			onsubmit={(event) => {
 				event.preventDefault()
 				submitSearch()
@@ -106,7 +111,7 @@
 				name="search"
 				placeholder={m.discoverySearchPlaceholder()}
 				aria-label={m.discoverySearchPlaceholder()}
-				class="h-12 min-w-0 flex-1 bg-transparent pr-3 text-body-md text-onSurface placeholder:text-onSurface/54 focus:outline-none"
+				class="h-12 min-w-0 flex-1 bg-transparent pr-3 text-body-md text-onSurface placeholder:text-onSurface/54 outline-none!"
 			>
 		</form>
 

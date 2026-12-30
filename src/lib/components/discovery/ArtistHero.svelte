@@ -57,12 +57,15 @@
 
 	<div
 		class={[
-			'flex flex-col items-center gap-4 @xl:flex-row @xl:items-end @xl:gap-6',
+			'flex flex-col items-center gap-4 @xl:flex-row @xl:flex-wrap @xl:items-end @xl:gap-x-6',
 			hasBanner ? '-mt-14 @xl:px-6' : 'pt-2',
 		]}
 	>
 		<div
-			class="grid size-32 shrink-0 place-items-center overflow-hidden rounded-full bg-surfaceContainerHigh ring-4 ring-surface @xl:size-40"
+			class={[
+				'grid size-32 shrink-0 place-items-center overflow-hidden rounded-full bg-surfaceContainerHigh @xl:size-40',
+				hasBanner && 'ring-4 ring-surface',
+			]}
 		>
 			{#if image && image !== brokenImage}
 				<img
@@ -79,10 +82,10 @@
 		</div>
 
 		<div
-			class="flex min-w-0 grow flex-col items-center gap-1 text-center @xl:items-start @xl:text-left"
+			class="flex min-w-0 flex-1 flex-col items-center gap-1 text-center @xl:items-start @xl:text-left"
 		>
 			<h1
-				class="flex max-w-full items-center gap-2 text-headline-md font-semibold text-onSurface @xl:text-display-sm"
+				class="flex max-w-full items-center gap-2 text-headline-md font-semibold text-onSurface @4xl:text-display-sm"
 			>
 				<span class="line-clamp-2 min-w-0 break-words">{name}</span>
 				{#if isVerified}
@@ -101,7 +104,9 @@
 			{/if}
 		</div>
 
-		<div class="flex shrink-0 flex-wrap items-center justify-center gap-2">
+		<div
+			class="flex flex-wrap items-center justify-center gap-2 @xl:w-full @xl:justify-start @4xl:w-auto"
+		>
 			<Button kind="filled" disabled={!canPlay} onclick={onplay}>
 				<Icon type="play" />
 				{m.play()}

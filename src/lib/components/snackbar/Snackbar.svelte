@@ -45,7 +45,7 @@
 	]}
 >
 	{#if message}
-		<div class="min-h-3 py-2">
+		<div class="min-h-3 py-2 whitespace-pre-line">
 			{typeof message === 'function' ? message() : message}
 		</div>
 	{/if}

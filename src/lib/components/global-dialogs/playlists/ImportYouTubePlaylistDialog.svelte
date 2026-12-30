@@ -71,7 +71,7 @@
 	icon="playlist"
 	title={m.youtubeImportTitle()}
 	buttons={() => [
-		{ title: m.libraryCancel() },
+		{ title: busy ? m.dismiss() : m.libraryCancel() },
 		{
 			title: busy ? m.youtubeImportInProgress() : m.youtubeImportSubmit(),
 			type: 'submit',

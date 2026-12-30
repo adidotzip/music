@@ -58,7 +58,7 @@
 {/snippet}
 
 {#snippet text()}
-	<div class={['flex min-w-0 flex-col', isCircle && 'text-center']}>
+	<div class={['flex w-full min-w-0 flex-col', isCircle ? 'text-center' : 'text-left']}>
 		<span class="truncate text-title-sm text-onSurface" {title}>{title}</span>
 		{#if subtitle}
 			<span class="truncate text-body-sm text-onSurfaceVariant">{subtitle}</span>

@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- YouTube Music playlists of any size are imported completely instead of ending at 100 songs. The import shows its progress, can be cancelled, and can be completed later if the connection fails.
+- Playlist downloads can be cancelled, continue while other pages are open, and fetch only the missing songs.
+- Artists, albums and playlists have their own pages in the desktop app, with pictures, biographies, popular songs, discographies and related artists.
+- Searching for an artist shows their profile above the results.
+- Discover opens with recommendations, mixes and new releases. They are picked on the device from what you like and play, and songs can be marked as not interesting.
+- Artists in the library show their picture, their albums and their online profile in the desktop app.
+- Streaming and downloads are offered in the desktop app only.
 - macOS Now Playing shows the title, artist, album and cover of streamed songs instead of the title of the YouTube page, and its buttons control the player.
 - Covers of local files reach the system media controls again, and a new song no longer shows the previous cover while its own is loading.
 - Downloads without yt-dlp work again where YouTube rejected them with HTTP 403. They are also copied to the Music folder.

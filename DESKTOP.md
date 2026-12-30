@@ -1,7 +1,7 @@
 # Adi Music desktop
 
 The web app remains a local music library. Online discovery is available only in the Tauri desktop app.
-Discover searches songs, artists, albums, and YouTube Music playlists. Artist and album results can start a song search, and public playlists can be imported into the local library without downloading audio.
+Discover searches songs, artists, albums, and YouTube Music playlists. Artists, albums and playlists have their own pages. Public playlists of any size can be added to Playlists without downloading audio.
 On macOS, closing the main window with Cmd+W minimizes it instead of stopping playback; use Cmd+Q to quit the app.
 
 ## Development
@@ -47,12 +47,29 @@ The app looks for a newer release when it starts and asks before installing it. 
 `src-tauri/src` contains:
 
 - `discovery.rs`: commands behind the Discover page
-- `innertube/`: YouTube Music client (`client` for requests, `parse` for search results, `playlist`)
+- `innertube/`: YouTube Music client (`client` for requests, `page` for what all pages have in common, `parse` for search results, `playlist`, `artist` for artists and albums)
 - `music_folder.rs`: copies of downloads in `Music/Adi Music`
 - `itunes.rs`: fills gaps in song metadata
 - `ytdlp/`: optional use of an installed yt-dlp
 - `audio_response.rs`: format in which audio is handed to the web view, decoded by `src/lib/discovery/audio-download.ts`
 - `youtube_embed.rs`, `native_media.rs`, `discord.rs`, `updater.rs`: playback page, system media controls, Rich Presence, updates
+
+## Playlists
+
+- YouTube Music returns a playlist in pages of about 100 tracks. The import follows the continuation of every page and then saves the playlist in one transaction.
+- When a later page cannot be loaded, the tracks read so far are kept and the playlist is marked as incomplete. Importing it again adds the rest.
+- An imported track is only a reference. It is streamed, and it appears in the Library once its audio was downloaded. Downloading a playlist fetches the missing tracks only.
+
+## Recommendations
+
+"For you" in Discover is built on the device by `src/lib/discovery/recommendations`:
+
+1. `signals.ts` counts per song how often it was played, finished, skipped, shown and dismissed.
+2. `taste-profile.ts` turns this, the favorites and the playlists into an affinity per artist and genre. Older listening counts less.
+3. `home.ts` asks YouTube Music for these artists and for songs similar to the liked ones.
+4. `ranking.ts` orders the candidates, leaves out dismissed and repeatedly skipped songs, and limits how many come from one artist.
+
+The history never leaves the device. YouTube Music sees which artists and songs are looked up, the same as when their pages are opened. Clearing the play history also erases the signals and the cached responses.
 
 ## Online playback and downloads
 

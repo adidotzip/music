@@ -7,7 +7,7 @@
 - Lyrics (`lyrics.adi.rest`): title, artist, album and duration of the playing track
 - Lyrics translation and romanization (Google Translate): the lyrics text, only when the listener asks for it
 - Animated artwork (`artwork.m8tec.top`): artist, album and title, **off by default**
-- Desktop only: YouTube Music, iTunes (search and metadata), Discord Rich Presence
+- Desktop only: YouTube Music (searches, names of artists in the library, ids of liked and played songs for similar ones), iTunes (search and metadata), Discord Rich Presence
 
 - **Client-only SPA** — `adapter-static` with `ssr = false` and `prerender = false` (`src/routes/+layout.ts`); nothing renders on a server
 - Local playback via File System Access API (Files API fallback), metadata in IndexedDB, scanning in a Web Worker
@@ -29,7 +29,7 @@ src/
     ├── db/              # IndexedDB setup, entities, change events, reactive queries
     ├── library/         # Library operations (scanning, playlists, artwork, queries)
     ├── audio/           # Playback engines (Web Audio, HTML audio, YouTube)
-    ├── discovery/       # Online songs: search, metadata, lyrics, downloads, playlist import
+    ├── discovery/       # Online songs: search, catalog, metadata, lyrics, downloads, playlist import, recommendations
     ├── stores/          # MainStore (settings, theme) and PlayerStore (playback)
     └── components/      # UI, including dialogs and menus
 src-tauri/src/           # Desktop backend, see DESKTOP.md
