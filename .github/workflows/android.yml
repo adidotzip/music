@@ -135,12 +135,17 @@ jobs:
         env:
           IMAGE: ${{ matrix.image }}
         run: |
+          # Without it, the tool that creates devices and the emulator can disagree on the folder.
+          export ANDROID_AVD_HOME="$RUNNER_TEMP/avd"
+          mkdir -p "$ANDROID_AVD_HOME"
           sudo chmod 666 /dev/kvm
           echo no | "$ANDROID_HOME/cmdline-tools/latest/bin/avdmanager" create avd -n test -k "$IMAGE" -d pixel_5
+          echo "disk.dataPartition.size=3G" >> "$ANDROID_AVD_HOME/test.avd/config.ini"
           nohup "$ANDROID_HOME/emulator/emulator" -avd test -no-window -no-audio -no-boot-anim \
             -no-snapshot -no-metrics -gpu swiftshader_indirect -memory 4096 > emulator.log 2>&1 &
           timeout 300 adb wait-for-device shell \
-            'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done; input keyevent KEYCODE_WAKEUP; wm dismiss-keyguard'
+            'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done; input keyevent KEYCODE_WAKEUP; wm dismiss-keyguard' \
+            || { tail -50 emulator.log; exit 1; }
       - name: Test playback on the device
         run: |
           adb install -t src-tauri/plugins/android/android/build/outputs/apk/androidTest/debug/*.apk

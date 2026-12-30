@@ -289,5 +289,6 @@ try {
 	takeScreenshot('failure')
 	writeFileSync(join(screenshots, 'logcat.txt'), adb('logcat', '-d'))
 	writeFileSync(join(screenshots, 'media-session.txt'), shell('dumpsys media_session'))
+	console.error(adb('logcat', '-d', '-t', '300', '*:W'))
 	throw error
 }
