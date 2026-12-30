@@ -189,18 +189,34 @@ const createSong = (title) => {
 
 /** YouTube refuses most data centers, so this says what happens and never fails. */
 const checkStreaming = async () => {
+	const search = await evaluate(`Promise.race([
+		window.__TAURI__.core.invoke('innertube_search', { query: 'never gonna give you up' })
+			.then((songs) => songs.length + ' songs found', (error) => 'search failed: ' + error),
+		new Promise((resolve) => setTimeout(resolve, 60_000, 'search timed out')),
+	])`)
+	console.log(`- ${search}`)
+
+	shell('logcat -c')
 	await evaluate(`window.__TAURI__.core.invoke('plugin:adi-android|play_item', {
 		revision: 1_000_000, positionMs: 0, play: true, item: {
 			entryId: 1_000_000, trackId: -1, uri: 'adi-stream://youtube/${STREAMED_VIDEO}',
 			title: 'Song Streamed', durationMs: 0,
 		},
 	})`)
-	const end = Date.now() + TIMEOUT_MS
+	const end = Date.now() + 2 * TIMEOUT_MS
 	while (!isPlaying('Streamed') && Date.now() < end) {
 		await sleep(1000)
 	}
-	console.log(isPlaying('Streamed') ? '✓ a song streams' : '- the song does not stream here:')
-	console.log(shell('logcat -d -s AdiStream ExoPlayerImplInternal').split('\n').slice(0, 20).join('\n'))
+	if (isPlaying('Streamed')) {
+		console.log('✓ a song streams')
+
+		return
+	}
+
+	const session = shell('dumpsys media_session')
+	console.log('- the song does not stream here:')
+	console.log(session.slice(session.indexOf(`package=${PACKAGE}`)).slice(0, 1500))
+	console.log(shell(`logcat -d --pid=$(pidof ${PACKAGE}) *:I`).slice(-6000))
 }
 
 const addMusic = () => {
