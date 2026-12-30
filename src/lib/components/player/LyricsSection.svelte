@@ -18,8 +18,27 @@
 		error?: unknown
 	}
 
-	const HIDE_COMPONENT_SOURCE_CSS =
-		'.lyrics-footer .source-info, .version-info { display: none !important; }'
+	/**
+	 * Lines scroll in and out through a soft edge instead of being cut off by the container.
+	 * The mask sits on the scroller, so that the time shown while scrolling is not faded.
+	 */
+	const COMPONENT_CSS = `
+		.lyrics-footer .source-info, .version-info { display: none !important; }
+		.lyrics-container {
+			mask-image: linear-gradient(
+				to bottom,
+				transparent,
+				rgb(0 0 0 / 16%) calc(var(--lyrics-fade-top) * 0.25),
+				rgb(0 0 0 / 50%) calc(var(--lyrics-fade-top) * 0.5),
+				rgb(0 0 0 / 84%) calc(var(--lyrics-fade-top) * 0.75),
+				#000 var(--lyrics-fade-top),
+				#000 calc(100% - var(--lyrics-fade-bottom)),
+				rgb(0 0 0 / 84%) calc(100% - var(--lyrics-fade-bottom) * 0.75),
+				rgb(0 0 0 / 50%) calc(100% - var(--lyrics-fade-bottom) * 0.5),
+				rgb(0 0 0 / 16%) calc(100% - var(--lyrics-fade-bottom) * 0.25),
+				transparent
+			);
+		}`
 
 	const player = usePlayer()
 	const mainStore = useMainStore()
@@ -86,7 +105,7 @@
 		const style = document.createElement('style')
 		root.append(style)
 		const unwatch = watchCustomCss((css) => {
-			style.textContent = `${HIDE_COMPONENT_SOURCE_CSS}\n${css}`
+			style.textContent = `${COMPONENT_CSS}\n${css}`
 		})
 
 		return () => {
@@ -195,6 +214,8 @@
 		--am-lyrics-wide-line-spacing: clamp(18px, 1.6vw, 32px);
 		--am-lyrics-wide-selected-position: 20%;
 		--lyrics-scroll-padding-top: 20%;
+		--lyrics-fade-top: --spacing(8);
+		--lyrics-fade-bottom: --spacing(24);
 		/* The defaults suit a dark page, on artwork the other lines need more contrast. */
 		--lyplus-text-secondary: --alpha(var(--color-onSurface) / 64%);
 		--lyplus-inactive-text-opacity: 0.64;
