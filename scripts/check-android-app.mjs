@@ -13,6 +13,7 @@ const PACKAGE = 'me.adidotzip.music'
 const DEVTOOLS_PORT = 9333
 const TIMEOUT_MS = 60_000
 const SONG_SECONDS = 12
+const STREAMED_VIDEO = 'dQw4w9WgXcQ'
 const SONGS = ['One', 'Two', 'Three']
 
 const NODE = /<node[^>]*>/g
@@ -186,6 +187,19 @@ const createSong = (title) => {
 	)
 }
 
+/** YouTube refuses most data centers, so this says what happens and never fails. */
+const checkStreaming = async () => {
+	await evaluate(`window.__TAURI__.core.invoke('plugin:adi-android|play_item', {
+		revision: 1_000_000, positionMs: 0, play: true, item: {
+			entryId: 1_000_000, trackId: -1, uri: 'adi-stream://youtube/${STREAMED_VIDEO}',
+			title: 'Song Streamed', durationMs: 0,
+		},
+	})`)
+	await sleep(20_000)
+	console.log(isPlaying('Streamed') ? '✓ a song streams' : '- the song does not stream here:')
+	console.log(shell('logcat -d -s ExoPlayerImplInternal:E').split('\n').slice(-12).join('\n'))
+}
+
 const addMusic = () => {
 	const folder = mkdtempSync(join(tmpdir(), 'adi-music-songs-'))
 	shell('mkdir -p /sdcard/Music/Album')
@@ -275,6 +289,8 @@ const run = async () => {
 
 		return !getSession().isPlaying
 	})
+
+	await checkStreaming()
 
 	const crashes = shell('logcat -d -b crash')
 	if (crashes.includes(PACKAGE)) {

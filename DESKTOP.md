@@ -1,6 +1,6 @@
 # Adi Music desktop
 
-The web app remains a local music library. Online discovery is available only in the Tauri desktop app.
+The web app remains a local music library. Online discovery is available in the installed apps, this one and the one for [Android](ANDROID.md).
 Discover searches songs, artists, albums, and YouTube Music playlists. Artists, albums and playlists have their own pages. Public playlists of any size can be added to Playlists without downloading audio.
 On macOS, closing the main window with Cmd+W minimizes it instead of stopping playback; use Cmd+Q to quit the app.
 

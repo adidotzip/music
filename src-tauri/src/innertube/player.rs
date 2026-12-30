@@ -1,4 +1,4 @@
-//! Where the audio of a video can be loaded from. Streaming is part of the desktop app only.
+//! Where the audio of a video can be loaded from.
 
 use serde_json::{json, Value};
 

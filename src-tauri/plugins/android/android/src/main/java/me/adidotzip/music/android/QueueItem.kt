@@ -17,14 +17,16 @@ class QueueItem {
     var title: String = ""
     var artist: String? = null
     var album: String? = null
+    var artworkUrl: String? = null
     var durationMs: Long = 0
 
-    /** The cover is missing on purpose, the player finds it in the file itself. */
+    /** The player finds the cover of a file in the file itself, streams have an address for it. */
     fun toMediaItem(): MediaItem {
         val metadata = MediaMetadata.Builder()
             .setTitle(title)
             .setArtist(artist)
             .setAlbumTitle(album)
+            .setArtworkUri(artworkUrl?.takeIf { Uri.parse(uri).scheme == StreamDataSource.SCHEME }?.let(Uri::parse))
             .setIsPlayable(true)
             .setIsBrowsable(false)
             .setMediaType(MediaMetadata.MEDIA_TYPE_MUSIC)
@@ -53,6 +55,7 @@ class QueueItem {
         .put("title", title)
         .put("artist", artist)
         .put("album", album)
+        .put("artworkUrl", artworkUrl)
         .put("durationMs", durationMs)
 
     companion object {
@@ -70,6 +73,7 @@ class QueueItem {
                 title = metadata.title?.toString().orEmpty()
                 artist = metadata.artist?.toString()
                 album = metadata.albumTitle?.toString()
+                artworkUrl = metadata.artworkUri?.toString()
             }
         }
 
@@ -80,6 +84,7 @@ class QueueItem {
             title = json.optString("title")
             artist = json.optionalString("artist")
             album = json.optionalString("album")
+            artworkUrl = json.optionalString("artworkUrl")
             durationMs = json.optLong("durationMs")
         }
 

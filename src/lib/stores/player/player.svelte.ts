@@ -12,7 +12,7 @@ import {
 } from '#lib/audio/playback-controller.svelte.ts'
 import type { PlayHistorySnapshot } from '#lib/db/entities.ts'
 import { onDatabaseChange } from '#lib/db/events.ts'
-import { getPlayableTrackIds } from '#lib/discovery/owned-songs.ts'
+import { getDiscoveryTrackStates } from '#lib/discovery/save-track.ts'
 import { type DiscoverySong, songFromTrack } from '#lib/discovery/song.ts'
 import { getStreamAudio } from '#lib/discovery/stream-audio.ts'
 import { persist } from '#lib/helpers/persist.svelte.ts'
@@ -61,6 +61,8 @@ interface TrackEndPlan {
 	/** What plays next, or null when playback stops here. */
 	nextTrackId: number | null
 }
+
+type DiscoveryTrackStates = Awaited<ReturnType<typeof getDiscoveryTrackStates>>
 
 // How many seconds before track end to begin pre-buffering the next track.
 const PRE_BUFFER_THRESHOLD_SECONDS = 10
@@ -277,7 +279,7 @@ export class PlayerStore {
 		this.#native = isAndroidApp() ? this.#createNativeController() : undefined
 		this.#controller = this.#native ?? this.#createPlaybackController()
 		if (this.#native) {
-			persistQueue(this.#queue)
+			persistQueue(this.#queue, this.#externalTracks)
 			void this.#connectNativePlayer(this.#native)
 			this.#setupNativeQueueEffect(this.#native)
 		} else {
@@ -323,7 +325,7 @@ export class PlayerStore {
 	#createNativeController(): NativePlaybackController {
 		return new NativePlaybackController({
 			getCurrentEntryId: () => this.#queue.current?.entryId,
-			getItem: getNativeItem,
+			getItem: (row) => getNativeItem(row, this.#externalTracks.get(row.trackId)),
 			onRowChange: this.#followNativePlayer,
 			onRepeat: () => {
 				this.#history.complete()
@@ -411,8 +413,11 @@ export class PlayerStore {
 		this.#listRequest += 1
 		const entry = this.#queue.playEntry(entryId)
 		if (entry) {
-			this.lastTrackId = entry.trackId
+			this.lastTrackId = isExternalTrackId(entry.trackId) ? null : entry.trackId
 			this.#beginHistory(entry)
+			if (this.#radio.enabled) {
+				void this.#refillRadio(entry.trackId)
+			}
 		}
 	}
 
@@ -729,7 +734,7 @@ export class PlayerStore {
 
 	/** Streams a song and continues with similar ones once the queue is empty. */
 	playDiscoverySong = (song: DiscoverySong): void => {
-		if (!(isDesktopApp() && navigator.onLine)) {
+		if (!(hasOnlineCatalog() && navigator.onLine)) {
 			return
 		}
 
@@ -753,13 +758,13 @@ export class PlayerStore {
 
 		this.#listRequest += 1
 		const request = this.#listRequest
-		const storedIds = await getPlayableTrackIds(songs)
+		const states = await getDiscoveryTrackStates(songs.map((song) => song.videoId))
 		if (request !== this.#listRequest) {
 			return true
 		}
 
 		const startSong = start === 'shuffle' ? undefined : songs[start]
-		const playable = this.#getPlayableSongs(songs, storedIds, startSong)
+		const playable = this.#getPlayableSongs(songs, states, startSong)
 		const startIndex = startSong ? playable.indexOf(startSong) : -1
 		if (playable.length === 0 || (startSong && startIndex < 0)) {
 			return false
@@ -767,38 +772,40 @@ export class PlayerStore {
 
 		this.playFrom(
 			startSong ? startIndex : 'shuffle',
-			this.#getPlaybackIds(playable, storedIds),
+			this.#getPlaybackIds(playable, states),
 			origin,
 		)
 
 		return true
 	}
 
-	/** Songs on this device or that can be streamed. Unavailable ones are only tried on demand. */
+	/** Songs that are downloaded or can be streamed. Unavailable ones are only tried on demand. */
 	#getPlayableSongs(
 		songs: readonly DiscoverySong[],
-		storedIds: ReadonlyMap<string, number>,
+		states: DiscoveryTrackStates,
 		startSong?: DiscoverySong,
 	): DiscoverySong[] {
-		const canStream = isDesktopApp() && navigator.onLine
+		const isOnline = navigator.onLine
 
 		return songs.filter(
 			(song) =>
-				storedIds.has(song.videoId) ||
-				(canStream && (!song.isUnavailable || song === startSong)),
+				states.get(song.videoId)?.isDownloaded ||
+				(isOnline && (!song.isUnavailable || song === startSong)),
 		)
 	}
 
-	#getPlaybackIds(
-		songs: readonly DiscoverySong[],
-		storedIds: ReadonlyMap<string, number>,
-	): number[] {
+	#getPlaybackIds(songs: readonly DiscoverySong[], states: DiscoveryTrackStates): number[] {
+		const getStoredId = ({ videoId }: DiscoverySong): number | undefined => {
+			const state = states.get(videoId)
+
+			return state?.isDownloaded ? state.trackId : undefined
+		}
 		const streamedIds = this.#externalTracks
-			.register(songs.filter((song) => !storedIds.has(song.videoId)))
+			.register(songs.filter((song) => getStoredId(song) === undefined))
 			.values()
 
 		return songs
-			.map((song) => storedIds.get(song.videoId) ?? streamedIds.next().value)
+			.map((song) => getStoredId(song) ?? streamedIds.next().value)
 			.filter((id) => id !== undefined)
 	}
 
@@ -811,20 +818,20 @@ export class PlayerStore {
 			return false
 		}
 
-		const storedIds = await getPlayableTrackIds(songs)
-		const playable = this.#getPlayableSongs(songs, storedIds)
+		const states = await getDiscoveryTrackStates(songs.map((song) => song.videoId))
+		const playable = this.#getPlayableSongs(songs, states)
 		if (playable.length === 0) {
 			return false
 		}
 
-		this.#queue.enqueue(this.#getPlaybackIds(playable, storedIds), position)
+		this.#queue.enqueue(this.#getPlaybackIds(playable, states), position)
 
 		return true
 	}
 
 	/** Queues a streamed song, it is not saved to the library. */
 	queueDiscoverySong = (song: DiscoverySong, position: 'next' | 'last'): void => {
-		if (!isDesktopApp()) {
+		if (!hasOnlineCatalog()) {
 			return
 		}
 
@@ -922,7 +929,8 @@ export class PlayerStore {
 
 	#pauseStreamsWhenOffline(): () => void {
 		const handleOffline = () => {
-			if (this.#activeExternalTrack) {
+			// The native player goes on with what it has loaded already.
+			if (this.#activeExternalTrack && !this.#native) {
 				this.pause()
 			}
 		}

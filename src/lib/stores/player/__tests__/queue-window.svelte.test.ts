@@ -1,5 +1,6 @@
 import { flushSync } from 'svelte'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { ExternalTrackRegistry } from '../external-tracks.ts'
 import { QueueStore, type QueueWindow } from '../queue.svelte.ts'
 import { persistQueue } from '../queue-persistence.svelte.ts'
 
@@ -12,7 +13,8 @@ describe('queue of the native player', () => {
 	const createQueue = (isPersisted = false): QueueStore => {
 		const queue = new QueueStore()
 		if (isPersisted) {
-			cleanups.push($effect.root(() => persistQueue(queue)))
+			const tracks = new ExternalTrackRegistry(queue.getReachableTrackIds)
+			cleanups.push($effect.root(() => persistQueue(queue, tracks)))
 		}
 
 		return queue

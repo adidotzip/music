@@ -4,7 +4,6 @@ mod artist;
 mod client;
 mod page;
 mod parse;
-#[cfg(desktop)]
 mod player;
 mod playlist;
 
@@ -18,7 +17,6 @@ use parse::{parse_queue_song, parse_related_songs, parse_search_entities, parse_
 pub use artist::{album, artist, artist_releases, AlbumPage, ArtistPage, Release};
 pub use page::TrackPage;
 pub use parse::{MusicItem, SearchEntity, UNKNOWN_ALBUM, UNKNOWN_ARTIST, UNKNOWN_TITLE};
-#[cfg(desktop)]
 pub use player::{player, PlayerInfo, STREAM_CLIENTS};
 pub use playlist::{playlist, playlist_page, PlaylistInfo};
 

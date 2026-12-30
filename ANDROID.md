@@ -2,7 +2,7 @@
 
 The same SvelteKit interface and Rust backend as the [desktop app](DESKTOP.md), with playback, storage access and system integration written in Kotlin. It needs Android 8 (API 26) or newer with an up-to-date Android System WebView, version 130 or newer.
 
-Streaming and downloading songs are part of the desktop app only. The Android app plays the music on the device. Discover shows songs, artists, albums and playlists, and plays those of them that are in the library. The Rust code for streams and downloads is not compiled into the app, see `src-tauri/src/lib.rs`.
+It plays the music on the device and streams songs from Discover. Downloading songs is part of the desktop app only, its code is not compiled into the Android app, see `src-tauri/src/lib.rs`.
 
 ## Architecture
 
@@ -36,6 +36,13 @@ Page (SvelteKit)                              Kotlin (src-tauri/plugins/android)
 - The queue is stored twice: by the page (`queue-persistence.svelte.ts`), and by the service (`PlaybackStore`) with the position, equalizer and speed. The latter lets a media button continue the music while the app is closed.
 - A song that cannot be played is reported and skipped, up to three in a row.
 
+### Streaming
+
+- The desktop app streams through the embedded player of YouTube, which needs a visible page. The Android app plays the audio itself instead, so that it goes on in the background and with the equalizer.
+- A streamed song is queued as `adi-stream://youtube/<id>`. `StreamDataSource` asks the Rust InnerTube client for its location only when it is played, because locations expire after a few hours. It calls Rust through JNI (`android_streams.rs`) and needs no page.
+- It asks as the clients in `STREAM_CLIENTS` one after the other until the audio is served, and loads it in parts of 1 MB. Nothing is saved.
+- YouTube regularly stops serving individual clients. Unlike on desktop there is no yt-dlp or embedded player to fall back to, so songs are skipped with a message until the clients are updated.
+
 ### Equalizer
 
 `EqualizerFilter` uses the bands, preamp and formulas of the Web Audio equalizer, and a unit test compares its response with them. It processes the samples within the player, so it does not depend on `android.media.audiofx.Equalizer`, whose bands differ between devices and which is missing on some. It stays in place when the song or the audio device changes, and nothing is processed twice. While it is off, samples are only copied.
@@ -51,7 +58,7 @@ Page (SvelteKit)                              Kotlin (src-tauri/plugins/android)
 
 | Permission | Reason |
 |---|---|
-| `INTERNET` | Discover, lyrics, covers |
+| `INTERNET` | Discover, streaming, lyrics, covers |
 | `ACCESS_NETWORK_STATE` | Otherwise the web view always believes to be online |
 | `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_MEDIA_PLAYBACK`, `WAKE_LOCK` | Playback in the background |
 
@@ -81,11 +88,17 @@ pnpm tauri android build --apk --target aarch64 --target armv7 --target x86_64
 pnpm tauri android build --aab --target aarch64 --target armv7 --target x86_64
 ```
 
-They end up in `src-tauri/gen/android/app/build/outputs`. Without `--target`, all four architectures are built. Run the Kotlin tests after the first build, which creates the files Gradle needs:
+They end up in `src-tauri/gen/android/app/build/outputs`. Without `--target`, all four architectures are built. ### Tests
+
+Run the Kotlin tests after the first build, which creates the files Gradle needs:
 
 ```sh
 cd src-tauri/gen/android && ./gradlew :tauri-plugin-adi-android:testDebugUnitTest
 ```
+
+They run the real player and media session on the computer. GitHub Actions also starts an emulator, where `scripts/check-android-app.mjs` uses the app like a listener would.
+
+### Project files
 
 `src-tauri/tauri.android.conf.json` holds what differs from the desktop app. `src-tauri/gen/android` was created by `tauri android init` and is adapted by hand: the manifest, `MainActivity`, theme, icons and signing. The icons come from `pnpm icons:generate`.
 

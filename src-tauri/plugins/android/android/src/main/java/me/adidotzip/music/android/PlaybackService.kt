@@ -12,6 +12,8 @@ import androidx.media3.common.PlaybackException
 import androidx.media3.common.PlaybackParameters
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
+import androidx.media3.datasource.DefaultDataSource
+import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.audio.AudioSink
@@ -89,18 +91,23 @@ class PlaybackService : MediaSessionService() {
         val extractorsFactory = DefaultExtractorsFactory()
             // Files without an index could not be seeked otherwise.
             .setConstantBitrateSeekingEnabled(true)
+        // Opens files itself and leaves all other addresses to the streams.
+        val dataSourceFactory = DefaultDataSource.Factory(
+            this,
+            StreamDataSource.Factory(DefaultHttpDataSource.Factory()),
+        )
         val audioAttributes = AudioAttributes.Builder()
             .setUsage(C.USAGE_MEDIA)
             .setContentType(C.AUDIO_CONTENT_TYPE_MUSIC)
             .build()
 
         return ExoPlayer.Builder(this, renderersFactory)
-            .setMediaSourceFactory(DefaultMediaSourceFactory(this, extractorsFactory))
+            .setMediaSourceFactory(DefaultMediaSourceFactory(dataSourceFactory, extractorsFactory))
             // Pauses for calls and other players, and lowers the volume for notifications.
             .setAudioAttributes(audioAttributes, true)
             // Pauses when headphones are unplugged or disconnected.
             .setHandleAudioBecomingNoisy(true)
-            .setWakeMode(C.WAKE_MODE_LOCAL)
+            .setWakeMode(C.WAKE_MODE_NETWORK)
             .setMaxSeekToPreviousPositionMs(RESTART_THRESHOLD_MS)
             .build()
     }

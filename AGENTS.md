@@ -8,7 +8,7 @@
 - Lyrics translation and romanization (Google Translate): the lyrics text, only when the listener asks for it
 - Animated artwork (`artwork.m8tec.top`): artist, album and title, **off by default**
 - Desktop and Android: YouTube Music (searches, names of artists in the library, ids of liked and played songs for similar ones), iTunes (search and metadata)
-- Desktop only: streaming and downloads from YouTube, Discord Rich Presence
+- Desktop and Android: streaming from YouTube. Desktop only: downloads, Discord Rich Presence
 
 - **Client-only SPA** — `adapter-static` with `ssr = false` and `prerender = false` (`src/routes/+layout.ts`); nothing renders on a server
 - Local playback via File System Access API (Files API fallback), metadata in IndexedDB, scanning in a Web Worker
@@ -48,7 +48,7 @@ A module may import its own folder and lower layers only. `scripts/check-archite
 
 ### Platforms
 
-Ask `#lib/platform/desktop.ts` for what a feature needs: `isDesktopApp()` for streaming and downloads, `hasOnlineCatalog()` for looking things up online (desktop and Android), `isAndroidApp()` for native playback and files. **Streaming stays desktop-only.**
+Ask `#lib/platform/desktop.ts` for what a feature needs: `isDesktopApp()` for downloads, `hasOnlineCatalog()` for looking things up online and streaming (desktop and Android), `isAndroidApp()` for native playback and files. **The website and PWA stay local-only.**
 
 Tests live in `__tests__/` next to the code. They use Vitest with fake-indexeddb; `clearDatabaseStores` is in `#lib/db/test-helpers.ts`.
 

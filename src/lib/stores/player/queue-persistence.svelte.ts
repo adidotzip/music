@@ -1,4 +1,6 @@
+import type { DiscoverySong } from '#lib/discovery/song.ts'
 import { getPersistedValue } from '#lib/helpers/persist.svelte.ts'
+import type { ExternalTrackRegistry } from './external-tracks.ts'
 import type { QueueOrigin, QueuePosition, QueueStore } from './queue.svelte.ts'
 import type { QueueItem } from './queue-entry.ts'
 
@@ -14,6 +16,8 @@ interface StoredRows {
 	orderBeforeShuffle: number[] | null
 	origin: QueueOrigin | null
 	manual: StoredRow[]
+	/** Streamed songs, which the database does not know. */
+	streamed?: [id: number, song: DiscoverySong][]
 }
 
 const store = (key: string, value: StoredRows | QueuePosition): void => {
@@ -28,7 +32,7 @@ const store = (key: string, value: StoredRows | QueuePosition): void => {
 const toStoredRow = ({ entryId, trackId }: QueueItem): StoredRow => [entryId, trackId]
 const toRow = ([entryId, trackId]: StoredRow): QueueItem => ({ entryId, trackId })
 
-const restoreQueue = (queue: QueueStore): void => {
+const restoreQueue = (queue: QueueStore, externalTracks: ExternalTrackRegistry): void => {
 	const rows = getPersistedValue<StoredRows>('player', ROWS_KEY)
 	const position = getPersistedValue<QueuePosition>('player', POSITION_KEY)
 	if (!(rows && position)) {
@@ -47,6 +51,7 @@ const restoreQueue = (queue: QueueStore): void => {
 		return
 	}
 
+	externalTracks.restore(rows.streamed ?? [])
 	queue.restore(
 		{
 			source,
@@ -59,8 +64,8 @@ const restoreQueue = (queue: QueueStore): void => {
 }
 
 /** Brings the queue of the last session back and keeps it for the next one. */
-export const persistQueue = (queue: QueueStore): void => {
-	restoreQueue(queue)
+export const persistQueue = (queue: QueueStore, externalTracks: ExternalTrackRegistry): void => {
+	restoreQueue(queue, externalTracks)
 
 	$effect(() => {
 		const { source, sourceBeforeShuffle, origin, manual } = queue.getRows()
@@ -69,6 +74,7 @@ export const persistQueue = (queue: QueueStore): void => {
 			orderBeforeShuffle: sourceBeforeShuffle?.map(({ entryId }) => entryId) ?? null,
 			origin,
 			manual: manual.map(toStoredRow),
+			streamed: externalTracks.getSongs(queue.getReachableTrackIds()),
 		})
 	})
 	$effect(() => {

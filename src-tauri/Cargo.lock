@@ -8,6 +8,7 @@ version = "0.1.0"
 dependencies = [
  "base64 0.22.1",
  "discord-rich-presence",
+ "jni 0.21.1",
  "lofty",
  "objc",
  "reqwest 0.12.28",

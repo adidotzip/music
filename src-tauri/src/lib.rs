@@ -30,6 +30,8 @@ mod ytdlp;
 
 #[cfg(target_os = "android")]
 mod android;
+#[cfg(target_os = "android")]
+mod android_streams;
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {

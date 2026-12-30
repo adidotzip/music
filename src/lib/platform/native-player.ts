@@ -12,6 +12,8 @@ export interface NativeQueueItem {
 	title: string
 	artist?: string
 	album?: string
+	/** Only used when the file has no cover of its own. */
+	artworkUrl?: string
 	durationMs: number
 }
 

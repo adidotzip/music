@@ -2,6 +2,7 @@ import 'fake-indexeddb/auto'
 import { flushSync } from 'svelte'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { clearDatabaseStores } from '#lib/db/test-helpers.ts'
+import type { DiscoverySong } from '#lib/discovery/song.ts'
 import { dbImportTrack } from '#lib/library/scan-actions/scanner/steps/import-track.ts'
 import type { NativeFile } from '#lib/platform/native-file.ts'
 import type {
@@ -200,6 +201,33 @@ describe('PlayerStore in the Android app', () => {
 		expect(player.queue.current?.trackId).toBe(trackIds[2])
 		expect(player.queue.count('source')).toBe(1)
 		expect(service.playItem).toHaveBeenCalledTimes(1)
+	})
+
+	it('streams songs and still knows them when the page is opened again', async () => {
+		const song: DiscoverySong = {
+			trackId: 'video',
+			videoId: 'video',
+			title: 'Streamed',
+			artist: 'Artist',
+			artists: ['Artist'],
+			album: 'Album',
+			artwork: 'https://example.com/cover.jpg',
+			duration: 60_000,
+			isExplicit: false,
+		}
+		const first = await openPage()
+		await first.playDiscoverySongs([song, { ...song, videoId: 'other' }], 0)
+		await settle()
+
+		expect(service.items).toMatchObject([
+			{ uri: 'adi-stream://youtube/video', artworkUrl: song.artwork, durationMs: 60_000 },
+			{ uri: 'adi-stream://youtube/other' },
+		])
+
+		const player = await openPage()
+
+		expect(player.nowPlaying?.title).toBe('Streamed')
+		expect(player.playing).toBe(true)
 	})
 
 	it('takes the queue of the service when the page has lost its own', async () => {
