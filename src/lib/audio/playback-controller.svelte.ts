@@ -354,15 +354,23 @@ export class PlaybackController {
 	#promoteToCurrent(readyState: EngineStateReady): void {
 		const { engine } = readyState
 		engine.onEnded = () => this.#options.onTrackEnded()
-		engine.onError = () => this.#options.onError('error')
+		// An engine can report the same failure twice, or fail after it was replaced.
+		const reportError = () => {
+			if (this.#current === readyState) {
+				this.#options.onError('error')
+			}
+		}
+		engine.onError = reportError
 		this.#current = readyState
 		this.duration = engine.duration
 		this.#applyVolume(readyState)
 
 		if (this.playing) {
 			void engine.play().catch(() => {
-				this.playing = false
-				this.#options.onError('error')
+				if (this.#current === readyState) {
+					this.playing = false
+					reportError()
+				}
 			})
 		}
 	}

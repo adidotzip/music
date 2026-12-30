@@ -1,10 +1,14 @@
 import { goto } from '$app/navigation'
 import { resolve } from '$app/paths'
 import { getDatabase } from '#lib/db/database.ts'
-import { downloadSong, getErrorReason } from '#lib/discovery/download.ts'
 import { songFromSavedTrack } from '#lib/discovery/song.ts'
+import { hasStoredAudio } from '#lib/library/discovery-tracks.ts'
+import { knownOrUndefined } from '#lib/library/format.ts'
 import type { TrackData } from '#lib/library/get/value.ts'
 import { toggleFavoriteTrack } from '#lib/library/playlists-actions.ts'
+import { isDesktopApp } from '#lib/platform/desktop.ts'
+import { openOnlineAlbum, openOnlineArtist } from '../discovery/catalog-navigation.ts'
+import { downloadSongWithFeedback } from '../discovery/song-download.ts'
 import type { MenuActionItem, MenuItem } from '../menu/types.ts'
 import type { SelectionSnapshot } from './selection.ts'
 
@@ -51,18 +55,30 @@ const joinWithSeparator = (queueItems: MenuItem[], otherItems: MenuItem[]): Menu
 	return [...queueItems, { separator: true }, ...otherItems]
 }
 
-const viewRelated = async (store: 'albums' | 'artists', name: string) => {
+/**
+ * Opens the album or artist in the library. Streamed and imported tracks have none there,
+ * so the desktop app looks them up online.
+ */
+const viewRelated = async (
+	store: 'albums' | 'artists',
+	name: string,
+	openOnline: () => Promise<void>,
+) => {
 	try {
 		const db = await getDatabase()
-		const album = await db.getFromIndex(store, 'name', name)
-		invariant(album)
-
-		const path = resolve('/(app)/library/[[slug=libraryEntities]]/[uuid]', {
-			slug: store,
-			uuid: album.uuid,
-		})
-
-		await goto(path)
+		const item = await db.getFromIndex(store, 'name', name)
+		if (item) {
+			await goto(
+				resolve('/(app)/library/[[slug=libraryEntities]]/[uuid]', {
+					slug: store,
+					uuid: item.uuid,
+				}),
+			)
+		} else if (isDesktopApp()) {
+			await openOnline()
+		} else {
+			snackbar({ id: 'catalog-not-found', message: m.catalogNotFound({ name }) })
+		}
 	} catch (error) {
 		snackbar.unexpectedError(error)
 	}
@@ -120,10 +136,11 @@ export const useTrackMenuItems = (
 	]
 
 	const getMenuItems = (track: TrackData, row: TrackRowLocator) => {
-		const albumName = track.album
+		const albumName = knownOrUndefined(track.album)
 		// In a future we should handle ability to view multiple artists
-		const artistName = track.artists[0]
-		const youtubeSong = songFromSavedTrack(track)
+		const artistName = knownOrUndefined(track.artists[0])
+		const downloadableSong =
+			isDesktopApp() && !hasStoredAudio(track) ? songFromSavedTrack(track) : undefined
 
 		const predefinedItems: UnfilteredPredefinedMenuItem[] = [
 			{
@@ -145,7 +162,9 @@ export const useTrackMenuItems = (
 						key: 'viewAlbum',
 						label: m.trackViewAlbum(),
 						action: () => {
-							void viewRelated('albums', albumName)
+							void viewRelated('albums', albumName, () =>
+								openOnlineAlbum(albumName, artistName ?? ''),
+							)
 						},
 					}
 				: undefined,
@@ -154,7 +173,9 @@ export const useTrackMenuItems = (
 						key: 'viewArtist',
 						label: m.trackViewArtist(),
 						action: () => {
-							void viewRelated('artists', artistName)
+							void viewRelated('artists', artistName, () =>
+								openOnlineArtist(artistName),
+							)
 						},
 					}
 				: undefined,
@@ -170,26 +191,12 @@ export const useTrackMenuItems = (
 					})
 				},
 			},
-			youtubeSong
+			downloadableSong
 				? {
 						key: 'download',
 						label: m.youtubeTrackDownload(),
 						action: () => {
-							void downloadSong(youtubeSong)
-								.then(({ saveError }) => {
-									snackbar({
-										id: `youtube-track-download-${track.id}`,
-										message: saveError
-											? m.discoverySavedOfflineOnly({ reason: saveError })
-											: m.discoverySavedOffline(),
-									})
-								})
-								.catch((error: unknown) => {
-									snackbar({
-										id: `youtube-track-download-${track.id}`,
-										message: getErrorReason(error),
-									})
-								})
+							void downloadSongWithFeedback(downloadableSong)
 						},
 					}
 				: undefined,

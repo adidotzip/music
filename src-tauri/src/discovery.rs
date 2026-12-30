@@ -54,13 +54,42 @@ pub async fn innertube_search_entities(
 }
 
 #[tauri::command]
-pub async fn innertube_artist_artwork(artist_name: String) -> Result<Option<String>, String> {
-    innertube::artist_artwork(&artist_name).await
+pub async fn innertube_find_artist(artist_name: String) -> Result<Option<innertube::SearchEntity>, String> {
+    innertube::find_artist(&artist_name).await
+}
+
+#[tauri::command]
+pub async fn innertube_artist(artist_id: String) -> Result<innertube::ArtistPage, String> {
+    innertube::artist(&artist_id).await
+}
+
+#[tauri::command]
+pub async fn innertube_artist_releases(
+    browse_id: String,
+    params: Option<String>,
+) -> Result<Vec<innertube::Release>, String> {
+    innertube::artist_releases(&browse_id, params.as_deref()).await
+}
+
+#[tauri::command]
+pub async fn innertube_album(album_id: String) -> Result<innertube::AlbumPage, String> {
+    innertube::album(&album_id).await
+}
+
+#[tauri::command]
+pub async fn innertube_related_songs(video_id: String) -> Result<Vec<MusicItem>, String> {
+    innertube::related_songs(&video_id).await
 }
 
 #[tauri::command]
 pub async fn innertube_playlist(playlist_id: String) -> Result<PlaylistInfo, String> {
     innertube::playlist(&playlist_id).await
+}
+
+/// Playlists are read page by page, so that the import can save and show its progress.
+#[tauri::command]
+pub async fn innertube_playlist_page(continuation: String) -> Result<innertube::TrackPage, String> {
+    innertube::playlist_page(&continuation).await
 }
 
 #[tauri::command]
@@ -93,6 +122,7 @@ fn song_from_hints(video_id: &str, title: String, artist: Option<String>) -> Mus
         genre: None,
         itunes_track_id: None,
         is_explicit: false,
+        is_unavailable: false,
     }
 }
 

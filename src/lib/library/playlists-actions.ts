@@ -1,6 +1,6 @@
 import type { IDBPObjectStore } from 'idb'
 import { type AppDB, getDatabase } from '#lib/db/database.ts'
-import type { Playlist, PlaylistEntry, PlaylistSource } from '#lib/db/entities.ts'
+import type { Playlist, PlaylistEntry } from '#lib/db/entities.ts'
 import { FAVORITE_PLAYLIST_ID } from '#lib/db/entities.ts'
 import { type DatabaseChangeDetails, dispatchDatabaseChangedEvent } from '#lib/db/events.ts'
 import { keyRangePrefix } from '#lib/db/key-range.ts'
@@ -9,11 +9,7 @@ import { createUIAction } from './ui-action.ts'
 
 export { FAVORITE_PLAYLIST_ID } from '#lib/db/entities.ts'
 
-export const dbCreatePlaylist = async (
-	name: string,
-	description: string,
-	source?: PlaylistSource,
-): Promise<number> => {
+export const dbCreatePlaylist = async (name: string, description: string): Promise<number> => {
 	const db = await getDatabase()
 
 	const newPlaylist: Omit<Playlist, 'id'> = {
@@ -21,7 +17,6 @@ export const dbCreatePlaylist = async (
 		description,
 		uuid: crypto.randomUUID(),
 		createdAt: Date.now(),
-		...(source ? { source } : {}),
 	}
 
 	const id = await db.add('playlists', newPlaylist as Playlist)

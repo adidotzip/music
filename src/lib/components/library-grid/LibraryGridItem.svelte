@@ -8,11 +8,13 @@
 		createManagedArtwork,
 		getAlbumManagedArtworkSource,
 	} from '#lib/library/artwork/managed-artwork.svelte.ts'
+	import { knownOrUndefined } from '#lib/library/format.ts'
 	import { dbGetAlbumTracksIdsByName, dbGetArtistTracksIdsByName } from '#lib/library/get/ids.ts'
 	import type { AlbumData, ArtistData } from '#lib/library/get/value.ts'
 	import { createLibraryValueQuery } from '#lib/library/get/value-queries.ts'
 	import AnimatedArtwork from '../AnimatedArtwork.svelte'
 	import Artwork from '../Artwork.svelte'
+	import { createArtistImage } from '../discovery/artist-image.svelte.ts'
 
 	export type LibraryGridItemType = 'albums' | 'artists'
 
@@ -58,6 +60,10 @@
 
 		return undefined
 	})
+
+	const artistImage = createArtistImage(() =>
+		type === 'artists' && item ? knownOrUndefined(item.name) : undefined,
+	)
 
 	const linkProps = $derived.by(() => {
 		const item = query.value
@@ -168,7 +174,7 @@
 				/>
 			{:else}
 				<Artwork
-					src={artworkSrc()}
+					src={artistImage()}
 					fallbackIcon="person"
 					class="absolute inset-0 w-full rounded-[inherit]"
 				/>

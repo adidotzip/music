@@ -41,7 +41,8 @@ const safeFilePart = (value: string): string =>
 		.trim()
 		.slice(0, MAX_FILE_PART_LENGTH) || 'Unknown'
 
-const songUuid = (videoId: string): string => discoveryTrackUuid({ source: 'youtube', id: videoId })
+export const songUuid = (videoId: string): string =>
+	discoveryTrackUuid({ source: 'youtube', id: videoId })
 
 const createAudioFile = (song: DiscoverySong, stored: SongAudio | undefined): File => {
 	const extension = stored?.extension ?? 'm4a'
@@ -111,6 +112,7 @@ const createTrack = (
 		discOf: 0,
 		imageHash: image?.hash,
 		artworkUrl: publicUrl(song.artwork),
+		isUnavailable: song.isUnavailable,
 		primaryColor: image?.primaryColor,
 		metadataVersion: CURRENT_METADATA_VERSION,
 		format: { codec: (stored?.extension ?? 'm4a').toUpperCase() },
@@ -140,6 +142,7 @@ const updateTrack = (
 		genre: song.genre ? [song.genre] : existing.genre,
 		imageHash: image?.hash ?? existing.imageHash,
 		artworkUrl: publicUrl(song.artwork) ?? existing.artworkUrl,
+		isUnavailable: song.isUnavailable,
 		primaryColor: image?.primaryColor ?? existing.primaryColor,
 		metadataVersion: CURRENT_METADATA_VERSION,
 	}
@@ -157,6 +160,12 @@ const updateTrack = (
 		format: { codec: stored.extension.toUpperCase() },
 	}
 }
+
+/** Describes a song without its audio and cover, keeping both when they already exist. */
+export const createMetadataTrack = (song: DiscoverySong, existing?: Track): UnknownTrack =>
+	existing
+		? updateTrack(existing, song, undefined, undefined)
+		: createTrack(song, undefined, undefined)
 
 /**
  * Creates or refreshes the library record of a Discovery song. Without `stored` only
@@ -186,13 +195,20 @@ export const getSavedDiscoveryTrack = async (videoId: string): Promise<Track | u
 	return db.getFromIndex('tracks', 'uuid', songUuid(videoId))
 }
 
+/** Songs the listener liked or downloaded, not every song of an imported playlist. */
 export const getSavedDiscoveryTracks = async (): Promise<Track[]> => {
 	const db = await getDatabase()
 	const prefix = songUuid('')
+	const tx = db.transaction(['tracks', 'playlistEntries'])
+	const favorites = await tx
+		.objectStore('playlistEntries')
+		.index('playlistId')
+		.getAll(FAVORITE_PLAYLIST_ID)
+	const favoriteIds = new Set(favorites.map(({ trackId }) => trackId))
 	const tracks: Track[] = []
-	for await (const cursor of db.transaction('tracks').store) {
-		if (cursor.value.uuid.startsWith(prefix)) {
-			tracks.push(cursor.value)
+	for await (const { value: track } of tx.objectStore('tracks')) {
+		if (track.uuid.startsWith(prefix) && (favoriteIds.has(track.id) || hasStoredAudio(track))) {
+			tracks.push(track)
 		}
 	}
 

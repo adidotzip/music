@@ -1,16 +1,16 @@
 <script lang="ts">
 	import { ripple } from '#lib/attachments/ripple.ts'
 	import Button from '#lib/components/Button.svelte'
+	import ExplicitBadge from '#lib/components/discovery/ExplicitBadge.svelte'
+	import SongActions from '#lib/components/discovery/SongActions.svelte'
+	import SongArtwork from '#lib/components/discovery/SongArtwork.svelte'
+	import type { SongsController } from '#lib/components/discovery/songs-controller.svelte.ts'
 	import Icon from '#lib/components/icon/Icon.svelte'
 	import type { DiscoverySong } from '#lib/discovery/song.ts'
-	import type { DiscoveryStore } from './discovery-store.svelte.ts'
-	import ExplicitBadge from './ExplicitBadge.svelte'
-	import SongActions from './SongActions.svelte'
-	import SongArtwork from './SongArtwork.svelte'
 
 	interface Props {
 		song: DiscoverySong
-		store: DiscoveryStore
+		store: SongsController
 	}
 
 	const { song, store }: Props = $props()

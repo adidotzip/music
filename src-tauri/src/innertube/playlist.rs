@@ -1,8 +1,11 @@
 use serde::Serialize;
 use serde_json::{json, Value};
 
-use super::client::post;
-use super::parse::{extract_best_thumbnail, parse_item, runs_text, walk, MusicItem};
+use super::client::post_with_retry;
+use super::page::{next_continuation_data, parse_track_page, TrackPage};
+use super::parse::{extract_best_thumbnail, runs_text, split_parts, walk};
+
+const SHELF: &str = "musicPlaylistShelf";
 
 #[derive(Clone, Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -11,11 +14,16 @@ pub struct PlaylistInfo {
     pub title: String,
     pub description: String,
     pub thumbnail: String,
-    pub tracks: Vec<MusicItem>,
+    /// Length of the whole playlist according to its header.
+    pub track_count: Option<usize>,
+    /// The first page.
+    #[serde(flatten)]
+    pub page: TrackPage,
 }
 
 fn playlist_header(response: &Value) -> Option<&Value> {
     for key in [
+        "musicResponsiveHeaderRenderer",
         "musicDetailHeaderRenderer",
         "musicEditablePlaylistDetailHeaderRenderer",
         "musicImmersiveHeaderRenderer",
@@ -29,62 +37,61 @@ fn playlist_header(response: &Value) -> Option<&Value> {
     None
 }
 
-fn playlist_shelves(response: &Value) -> Vec<&Value> {
-    let mut shelves = Vec::new();
-    for key in ["musicPlaylistShelfRenderer", "musicPlaylistShelfContinuation"] {
-        walk(response, key, &mut shelves);
+struct Header {
+    title: String,
+    description: String,
+    thumbnail: String,
+    track_count: Option<usize>,
+}
+
+/// Reads `1,234 songs` out of a line such as `1.4M views • 1,234 songs • 80+ hours`.
+fn parse_track_count(line: &str) -> Option<usize> {
+    split_parts(line).find_map(|part| {
+        let (count, unit) = part.rsplit_once(' ')?;
+        matches!(unit, "song" | "songs" | "track" | "tracks")
+            .then(|| count.replace(',', "").parse().ok())?
+    })
+}
+
+fn parse_header(response: &Value) -> Header {
+    let header = playlist_header(response).unwrap_or(&Value::Null);
+    let text = |key: &str| header.get(key).map(runs_text).filter(|text| !text.trim().is_empty());
+    Header {
+        title: text("title").unwrap_or_else(|| "YouTube Music Playlist".to_string()),
+        description: text("description")
+            .or_else(|| header.pointer("/description/musicDescriptionShelfRenderer/description").map(runs_text))
+            .unwrap_or_default(),
+        thumbnail: extract_best_thumbnail(header),
+        track_count: text("secondSubtitle").and_then(|line| parse_track_count(&line)),
     }
-    shelves
 }
 
-fn playlist_continuation(response: &Value) -> Option<String> {
-    let mut sources = playlist_shelves(response);
-    sources.push(response);
+/// Token announced next to the shelf instead of inside it. For a complete playlist it leads to
+/// suggested songs, so it only counts when songs are missing.
+fn outer_continuation(response: &Value) -> Option<String> {
+    let mut lists = Vec::new();
+    walk(response, "sectionListRenderer", &mut lists);
+    lists.into_iter().find_map(next_continuation_data).or_else(|| next_continuation_data(response))
+}
 
-    for source in sources {
-        let mut commands = Vec::new();
-        walk(source, "continuationCommand", &mut commands);
-        if let Some(token) = commands.iter().find_map(|command| {
-            command.get("token").and_then(Value::as_str).map(str::to_string)
-        }) {
-            return Some(token);
-        }
-
-        let mut next_data = Vec::new();
-        walk(source, "nextContinuationData", &mut next_data);
-        if let Some(token) = next_data.iter().find_map(|data| {
-            data.get("continuation").and_then(Value::as_str).map(str::to_string)
-        }) {
-            return Some(token);
-        }
+fn parse_playlist(playlist_id: &str, response: &Value) -> PlaylistInfo {
+    let header = parse_header(response);
+    let mut page = parse_track_page(response, SHELF);
+    let is_incomplete = header.track_count.is_some_and(|count| count > page.tracks.len() + page.skipped);
+    if page.continuation.is_none() && is_incomplete {
+        page.continuation = outer_continuation(response);
     }
-    None
-}
-
-fn parse_playlist_tracks(response: &Value) -> Vec<MusicItem> {
-    let mut renderers = Vec::new();
-    for shelf in playlist_shelves(response) {
-        walk(shelf, "musicResponsiveListItemRenderer", &mut renderers);
+    PlaylistInfo {
+        playlist_id: playlist_id.to_string(),
+        title: header.title,
+        description: header.description,
+        thumbnail: header.thumbnail,
+        track_count: header.track_count,
+        page,
     }
-    let mut seen = std::collections::HashSet::new();
-    renderers.into_iter()
-        .filter_map(parse_item)
-        .filter(|item| seen.insert(item.video_id.clone()))
-        .collect()
 }
 
-fn parse_playlist_header(response: &Value) -> (String, String, String) {
-    let Some(header) = playlist_header(response) else {
-        return ("YouTube Music Playlist".to_string(), String::new(), String::new());
-    };
-    let title = header.get("title").map(runs_text)
-        .filter(|value| !value.trim().is_empty())
-        .unwrap_or_else(|| "YouTube Music Playlist".to_string());
-    let description = header.get("description").map(runs_text).unwrap_or_default();
-    let thumbnail = extract_best_thumbnail(header);
-    (title, description, thumbnail)
-}
-
+/// Details of a playlist and its first page of songs, `playlist_page` reads the others.
 pub async fn playlist(playlist_id: &str) -> Result<PlaylistInfo, String> {
     let id = playlist_id.trim();
     if id.len() < 10 || id.len() > 100
@@ -94,130 +101,149 @@ pub async fn playlist(playlist_id: &str) -> Result<PlaylistInfo, String> {
     }
 
     let browse_id = if id.starts_with("VL") { id.to_string() } else { format!("VL{id}") };
-    let mut response = post("browse", json!({ "browseId": browse_id })).await?;
-
-    let (title, description, thumbnail) = parse_playlist_header(&response);
-    let mut tracks: Vec<MusicItem> = Vec::new();
-    let mut seen_tokens = std::collections::HashSet::new();
-
-    for _ in 0..100 {
-        for item in parse_playlist_tracks(&response) {
-            if !tracks.iter().any(|existing| existing.video_id == item.video_id) {
-                tracks.push(item);
-            }
-            if tracks.len() >= 5000 { break; }
-        }
-        if tracks.len() >= 5000 { break; }
-
-        let Some(token) = playlist_continuation(&response) else { break; };
-        if !seen_tokens.insert(token.clone()) { break; }
-
-        response = post("browse", json!({ "continuation": token })).await?;
-    }
-
-    if tracks.is_empty() {
+    let response = post_with_retry("browse", json!({ "browseId": browse_id })).await?;
+    let playlist = parse_playlist(id, &response);
+    if playlist.page.tracks.is_empty() && playlist.page.continuation.is_none() {
         return Err("No public tracks were found in that YouTube Music playlist. It may be private or unavailable.".into());
     }
+    Ok(playlist)
+}
 
-    Ok(PlaylistInfo {
-        playlist_id: id.to_string(),
-        title,
-        description,
-        thumbnail,
-        tracks,
-    })
+pub async fn playlist_page(continuation: &str) -> Result<TrackPage, String> {
+    let response = post_with_retry("browse", json!({ "continuation": continuation })).await?;
+    Ok(parse_track_page(&response, SHELF))
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
 
-    #[test]
-    fn parses_public_playlist_metadata_and_track_rows() {
-        let response = json!({
-            "header": {
-                "musicDetailHeaderRenderer": {
+    fn row(index: usize) -> Value {
+        json!({"musicResponsiveListItemRenderer": {
+            "flexColumns": [
+                {"musicResponsiveListItemFlexColumnRenderer": {"text": {"runs": [{"text": format!("Track {index}")}]}}},
+                {"musicResponsiveListItemFlexColumnRenderer": {"text": {"runs": [
+                    {"text": "Artist One", "navigationEndpoint": {"browseEndpoint": {"browseId": "UC1"}}}
+                ]}}},
+                {"musicResponsiveListItemFlexColumnRenderer": {"text": {"runs": [
+                    {"text": "Album One", "navigationEndpoint": {"browseEndpoint": {"browseId": "MPREb_1"}}}
+                ]}}}
+            ],
+            "fixedColumns": [{"musicResponsiveListItemFixedColumnRenderer": {"text": {"runs": [{"text": "3:25"}]}}}],
+            "playlistItemData": {"videoId": format!("video-{index}")}
+        }})
+    }
+
+    fn next_page(token: &str) -> Value {
+        json!({"continuationItemRenderer": {"continuationEndpoint": {"continuationCommand": {
+            "token": token, "request": "CONTINUATION_REQUEST_TYPE_BROWSE"
+        }}}})
+    }
+
+    fn rows(range: std::ops::Range<usize>, token: Option<&str>) -> Vec<Value> {
+        range.map(row).chain(token.map(next_page)).collect()
+    }
+
+    fn first_page(contents: Vec<Value>, count: &str) -> Value {
+        json!({"contents": {"twoColumnBrowseResultsRenderer": {
+            "tabs": [{"tabRenderer": {"content": {"sectionListRenderer": {"contents": [{
+                "musicResponsiveHeaderRenderer": {
                     "title": {"runs": [{"text": "Road Trip"}]},
-                    "description": {"runs": [{"text": "Songs for the drive"}]},
+                    "description": {"musicDescriptionShelfRenderer": {"description": {"runs": [{"text": "Songs for the drive"}]}}},
+                    "secondSubtitle": {"runs": [{"text": "1.4M views"}, {"text": " • "}, {"text": count}, {"text": " • "}, {"text": "16+ hours"}]},
                     "thumbnail": {"musicThumbnailRenderer": {"thumbnail": {"thumbnails": [
                         {"url": "https://example.com/cover.jpg", "width": 544}
                     ]}}}
                 }
-            },
-            "contents": [{
-                "musicPlaylistShelfRenderer": {
-                    "contents": [{
-                        "musicResponsiveListItemRenderer": {
-                    "flexColumns": [
-                        {"musicResponsiveListItemFlexColumnRenderer": {"text": {"runs": [{"text": "Track One"}]}}},
-                        {"musicResponsiveListItemFlexColumnRenderer": {"text": {"runs": [{"text": "Artist One"}, {"text": " • "}, {"text": "Album One"}]}}}
-                    ],
-                    "playlistItemData": {"videoId": "video-123"}
-                        }
-                    }]
-                }
-            }]
-        });
+            }]}}}}],
+            "secondaryContents": {"sectionListRenderer": {
+                "contents": [{"musicPlaylistShelfRenderer": {"contents": contents}}],
+                "continuations": [{"nextContinuationData": {"continuation": "suggestions"}}]
+            }}
+        }}})
+    }
 
-        let (title, description, thumbnail) = parse_playlist_header(&response);
-        let tracks = parse_playlist_tracks(&response);
-        assert_eq!(title, "Road Trip");
-        assert_eq!(description, "Songs for the drive");
-        assert_eq!(thumbnail, "https://example.com/cover.jpg");
-        assert_eq!(tracks.len(), 1);
-        assert_eq!(tracks[0].video_id, "video-123");
-        assert_eq!(tracks[0].title, "Track One");
-        assert_eq!(tracks[0].artist, "Artist One");
+    fn appended_page(items: Vec<Value>) -> Value {
+        json!({"onResponseReceivedActions": [{"appendContinuationItemsAction": {
+            "continuationItems": items, "targetId": "shelf"
+        }}]})
     }
 
     #[test]
-    fn reads_playlist_continuation_token() {
-        let response = json!({
-            "continuations": [{
-                "nextContinuationData": {"continuation": "next-page-token"}
-            }]
-        });
-        assert_eq!(playlist_continuation(&response).as_deref(), Some("next-page-token"));
+    fn follows_appended_pages_past_the_first_hundred_songs() {
+        let pages = [
+            ("page-2", appended_page(rows(100..200, Some("page-3")))),
+            ("page-3", appended_page(rows(200..250, None))),
+        ];
+        let playlist = parse_playlist("PL1234567890", &first_page(rows(0..100, Some("page-2")), "250 songs"));
+        assert_eq!(playlist.track_count, Some(250));
+
+        let mut ids: Vec<String> = playlist.page.tracks.iter().map(|track| track.video_id.clone()).collect();
+        assert_eq!(ids.len(), 100);
+        let mut token = playlist.page.continuation;
+        while let Some(current) = token {
+            let (_, response) = pages.iter().find(|(name, _)| *name == current).unwrap();
+            let page = parse_track_page(response, SHELF);
+            ids.extend(page.tracks.into_iter().map(|track| track.video_id));
+            token = page.continuation;
+        }
+        assert_eq!(ids, (0..250).map(|index| format!("video-{index}")).collect::<Vec<_>>());
     }
 
     #[test]
-    fn reads_continuation_shelf_tracks() {
-        let response = json!({
-            "continuationContents": {
-                "musicPlaylistShelfContinuation": {
-                    "contents": [{
-                        "musicResponsiveListItemRenderer": {
-                            "flexColumns": [{
-                                "musicResponsiveListItemFlexColumnRenderer": {
-                                    "text": {"runs": [{"text": "Track Two"}]}
-                                }
-                            }],
-                            "playlistItemData": {"videoId": "video-456"}
-                        }
-                    }]
-                }
-            }
-        });
-
-        let tracks = parse_playlist_tracks(&response);
-        assert_eq!(tracks.len(), 1);
-        assert_eq!(tracks[0].video_id, "video-456");
-        assert_eq!(tracks[0].title, "Track Two");
+    fn reads_playlist_header_and_track_columns() {
+        let playlist = parse_playlist("PL1234567890", &first_page(rows(0..1, None), "1 song"));
+        assert_eq!(playlist.title, "Road Trip");
+        assert_eq!(playlist.description, "Songs for the drive");
+        assert_eq!(playlist.thumbnail, "https://example.com/cover.jpg");
+        assert_eq!(playlist.page.continuation, None);
+        let track = &playlist.page.tracks[0];
+        assert_eq!(track.title, "Track 0");
+        assert_eq!(track.artist, "Artist One");
+        assert_eq!(track.album, "Album One");
+        assert_eq!(track.duration, "3:25");
     }
 
     #[test]
-    fn reads_continuation_token_next_to_playlist_shelf() {
-        let response = json!({
-            "contents": [{
-                "musicPlaylistShelfRenderer": {
-                    "contents": []
-                }
-            }],
-            "continuations": [{
-                "nextContinuationData": {"continuation": "next-page-token"}
-            }]
-        });
+    fn uses_the_outer_token_only_when_songs_are_missing() {
+        let complete = parse_playlist("PL1234567890", &first_page(rows(0..2, None), "2 songs"));
+        assert_eq!(complete.page.continuation, None);
+        let incomplete = parse_playlist("PL1234567890", &first_page(rows(0..2, None), "1,200 songs"));
+        assert_eq!(incomplete.track_count, Some(1200));
+        assert_eq!(incomplete.page.continuation.as_deref(), Some("suggestions"));
+    }
 
-        assert_eq!(playlist_continuation(&response).as_deref(), Some("next-page-token"));
+    #[test]
+    fn reads_older_continuation_pages() {
+        let response = json!({"continuationContents": {"musicPlaylistShelfContinuation": {
+            "contents": [row(1)],
+            "continuations": [{"nextContinuationData": {"continuation": "next"}}]
+        }}});
+        let page = parse_track_page(&response, SHELF);
+        assert_eq!(page.tracks[0].video_id, "video-1");
+        assert_eq!(page.continuation.as_deref(), Some("next"));
+    }
+
+    #[test]
+    fn reads_older_headers() {
+        let header = parse_header(&json!({"header": {"musicDetailHeaderRenderer": {
+            "title": {"runs": [{"text": "Road Trip"}]},
+            "description": {"runs": [{"text": "Songs for the drive"}]},
+            "secondSubtitle": {"runs": [{"text": "12 tracks"}]}
+        }}}));
+        assert_eq!((header.title.as_str(), header.description.as_str()), ("Road Trip", "Songs for the drive"));
+        assert_eq!(header.track_count, Some(12));
+    }
+
+    #[test]
+    fn keeps_greyed_out_songs_and_counts_deleted_ones() {
+        let mut greyed_out = row(1);
+        greyed_out["musicResponsiveListItemRenderer"]["musicItemRendererDisplayPolicy"] =
+            json!("MUSIC_ITEM_RENDERER_DISPLAY_POLICY_GREY_OUT");
+        let mut deleted = row(2);
+        deleted["musicResponsiveListItemRenderer"].as_object_mut().unwrap().remove("playlistItemData");
+        let page = parse_track_page(&appended_page(vec![row(0), greyed_out, deleted]), SHELF);
+        assert_eq!(page.tracks.iter().map(|track| track.is_unavailable).collect::<Vec<_>>(), [false, true]);
+        assert_eq!(page.skipped, 1);
     }
 }

@@ -62,6 +62,8 @@ export interface ParsedTrackData {
 		small: Blob
 		full: Blob
 	}
+	/** The online source listed this track as not playable. Irrelevant once its audio is stored. */
+	isUnavailable?: boolean
 	primaryColor?: number
 	/** See {@link CURRENT_METADATA_VERSION}. Absent on tracks scanned before this field existed (treat as 0). */
 	metadataVersion?: number
@@ -106,6 +108,11 @@ export interface Artist extends BaseMusicItem {
 export interface PlaylistSource {
 	type: 'youtube'
 	id: string
+	artworkUrl?: string
+	/** Songs of the remote playlist that could not be imported. */
+	unavailableCount?: number
+	/** False when the import ended early, importing again completes it. */
+	isComplete?: boolean
 }
 
 export interface Playlist extends BaseMusicItem {
@@ -141,6 +148,31 @@ export interface PlayHistoryEntry {
 	playedAt: number
 	/** Metadata for external tracks that are intentionally not part of the offline library. */
 	snapshot?: PlayHistorySnapshot
+}
+
+/** What listening tells about a song. Never leaves the device. */
+export interface SongSignal {
+	/** Normalized title and artist, so that all versions of a song share one record. */
+	key: string
+	title: string
+	artist: string
+	artists: string[]
+	album: string
+	artworkUrl: string
+	/** In milliseconds, unlike `Track.duration`. */
+	duration: number
+	genre?: string
+	youtubeVideoId?: string
+	plays: number
+	completions: number
+	skips: number
+	/** How often it was recommended since it was last played. */
+	impressions: number
+	lastPlayedAt?: number
+	lastSkippedAt?: number
+	/** Set when the listener asked not to see it again. */
+	dismissedAt?: number
+	updatedAt: number
 }
 
 export interface Directory {

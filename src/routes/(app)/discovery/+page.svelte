@@ -1,15 +1,19 @@
 <script lang="ts">
 	import { onMount } from 'svelte'
 	import Button from '#lib/components/Button.svelte'
+	import ArtistResult from '#lib/components/discovery/ArtistResult.svelte'
+	import SongList from '#lib/components/discovery/SongList.svelte'
+	import SongsPlaceholder from '#lib/components/discovery/SongsPlaceholder.svelte'
 	import IconButton from '#lib/components/IconButton.svelte'
 	import LibraryNavigation from '#lib/components/LibraryNavigation.svelte'
-	import { DEFAULT_CATEGORY, getCategoryLabel } from './categories.ts'
+	import { discoveryHome } from '#lib/discovery/recommendations/home-state.svelte.ts'
+	import { isMobile } from '#lib/platform/ua.ts'
+	import { FOR_YOU_CATEGORY, getCategoryLabel } from './categories.ts'
 	import type { DiscoverySearchKind } from './discovery-store.svelte.ts'
 	import { DiscoveryStore } from './discovery-store.svelte.ts'
 	import FeaturedSong from './FeaturedSong.svelte'
+	import HomeView from './HomeView.svelte'
 	import SearchEntityCard from './SearchEntityCard.svelte'
-	import SongRow from './SongRow.svelte'
-	import SongsPlaceholder from './SongsPlaceholder.svelte'
 	import ViewSwitcher from './ViewSwitcher.svelte'
 
 	const store = new DiscoveryStore(usePlayer())
@@ -25,6 +29,20 @@
 	const entitySearch = $derived(isDiscoverTab && store.query && entityKind !== undefined)
 	const featuredSong = $derived(isDiscoverTab && store.category ? store.songs[0] : undefined)
 	const listSongs = $derived(featuredSong ? store.songs.slice(1) : store.songs)
+	const isLoading = $derived(store.isHome ? discoveryHome.loading : store.isLoading)
+
+	const VISIBLE_SONGS_STEP = 100
+	let visibleSongs = $state(VISIBLE_SONGS_STEP)
+
+	// The profile answers a search for songs or artists, but not one for albums.
+	const queriedArtist = $derived(
+		isDiscoverTab && (store.searchKind === 'songs' || store.searchKind === 'artists')
+			? store.queriedArtist
+			: null,
+	)
+	const shownEntities = $derived(
+		queriedArtist ? store.entities.filter(({ id }) => id !== queriedArtist.id) : store.entities,
+	)
 	const searchKinds: { kind: DiscoverySearchKind; label: () => string }[] = [
 		{ kind: 'songs', label: m.discoverySearchSongs },
 		{ kind: 'artists', label: m.discoverySearchArtists },
@@ -54,7 +72,11 @@
 <LibraryNavigation variant="rail" activeSlug="discovery" layoutMode="list" isWideLayout={false} />
 
 <main
-	class="mx-auto flex w-full max-w-(--app-max-content-width) grow flex-col px-4 pt-(--safe-area-inset-top) pb-[calc(var(--bottom-overlay-height)+3rem)] sm:pr-8 sm:pl-24"
+	class={[
+		'mx-auto flex w-full max-w-(--app-max-content-width) grow flex-col px-4 pt-(--safe-area-inset-top) pb-[calc(var(--bottom-overlay-height)+3rem)] sm:pr-8',
+		// The navigation rail moves to the bottom on handheld devices only.
+		isMobile() ? 'sm:pl-24' : 'pl-20 sm:pl-24',
+	]}
 >
 	<header class="flex flex-col gap-5 pt-5 pb-6 sm:pt-8">
 		<div class="flex flex-wrap items-center gap-3">
@@ -71,7 +93,7 @@
 		</div>
 
 		<form
-			class="flex w-full max-w-2xl items-center gap-2 rounded-2xl border border-outlineVariant/45 bg-surfaceContainerHigh px-2 shadow-sm transition-[border-color,background-color,box-shadow] focus-within:border-primary/70 focus-within:shadow-none"
+			class="flex w-full max-w-2xl items-center gap-2 rounded-full bg-surfaceContainerHigh px-2 transition-colors focus-within:bg-surfaceContainerHighest has-[input:focus-visible]:ring-2 has-[input:focus-visible]:ring-primary"
 			onsubmit={(event) => {
 				event.preventDefault()
 				submitSearch()
@@ -89,7 +111,7 @@
 				name="search"
 				placeholder={m.discoverySearchPlaceholder()}
 				aria-label={m.discoverySearchPlaceholder()}
-				class="h-12 min-w-0 flex-1 bg-transparent pr-3 text-body-md text-onSurface placeholder:text-onSurface/54 focus:outline-none"
+				class="h-12 min-w-0 flex-1 bg-transparent pr-3 text-body-md text-onSurface placeholder:text-onSurface/54 outline-none!"
 			>
 		</form>
 
@@ -138,11 +160,11 @@
 					<IconButton
 						icon="restore"
 						tooltip={m.discoveryRefresh()}
-						disabled={!store.isOnline || store.isLoading}
+						disabled={!store.isOnline || isLoading}
 						onclick={store.refresh}
 					/>
 					{#if !store.category}
-						<Button kind="flat" onclick={() => store.selectCategory(DEFAULT_CATEGORY)}>
+						<Button kind="flat" onclick={() => store.selectCategory(FOR_YOU_CATEGORY)}>
 							{m.discoveryClearSearch()}
 						</Button>
 					{/if}
@@ -150,32 +172,55 @@
 			{/if}
 		</div>
 
-		{#if entitySearch && entityKind}
+		{#if store.isHome}
+			<HomeView />
+		{:else if entitySearch && entityKind}
+			{#if queriedArtist}
+				<ArtistResult profile={queriedArtist} {store} />
+			{/if}
 			{#if store.entities.length > 0}
-				<div class="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3" role="list">
-					{#each store.entities as entity (entity.id)}
-						<div role="listitem">
-							<SearchEntityCard {entity} kind={entityKind} {store} />
+				<div
+					class={[
+						'grid',
+						entityKind === 'playlists' ? 'grid-cols-1 gap-3 xl:grid-cols-2' : 'entity-grid gap-2',
+					]}
+					role="list"
+				>
+					{#each shownEntities as entity (entity.id)}
+						<div role="listitem" class="min-w-0">
+							<SearchEntityCard {entity} kind={entityKind} />
 						</div>
 					{/each}
 				</div>
 			{:else if store.isLoading}
 				<div class="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3" aria-hidden="true">
 					{#each [1, 2, 3] as item (item)}
-						<div class="h-27 animate-pulse rounded-3xl bg-surfaceContainerLow"></div>
+						<div class="h-48 animate-pulse rounded-3xl bg-surfaceContainerLow"></div>
 					{/each}
 				</div>
 			{/if}
-		{:else if store.songs.length > 0}
+		{:else if store.songs.length > 0 || queriedArtist}
+			{#if queriedArtist}
+				<ArtistResult profile={queriedArtist} {store} />
+			{/if}
 			{#if featuredSong}
 				<FeaturedSong song={featuredSong} {store} />
 			{/if}
 
-			<div class="flex flex-col gap-1.5" role="list">
-				{#each listSongs as song, index (song.videoId)}
-					<SongRow {song} {store} position={index + (featuredSong ? 2 : 1)} />
-				{/each}
-			</div>
+			<SongList
+				songs={listSongs.slice(0, visibleSongs)}
+				{store}
+				firstPosition={featuredSong ? 2 : 1}
+			/>
+			{#if listSongs.length > visibleSongs}
+				<Button
+					kind="toned"
+					class="self-center"
+					onclick={() => (visibleSongs += VISIBLE_SONGS_STEP)}
+				>
+					{m.showMore()}
+				</Button>
+			{/if}
 		{:else if store.isLoading}
 			<SongsPlaceholder />
 		{:else if !(isDiscoverTab || store.error)}
@@ -197,3 +242,11 @@
 		</div>
 	{/if}
 </main>
+
+<style lang="postcss">
+	@reference '../../../app.css';
+
+	.entity-grid {
+		grid-template-columns: repeat(auto-fill, minmax(--spacing(36), 1fr));
+	}
+</style>

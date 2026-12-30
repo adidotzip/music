@@ -1,6 +1,6 @@
 import type { IDBPIndex } from 'idb'
 import { type AppDB, type AppIndexNames, getDatabase } from '#lib/db/database.ts'
-import type { LibraryStoreName } from '#lib/db/entities.ts'
+import { type LibraryStoreName, UNKNOWN_ITEM } from '#lib/db/entities.ts'
 import { keyRangeOnly, keyRangePrefix } from '#lib/db/key-range.ts'
 import { isMetadataOnlyTrack } from '#lib/library/discovery-tracks.ts'
 
@@ -162,4 +162,18 @@ export const dbGetArtistTracksIdsByName = async (artistName: string): Promise<nu
 	)
 
 	return filterVisibleTrackIds(tracksIds)
+}
+
+export const dbGetArtistAlbumIds = async (artistName: string): Promise<number[]> => {
+	const db = await getDatabase()
+	const albums = await db.getAllFromIndex(
+		'albums',
+		'artists',
+		keyRangeOnly<'albums', 'artists'>(artistName),
+	)
+
+	return albums
+		.filter((album) => album.name !== UNKNOWN_ITEM)
+		.sort((a, b) => (b.year ?? '').localeCompare(a.year ?? ''))
+		.map((album) => album.id)
 }

@@ -1,4 +1,8 @@
+/** Personal recommendations instead of the results of a query. */
+export const FOR_YOU_CATEGORY = 'for-you'
+
 const CATEGORIES = {
+	[FOR_YOU_CATEGORY]: { label: m.discoveryCategoryForYou, query: '' },
 	trending: { label: m.discoveryCategoryTrending, query: 'top songs' },
 	pop: { label: m.discoveryCategoryPop, query: 'top pop hits' },
 	'hip-hop': { label: m.discoveryCategoryHipHop, query: 'top hip hop songs' },
@@ -9,8 +13,6 @@ const CATEGORIES = {
 } as const
 
 export type DiscoveryCategoryId = keyof typeof CATEGORIES
-
-export const DEFAULT_CATEGORY: DiscoveryCategoryId = 'trending'
 
 export const DISCOVERY_CATEGORY_IDS = Object.keys(CATEGORIES) as DiscoveryCategoryId[]
 

@@ -4,7 +4,7 @@ import {
 	cacheSongMetadata,
 	getCachedSearchResults,
 	getCachedSongMetadata,
-	mapInnerTubeSong,
+	mapInnerTubeSongs,
 } from '#lib/discovery/metadata-cache.ts'
 import type { DiscoverySong } from '#lib/discovery/song.ts'
 
@@ -46,15 +46,17 @@ describe('discovery metadata cache', () => {
 
 	it('completes search results from the cache', () => {
 		cacheSongMetadata([makeSong({ genre: 'Pop' })])
-		const mapped = mapInnerTubeSong({
-			videoId: 'video',
-			title: 'Sunflower',
-			artist: 'Post Malone',
-			album: '',
-			duration: '2:38',
-			thumbnail: '',
-			isExplicit: false,
-		})
+		const [mapped] = mapInnerTubeSongs([
+			{
+				videoId: 'video',
+				title: 'Sunflower',
+				artist: 'Post Malone',
+				album: '',
+				duration: '2:38',
+				thumbnail: '',
+				isExplicit: false,
+			},
+		])
 
 		expect(mapped).toEqual(
 			expect.objectContaining({ album: 'Hollywood’s Bleeding', genre: 'Pop' }),

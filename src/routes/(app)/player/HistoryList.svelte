@@ -4,7 +4,9 @@
 	import TracksListContainer from '#lib/components/tracks/TracksListContainer.svelte'
 	import { createTrackRowsSource, trackIdRows } from '#lib/components/tracks/track-rows.svelte.ts'
 	import type { PlayHistoryEntry } from '#lib/db/entities.ts'
+	import { songFromSnapshot } from '#lib/discovery/song.ts'
 	import { dbRemoveFromPlayHistory } from '#lib/library/play-history-actions.ts'
+	import { isDesktopApp } from '#lib/platform/desktop.ts'
 	import EmptyListMessage from './EmptyListMessage.svelte'
 
 	interface Props {
@@ -13,6 +15,7 @@
 
 	const { items }: Props = $props()
 	const player = usePlayer()
+	const canStream = isDesktopApp()
 	const localTrackIds = $derived(
 		items.filter((item) => item.trackId > 0).map((item) => item.trackId),
 	)
@@ -26,22 +29,10 @@
 	})
 
 	const playExternal = (entry: PlayHistoryEntry) => {
-		const { snapshot } = entry
-		const videoId = snapshot?.youtubeVideoId
-		if (!videoId) {
-			return
+		const song = entry.snapshot && songFromSnapshot(entry.snapshot)
+		if (song) {
+			player.playDiscoverySong(song)
 		}
-
-		player.playDiscoverySong({
-			trackId: videoId,
-			videoId,
-			title: snapshot.name,
-			artist: snapshot.artist,
-			album: snapshot.album,
-			artwork: snapshot.artworkUrl,
-			duration: snapshot.duration,
-			isExplicit: false,
-		})
 	}
 </script>
 
@@ -72,7 +63,7 @@
 							{new Date(entry.playedAt).toLocaleString()}
 						</div>
 					</div>
-					{#if entry.snapshot.youtubeVideoId}
+					{#if canStream && entry.snapshot.youtubeVideoId}
 						<Button
 							kind="toned-low"
 							class="size-10 !min-w-10 !rounded-full !p-0"

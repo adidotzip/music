@@ -1,4 +1,5 @@
-use reqwest::header::{HeaderMap, HeaderValue, ACCEPT, CONTENT_TYPE, USER_AGENT as USER_AGENT_HEADER};
+use reqwest::header::{HeaderMap, HeaderValue, ACCEPT, CONTENT_TYPE, RETRY_AFTER, USER_AGENT as USER_AGENT_HEADER};
+use reqwest::StatusCode;
 use serde_json::{json, Value};
 use std::time::{Duration, Instant};
 use tokio::sync::Mutex;
@@ -13,6 +14,9 @@ const CONFIG_LIFETIME: Duration = Duration::from_secs(6 * 60 * 60);
 /// Some requests are rejected for reasons a new config cannot fix, so a config this
 /// young is never replaced.
 const CONFIG_MIN_AGE: Duration = Duration::from_secs(5 * 60);
+/// How often `post_with_retry` repeats a request before it gives up.
+const MAX_RETRIES: u32 = 4;
+const MAX_RETRY_DELAY: Duration = Duration::from_secs(30);
 
 static CONFIG: Mutex<Option<CachedConfig>> = Mutex::const_new(None);
 
@@ -45,14 +49,31 @@ struct CachedConfig {
 
 enum RequestError {
     /// YouTube answered, but refused the request.
-    Rejected(String),
+    Rejected { message: String, status: StatusCode, retry_after: Option<Duration> },
     Failed(String),
+}
+
+impl RequestError {
+    /// How long to wait before the given retry, `None` when repeating the request is pointless.
+    fn retry_delay(&self, retry: u32) -> Option<Duration> {
+        if retry >= MAX_RETRIES {
+            return None;
+        }
+        let backoff = Duration::from_secs(1 << retry);
+        match self {
+            Self::Failed(_) => Some(backoff),
+            Self::Rejected { status, retry_after, .. } => {
+                (*status == StatusCode::TOO_MANY_REQUESTS || status.is_server_error())
+                    .then(|| retry_after.unwrap_or(backoff).max(backoff).min(MAX_RETRY_DELAY))
+            }
+        }
+    }
 }
 
 impl From<RequestError> for String {
     fn from(error: RequestError) -> Self {
         match error {
-            RequestError::Rejected(message) | RequestError::Failed(message) => message,
+            RequestError::Rejected { message, .. } | RequestError::Failed(message) => message,
         }
     }
 }
@@ -88,11 +109,14 @@ fn extract_string(source: &str, key: &str) -> Option<String> {
     Some(tail[..end].to_string())
 }
 
-fn context(cfg: &ClientConfig) -> Value {
+/// Set in the body of a request to receive names in another language than English.
+const LANGUAGE: &str = "/context/client/hl";
+
+fn context(cfg: &ClientConfig, language: &str) -> Value {
     let mut client = json!({
         "clientName": "WEB_REMIX",
         "clientVersion": cfg.version,
-        "hl": "en",
+        "hl": language,
         "gl": "US"
     });
     if let Some(visitor) = &cfg.visitor_data {
@@ -103,7 +127,8 @@ fn context(cfg: &ClientConfig) -> Value {
 
 async fn send(endpoint: &str, body: &Value, cfg: &ClientConfig) -> Result<Value, RequestError> {
     let mut body = body.clone();
-    body["context"] = context(cfg);
+    let language = body.pointer(LANGUAGE).and_then(Value::as_str).unwrap_or("en").to_string();
+    body["context"] = context(cfg, &language);
 
     let url = format!("{API}/{endpoint}?key={}&prettyPrint=false", cfg.key);
     let version = HeaderValue::from_str(&cfg.version).map_err(|e| RequestError::Failed(e.to_string()))?;
@@ -123,11 +148,18 @@ async fn execute(endpoint: &str, request: reqwest::RequestBuilder) -> Result<Val
     let response = request.send().await
         .map_err(|e| RequestError::Failed(format!("InnerTube {endpoint} request failed: {e}")))?;
     let status = response.status();
+    let retry_after = response.headers().get(RETRY_AFTER)
+        .and_then(|value| value.to_str().ok()?.parse().ok())
+        .map(Duration::from_secs);
     let value = response.json::<Value>().await;
     if !status.is_success() {
         let value = value.unwrap_or_default();
         let reason = value.pointer("/error/message").and_then(Value::as_str).unwrap_or("request rejected");
-        return Err(RequestError::Rejected(format!("InnerTube {endpoint} returned HTTP {status}: {reason}")));
+        return Err(RequestError::Rejected {
+            message: format!("InnerTube {endpoint} returned HTTP {status}: {reason}"),
+            status,
+            retry_after,
+        });
     }
     value.map_err(|e| RequestError::Failed(format!("InnerTube returned invalid JSON: {e}")))
 }
@@ -178,19 +210,38 @@ pub async fn post_as(app: &AppClient, endpoint: &str, body: Value) -> Result<Val
     Ok(execute(endpoint, app_request(app, endpoint, body, visitor_data.as_deref())).await?)
 }
 
+async fn try_post(endpoint: &str, body: &Value) -> Result<Value, RequestError> {
+    let cfg = config(CONFIG_LIFETIME).await.map_err(RequestError::Failed)?;
+    match send(endpoint, body, &cfg).await {
+        Err(error @ RequestError::Rejected { .. }) => {
+            let fresh = config(CONFIG_MIN_AGE).await.map_err(RequestError::Failed)?;
+            if fresh.visitor_data == cfg.visitor_data && fresh.key == cfg.key && fresh.version == cfg.version {
+                return Err(error);
+            }
+            send(endpoint, body, &fresh).await
+        }
+        result => result,
+    }
+}
+
 /// Sends a request as the YouTube Music web client.
 /// A rejected request is repeated once if YouTube may have retired the cached config.
 pub async fn post(endpoint: &str, body: Value) -> Result<Value, String> {
-    let cfg = config(CONFIG_LIFETIME).await?;
-    match send(endpoint, &body, &cfg).await {
-        Err(RequestError::Rejected(message)) => {
-            let fresh = config(CONFIG_MIN_AGE).await?;
-            if fresh.visitor_data == cfg.visitor_data && fresh.key == cfg.key && fresh.version == cfg.version {
-                return Err(message);
-            }
-            Ok(send(endpoint, &body, &fresh).await?)
-        }
-        result => Ok(result?),
+    Ok(try_post(endpoint, &body).await?)
+}
+
+/// Like `post`, but waits out rate limits and outages. Meant for long series of requests, in
+/// which a single failure would lose the rest.
+pub async fn post_with_retry(endpoint: &str, body: Value) -> Result<Value, String> {
+    let mut retry = 0;
+    loop {
+        let error = match try_post(endpoint, &body).await {
+            Ok(response) => return Ok(response),
+            Err(error) => error,
+        };
+        let Some(delay) = error.retry_delay(retry) else { return Err(error.into()); };
+        tokio::time::sleep(delay).await;
+        retry += 1;
     }
 }
 
@@ -234,10 +285,22 @@ mod tests {
     }
 
     #[test]
+    fn retries_only_what_can_recover() {
+        let rejected = |status, retry_after| RequestError::Rejected { message: String::new(), status, retry_after };
+        let seconds = Duration::from_secs;
+        assert_eq!(RequestError::Failed(String::new()).retry_delay(0), Some(seconds(1)));
+        assert_eq!(rejected(StatusCode::BAD_GATEWAY, None).retry_delay(2), Some(seconds(4)));
+        assert_eq!(rejected(StatusCode::TOO_MANY_REQUESTS, Some(seconds(7))).retry_delay(0), Some(seconds(7)));
+        assert_eq!(rejected(StatusCode::TOO_MANY_REQUESTS, Some(seconds(900))).retry_delay(0), Some(MAX_RETRY_DELAY));
+        assert_eq!(rejected(StatusCode::NOT_FOUND, None).retry_delay(0), None);
+        assert_eq!(RequestError::Failed(String::new()).retry_delay(MAX_RETRIES), None);
+    }
+
+    #[test]
     fn context_omits_missing_visitor_data() {
         let mut cfg = ClientConfig { key: "key".into(), version: "1".into(), visitor_data: None };
-        assert!(context(&cfg)["client"].get("visitorData").is_none());
+        assert!(context(&cfg, "en")["client"].get("visitorData").is_none());
         cfg.visitor_data = Some("visitor".into());
-        assert_eq!(context(&cfg)["client"]["visitorData"], "visitor");
+        assert_eq!(context(&cfg, "en")["client"]["visitorData"], "visitor");
     }
 }

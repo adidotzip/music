@@ -1,5 +1,5 @@
 import { getDatabase } from '#lib/db/database.ts'
-import type { PlayHistoryEntry } from '#lib/db/entities.ts'
+import type { PlayHistoryEntry, Track } from '#lib/db/entities.ts'
 import { dispatchDatabaseChangedEvent } from '#lib/db/events.ts'
 import { createUIAction } from './ui-action.ts'
 
@@ -69,6 +69,29 @@ export const dbAddToPlayHistory = async (
 	notifyPlayHistoryChange()
 }
 
+export interface RecentPlay {
+	entry: PlayHistoryEntry
+	/** Missing for streamed songs, which are described by the snapshot of the entry. */
+	track?: Track
+}
+
+export const dbGetRecentPlays = async (limit: number): Promise<RecentPlay[]> => {
+	const db = await getDatabase()
+	const tx = db.transaction(['playHistory', 'tracks'])
+	const plays: RecentPlay[] = []
+	let cursor = await tx.objectStore('playHistory').index('playedAt').openCursor(null, 'prev')
+	while (cursor && plays.length < limit) {
+		const entry = cursor.value
+		const track = await tx.objectStore('tracks').get(entry.trackId)
+		if (track || entry.snapshot) {
+			plays.push({ entry, track })
+		}
+		cursor = await cursor.continue()
+	}
+
+	return plays
+}
+
 export const dbRemoveFromPlayHistory = async (trackId: number): Promise<void> => {
 	const db = await getDatabase()
 	const tx = db.transaction('playHistory', 'readwrite')
@@ -81,11 +104,14 @@ export const dbRemoveFromPlayHistory = async (trackId: number): Promise<void> =>
 	notifyPlayHistoryChange()
 }
 
-const dbClearPlayHistory = async (): Promise<void> => {
+/** Forgets everything derived from listening too, including recommendations based on it. */
+export const dbClearPlayHistory = async (): Promise<void> => {
 	const db = await getDatabase()
-	await db.clear('playHistory')
+	const stores = ['playHistory', 'songSignals', 'discoveryCache'] as const
+	const tx = db.transaction(stores, 'readwrite')
+	await Promise.all([...stores.map((name) => tx.objectStore(name).clear()), tx.done])
 
-	notifyPlayHistoryChange()
+	dispatchDatabaseChangedEvent(stores.map((storeName) => ({ storeName })))
 }
 
 export const clearPlayHistory = createUIAction({

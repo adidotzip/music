@@ -2,23 +2,37 @@
 	import { ripple } from '#lib/attachments/ripple.ts'
 	import { tooltip } from '#lib/attachments/tooltip.ts'
 	import Icon from '#lib/components/icon/Icon.svelte'
-	import type { DiscoverySong } from '#lib/discovery/song.ts'
+	import { type DiscoverySong, UNKNOWN_ALBUM } from '#lib/discovery/song.ts'
 	import { formatDuration } from '#lib/helpers/utils/format-duration.ts'
-	import type { DiscoveryStore } from './discovery-store.svelte.ts'
 	import ExplicitBadge from './ExplicitBadge.svelte'
 	import SongActions from './SongActions.svelte'
 	import SongArtwork from './SongArtwork.svelte'
+	import type { SongsController } from './songs-controller.svelte.ts'
 
 	interface Props {
 		song: DiscoverySong
 		position: number
-		store: DiscoveryStore
+		store: SongsController
+		/** What the row says next to the artist. */
+		detail?: 'album' | 'none'
+		/** Plays the song in the context of its list, instead of on its own. */
+		onplay?: () => void
 	}
 
-	const { song, position, store }: Props = $props()
+	const { song, position, store, detail = 'album', onplay }: Props = $props()
 
 	const isActive = $derived(store.isActive(song))
-	const play = () => void store.play(song)
+	const play = () => {
+		if (onplay) {
+			onplay()
+		} else {
+			void store.play(song)
+		}
+	}
+	const album = $derived(song.album === UNKNOWN_ALBUM ? undefined : song.album)
+	const details = $derived(
+		[song.artist, ...(detail === 'album' ? [album, song.year] : [])].filter(Boolean),
+	)
 </script>
 
 <div
@@ -27,11 +41,11 @@
 		'group flex items-center gap-3 rounded-2xl px-3 py-2.5 transition-colors',
 		isActive
 			? 'bg-secondaryContainer/70 text-onSecondaryContainer'
-			: 'bg-surfaceContainerLow/70 hover:bg-surfaceContainer',
+			: 'hover:bg-surfaceContainer',
 	]}
 >
 	<span
-		class="hidden w-6 shrink-0 text-center text-label-md font-medium text-onSurfaceVariant tabular-nums sm:block"
+		class="hidden w-6 shrink-0 text-center text-label-md font-medium text-onSurfaceVariant tabular-nums @md:block"
 	>
 		{position}
 	</span>
@@ -65,11 +79,18 @@
 			{/if}
 		</div>
 		<div class="truncate text-body-sm text-onSurfaceVariant">
-			{[song.artist, song.album, song.year].filter(Boolean).join(' · ')}
+			{details.join(' · ')}
 		</div>
 	</button>
 
-	<div class="hidden items-center gap-2 sm:flex">
+	<div class="hidden items-center gap-2 @md:flex">
+		{#if song.isUnavailable && !store.getLibraryState(song)?.isDownloaded}
+			<span
+				class="rounded-full bg-surfaceContainerHigh px-2.5 py-1 text-label-sm text-onSurfaceVariant"
+			>
+				{m.trackUnavailable()}
+			</span>
+		{/if}
 		{#if store.getLibraryState(song)?.isDownloaded}
 			<span
 				class="inline-flex items-center gap-1 rounded-full bg-surfaceContainerHigh px-2.5 py-1 text-label-sm text-onSurfaceVariant"

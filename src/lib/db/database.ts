@@ -8,6 +8,7 @@ import type {
 	PlayHistoryEntry,
 	Playlist,
 	PlaylistEntry,
+	SongSignal,
 	Track,
 } from './entities.ts'
 import type { DbBaseChange, DbStandardChange } from './events.ts'
@@ -104,6 +105,19 @@ export interface AppDB extends DBSchema {
 			}
 		}
 	}
+	/** Responses of the online catalog, by request. */
+	discoveryCache: {
+		key: string
+		value: { key: string; value: unknown; fetchedAt: number }
+		indexes: { fetchedAt: number }
+		meta: { operations: { storeName: 'discoveryCache' } }
+	}
+	songSignals: {
+		key: string
+		value: SongSignal
+		indexes: { updatedAt: number }
+		meta: { operations: { storeName: 'songSignals' } }
+	}
 }
 
 export type AppStoreNames = StoreNames<AppDB>
@@ -129,7 +143,7 @@ const createStore = <DBTypes extends DBSchema | unknown, Name extends StoreNames
 	})
 
 const openAppDatabase = () =>
-	openDB<AppDB>('snae-app-data', 5, {
+	openDB<AppDB>('snae-app-data', 6, {
 		blocked() {
 			console.warn('Database upgrade is waiting for other tabs to close their connection')
 		},
@@ -258,6 +272,16 @@ const openAppDatabase = () =>
 				const store = createStore(db, 'playHistory')
 				createIndexes(store, ['trackId'], { unique: true })
 				createIndexes(store, ['playedAt'])
+			}
+
+			if (!objectStoreNames.contains('discoveryCache')) {
+				const store = db.createObjectStore('discoveryCache', { keyPath: 'key' })
+				store.createIndex('fetchedAt', 'fetchedAt')
+			}
+
+			if (!objectStoreNames.contains('songSignals')) {
+				const store = db.createObjectStore('songSignals', { keyPath: 'key' })
+				store.createIndex('updatedAt', 'updatedAt')
 			}
 		},
 	})

@@ -9,7 +9,11 @@ import {
 	type PlaylistEntry,
 } from '#lib/db/entities.ts'
 import { createPageQuery, type PageQueryResult } from '#lib/db/query/page-query.svelte.ts'
-import { dbGetAlbumTracksIdsByName, dbGetArtistTracksIdsByName } from '#lib/library/get/ids.ts'
+import {
+	dbGetAlbumTracksIdsByName,
+	dbGetArtistAlbumIds,
+	dbGetArtistTracksIdsByName,
+} from '#lib/library/get/ids.ts'
 import { getLibraryValue } from '#lib/library/get/value.ts'
 import type { PageLoad } from './$types.d.ts'
 
@@ -109,10 +113,25 @@ const createPlaylistTracksPageQuery = (
 	return query
 }
 
+/** Albums with songs of the artist, empty for everything that is not an artist. */
+const createArtistAlbumsPageQuery = (
+	artistName: () => string | undefined,
+): Promise<PageQueryResult<number[]>> =>
+	createPageQuery({
+		key: () => [artistName() ?? ''],
+		fetcher: ([name]) => (name === '' ? [] : dbGetArtistAlbumIds(name)),
+		onDatabaseChange: (changes, actions) => {
+			if (changes.some(({ storeName }) => storeName === 'albums')) {
+				actions.refetch()
+			}
+		},
+	})
+
 interface LoadResult {
 	slug: DetailsSlug
 	itemQuery: PageQueryResult<DbValue<DetailsSlug>>
 	tracksQuery: PageQueryResult<TracksQueryRegularResult | PlaylistTracksQueryResult>
+	artistAlbumsQuery: PageQueryResult<number[]>
 }
 
 export const load: PageLoad = async (event): Promise<LoadResult> => {
@@ -143,9 +162,14 @@ export const load: PageLoad = async (event): Promise<LoadResult> => {
 		? createPlaylistTracksPageQuery(id)
 		: createTracksPageQuery(slug, () => itemQuery.value.name))
 
+	const artistAlbumsQuery = await createArtistAlbumsPageQuery(() =>
+		slug === 'artists' ? itemQuery.value.name : undefined,
+	)
+
 	return {
 		slug,
 		itemQuery,
 		tracksQuery,
+		artistAlbumsQuery,
 	}
 }

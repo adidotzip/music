@@ -250,6 +250,7 @@ mod tests {
             genre: None,
             itunes_track_id: None,
             is_explicit: false,
+            is_unavailable: false,
         };
         let itunes = json!({
             "trackName": "Sunflower (Spider-Man: Into the Spider-Verse)",
