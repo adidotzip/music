@@ -3,11 +3,13 @@
 	import Icon, { type IconType } from '#lib/components/icon/Icon.svelte'
 	import MenuButton from '#lib/components/MenuButton.svelte'
 	import type { MenuItem } from '#lib/components/menu/types.ts'
+	import SplitButton from '#lib/components/SplitButton.svelte'
 	import type { DiscoverySong } from '#lib/discovery/song.ts'
 	import { formatDuration } from '#lib/helpers/utils/format-duration.ts'
 	import type { QueueOrigin } from '#lib/stores/player/queue.svelte.ts'
 	import SongArtwork from './SongArtwork.svelte'
 	import SongList from './SongList.svelte'
+	import { getQueueMenuItems } from './song-menu-items.ts'
 	import type { SongsController } from './songs-controller.svelte.ts'
 
 	interface Props {
@@ -80,10 +82,13 @@
 			{/if}
 
 			<div class="mt-4 flex flex-wrap items-center justify-center gap-2">
-				<Button kind="filled" disabled={songs.length === 0} onclick={() => play(0)}>
-					<Icon type="play" />
-					{m.play()}
-				</Button>
+				<SplitButton
+					label={m.play()}
+					icon="play"
+					disabled={songs.length === 0}
+					onclick={() => play(0)}
+					menuItems={getQueueMenuItems(songs, title, store)}
+				/>
 				<Button kind="toned" disabled={songs.length === 0} onclick={() => play('shuffle')}>
 					<Icon type="shuffle" />
 					{m.shuffle()}

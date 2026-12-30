@@ -2,7 +2,6 @@
 	import { goto } from '$app/navigation'
 	import { resolve } from '$app/paths'
 	import { getItemLanguage } from '#lib/helpers/utils/text.ts'
-	import { formatArtists } from '#lib/library/format.ts'
 	import Button from './Button.svelte'
 	import Icon from './icon/Icon.svelte'
 	import PlayerFavoriteButton from './player/buttons/PlayerFavoriteButton.svelte'
@@ -18,6 +17,7 @@
 	const player = usePlayer()
 
 	const track = $derived(player.activeTrack)
+	const nowPlaying = $derived(player.nowPlaying)
 </script>
 
 <div
@@ -64,12 +64,12 @@
 						/>
 					</div>
 
-					{#if track}
+					{#if track && nowPlaying}
 						<div class="mr-1 ml-3 grid min-w-0 flex-1" lang={getItemLanguage(track.language)}>
 							<div class="truncate text-body-md">
-								{track.name}
+								{nowPlaying.title}
 							</div>
-							<div class="truncate text-body-sm">{formatArtists(track.artists)}</div>
+							<div class="truncate text-body-sm">{nowPlaying.artist}</div>
 						</div>
 					{/if}
 				</Button>

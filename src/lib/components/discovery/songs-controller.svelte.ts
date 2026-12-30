@@ -134,9 +134,31 @@ export class SongsController {
 			this.#player.queueDiscoverySong(song, position)
 		}
 
-		const { title } = song
+		this.#announceEnqueued(song.videoId, song.title, position)
+	}
+
+	enqueueList = async (
+		songs: readonly DiscoverySong[],
+		title: string,
+		position: 'next' | 'last',
+	): Promise<void> => {
+		this.error = ''
+		try {
+			if (await this.#player.queueDiscoverySongs(songs, position)) {
+				this.#announceEnqueued('list', title, position)
+			} else {
+				this.error = navigator.onLine
+					? m.catalogNothingPlayable()
+					: m.discoveryOfflineMessage()
+			}
+		} catch (error) {
+			snackbar.unexpectedError(error)
+		}
+	}
+
+	#announceEnqueued(id: string, title: string, position: 'next' | 'last'): void {
 		snackbar({
-			id: `discovery-queue-${song.videoId}`,
+			id: `discovery-queue-${id}`,
 			message:
 				position === 'next'
 					? m.discoveryPlayingNext({ title })

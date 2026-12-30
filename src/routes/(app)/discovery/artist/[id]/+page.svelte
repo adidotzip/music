@@ -5,6 +5,7 @@
 	import PageMessage from '#lib/components/discovery/PageMessage.svelte'
 	import ProfilePlaceholder from '#lib/components/discovery/ProfilePlaceholder.svelte'
 	import { RemoteResource } from '#lib/components/discovery/remote-resource.svelte.ts'
+	import { getQueueMenuItems } from '#lib/components/discovery/song-menu-items.ts'
 	import { SongsController } from '#lib/components/discovery/songs-controller.svelte.ts'
 	import { getArtistProfile } from '#lib/discovery/catalog.ts'
 	import type { DiscoverySong } from '#lib/discovery/song.ts'
@@ -39,6 +40,7 @@
 				canPlay={songs.length > 0}
 				onplay={() => void store.playList(songs, 0, origin)}
 				onshuffle={() => void store.playList(songs, 'shuffle', origin)}
+				playMenuItems={getQueueMenuItems(songs, profile.name, store)}
 			/>
 			{#if store.error}
 				<p

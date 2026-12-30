@@ -21,7 +21,7 @@ const createTarget = () => {
 }
 
 /** Runs the real player page and the real frame script, connected like in the app. */
-const connect = () => {
+const connect = ({ earlyMetadata } = {}) => {
 	const published = []
 	const handlers = {}
 	const app = { postMessage: vi.fn() }
@@ -48,16 +48,17 @@ const connect = () => {
 		}
 	}
 	const session = new MediaSessionMock()
-	runInNewContext(frameScript, {
-		window: { ...frame, parent: pageProxy },
-		location: { hostname: 'www.youtube.com' },
-		navigator: { mediaSession: session },
-		MediaMetadata: class {
-			constructor(value) {
-				Object.assign(this, value)
-			}
-		},
-	})
+	const loadFrame = () =>
+		runInNewContext(frameScript, {
+			window: { ...frame, parent: pageProxy },
+			location: { hostname: 'www.youtube.com' },
+			navigator: { mediaSession: session },
+			MediaMetadata: class {
+				constructor(value) {
+					Object.assign(this, value)
+				}
+			},
+		})
 
 	let events
 	const pageWindow = {
@@ -84,7 +85,11 @@ const connect = () => {
 		},
 		URLSearchParams,
 	})
+	if (earlyMetadata) {
+		deliver(page, { type: 'metadata', metadata: earlyMetadata }, app, APP_ORIGIN)
+	}
 	pageWindow.onYouTubeIframeAPIReady()
+	loadFrame()
 	events.onReady()
 
 	return {
@@ -117,6 +122,12 @@ describe('YouTube Now Playing bridge', () => {
 		expect(published.at(-1).artwork).toContainEqual(
 			expect.objectContaining({ src: 'https://example.com/cover.jpg' }),
 		)
+	})
+
+	it('knows the song before the player is ready', () => {
+		const { published } = connect({ earlyMetadata: metadata })
+
+		expect(published.at(-1)).toMatchObject({ title: 'Track', artist: 'Artist' })
 	})
 
 	it('hides the title of the page and what YouTube publishes', () => {

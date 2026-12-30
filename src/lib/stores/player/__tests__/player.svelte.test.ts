@@ -154,7 +154,7 @@ vi.mock('#lib/helpers/persist.svelte.ts', () => ({
 }))
 
 vi.mock('#lib/library/artwork/managed-artwork.svelte.ts', () => ({
-	createManagedArtwork: () => () => undefined,
+	createManagedArtwork: () => Object.assign(() => undefined, { isCurrent: () => true }),
 }))
 
 vi.mock('#lib/library/file-resolver.ts', () => ({
@@ -164,6 +164,7 @@ vi.mock('#lib/library/file-resolver.ts', () => ({
 }))
 
 vi.mock('#lib/library/get/value.ts', () => ({
+	preloadLibraryValue: vi.fn(() => Promise.resolve()),
 	getLibraryValue: vi.fn(() =>
 		Promise.resolve({
 			directory: -1,
@@ -943,6 +944,26 @@ describe('PlayerStore Discovery queue', () => {
 		player.playDiscoverySong(song('other'))
 
 		expect(player.getExternalTrack(queuedId)?.name).toBe('queued')
+	})
+
+	it('queues a list as one block, in its order', async () => {
+		player.queueDiscoverySong(song('earlier'), 'last')
+		const isQueued = await player.queueDiscoverySongs([song('a'), song('b')], 'next')
+
+		const names = [0, 1, 2].map((index) => {
+			const id = player.queue.itemAt('manual', index)?.trackId ?? 0
+
+			return player.getExternalTrack(id)?.name
+		})
+		expect(isQueued).toBe(true)
+		expect(names).toEqual(['a', 'b', 'earlier'])
+	})
+
+	it('does not stream a list on the website', async () => {
+		setDesktop(false)
+
+		expect(await player.queueDiscoverySongs([song('a')], 'last')).toBe(false)
+		expect(player.queue.count('manual')).toBe(0)
 	})
 
 	it('replaces old radio rows but keeps user-queued rows', () => {

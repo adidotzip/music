@@ -32,6 +32,7 @@
 				const videoId = params.get('videoId')
 				let player
 				let ready = false
+				let metadata
 
 				if (!(videoId && VIDEO_ID_PATTERN.test(videoId))) {
 					send({ type: 'error', message: 'Invalid YouTube video ID.' })
@@ -101,14 +102,26 @@
 						send({ type: 'media-action', action: event.data.adiMediaAction })
 						return
 					}
-					if (event.source !== window.parent || !player || !ready) {
+					if (youtube && event.source === youtube && event.data?.adiMetadataRequest) {
+						// The video can start before the player API reports that it is ready.
+						if (metadata) {
+							youtube.postMessage({ adiMetadata: metadata }, '*')
+						}
+						return
+					}
+					if (event.source !== window.parent) {
 						return
 					}
 					const message = event.data || {}
+					if (message.type === 'metadata') {
+						metadata = message.metadata
+						youtube?.postMessage({ adiMetadata: metadata }, '*')
+						return
+					}
+					if (!(player && ready)) {
+						return
+					}
 					try {
-						if (message.type === 'metadata') {
-							youtube?.postMessage({ adiMetadata: message.metadata }, '*')
-						}
 						if (message.type === 'play') {
 							player.playVideo()
 						}

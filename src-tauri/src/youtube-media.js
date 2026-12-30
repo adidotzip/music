@@ -68,5 +68,6 @@
 			setHandler('seekbackward', null)
 			setHandler('seekforward', null)
 		})
+		window.parent.postMessage({ adiMetadataRequest: true }, '*')
 	})()
 }

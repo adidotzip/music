@@ -34,7 +34,13 @@
 		>
 			<div class="size-16 shrink-0 overflow-hidden rounded-xl bg-surfaceContainerHighest">
 				{#if entity.thumbnail}
-					<img src={entity.thumbnail} alt="" loading="lazy" class="size-full object-cover">
+					<img
+						src={entity.thumbnail}
+						alt=""
+						loading="lazy"
+						decoding="async"
+						class="size-full object-cover"
+					>
 				{:else}
 					<div class="flex size-full items-center justify-center text-onSurfaceVariant">
 						<Icon type="playlist" />

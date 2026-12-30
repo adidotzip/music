@@ -55,7 +55,7 @@
 	>
 		{#snippet actions()}
 			{#if isExpandable}
-				<Button kind="flat" disabled={isLoading} onclick={toggle}>
+				<Button kind="flat" class="shrink-0" disabled={isLoading} onclick={toggle}>
 					{isExpanded ? m.showLess() : m.showAll()}
 				</Button>
 			{/if}

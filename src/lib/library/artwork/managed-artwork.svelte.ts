@@ -98,13 +98,23 @@ const fetchArtwork = async (source: ArtworkSource): Promise<Artwork | undefined>
 	return artwork
 }
 
-export const createManagedArtwork = (getSource: () => ArtworkSource | null | undefined) => {
+export interface ManagedArtwork {
+	(): string | undefined
+	/** False while the url still belongs to the previous source, whose successor is loading. */
+	isCurrent: () => boolean
+}
+
+export const createManagedArtwork = (
+	getSource: () => ArtworkSource | null | undefined,
+): ManagedArtwork => {
 	let artworkUrl = $state<string>()
+	let loadedKey = $state<string>()
 
 	$effect.pre(() => {
 		const source = getSource()
 		if (!source) {
 			artworkUrl = undefined
+			loadedKey = undefined
 			return
 		}
 
@@ -122,6 +132,7 @@ export const createManagedArtwork = (getSource: () => ArtworkSource | null | und
 			}
 
 			artworkUrl = artwork?.url
+			loadedKey = source.cacheKey
 		}
 
 		const result = getOrInsertAsync(cache, source.cacheKey, () => fetchArtwork(source))
@@ -141,7 +152,9 @@ export const createManagedArtwork = (getSource: () => ArtworkSource | null | und
 		}
 	})
 
-	return () => artworkUrl
+	return Object.assign(() => artworkUrl, {
+		isCurrent: () => loadedKey === getSource()?.cacheKey,
+	})
 }
 
 /** @public */

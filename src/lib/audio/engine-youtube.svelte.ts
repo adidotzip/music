@@ -148,6 +148,8 @@ export class YouTubeAudioEngine implements AudioEngineImpl {
 			signal.throwIfAborted()
 			const parsed = new URL(url)
 			parsed.searchParams.set('videoId', videoId)
+			// Known before the video starts, so the system never shows a card without its title.
+			this.#frame.addEventListener('load', () => this.#sendMetadata())
 			this.#frame.src = parsed.toString()
 			document.body.append(this.#frame)
 		} catch (cause) {

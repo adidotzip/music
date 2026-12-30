@@ -17,14 +17,37 @@ const XML_ENTITIES: Record<string, string> = {
 }
 
 /** Labels describing where the API stored the lyrics rather than who provided them. */
-const STORAGE_LABELS = new Set(['local', 'cache', 'cached', 'unknown'])
+const STORAGE_LABELS = new Set([
+	'local',
+	'cache',
+	'cached',
+	'database',
+	'db',
+	'storage',
+	'unknown',
+	'none',
+	'adimusic',
+])
+/** Keyed by the name without case and punctuation, which providers are not consistent about. */
 const PROVIDER_NAMES: Record<string, string> = {
-	'adi-lyrics': 'Adi Lyrics',
-	lrcmux: 'LRCMUX',
-	'lrc-red': 'LRC Red',
+	adilyrics: 'Adi Lyrics',
+	applemusic: 'Apple Music',
+	community: 'Community Lyrics',
+	communitylyrics: 'Community Lyrics',
+	genius: 'Genius',
+	kugou: 'KuGou',
+	lrc: 'LRC',
 	lrclib: 'LRCLIB',
-	'youtube-music': 'YouTube Music',
+	lrcmux: 'LRCMUX',
+	lrcred: 'LRC.red',
+	musixmatch: 'Musixmatch',
+	netease: 'NetEase Cloud Music',
+	qqmusic: 'QQ Music',
+	spotify: 'Spotify',
+	youtubemusic: 'YouTube Music',
 }
+const PROVIDER_KEY_SEPARATORS = /[\s._-]+/g
+const MAX_CACHED_LYRICS = 30
 
 interface LyricsApiResponse {
 	found?: boolean
@@ -126,19 +149,22 @@ export const plainLyricsToTtml = (plain: string, durationMs: number): string | u
 			)
 }
 
+const getProviderKey = (name: string): string =>
+	name.toLowerCase().replace(PROVIDER_KEY_SEPARATORS, '')
+
 export const getLyricsSource = (response: LyricsApiResponse): string | undefined => {
+	const answered = (response.providerStatuses ?? []).filter((status) => status.ok)
 	const names = [
 		response.lyrics?.provider,
 		...(response.sources ?? []),
-		...(response.providerStatuses ?? [])
-			.filter((status) => status.ok)
-			.map((status) => status.provider),
+		// Among several that answered, nothing tells whose lyrics were chosen.
+		...(answered.length === 1 ? answered.map((status) => status.provider) : []),
 	]
 	const name = names
 		.map((value) => value?.trim())
-		.find((value) => value && !STORAGE_LABELS.has(value.toLowerCase()))
+		.find((value) => value && !STORAGE_LABELS.has(getProviderKey(value)))
 
-	return name && (PROVIDER_NAMES[name.toLowerCase()] ?? name)
+	return name && (PROVIDER_NAMES[getProviderKey(name)] ?? name)
 }
 
 const fetchFromApi = async (query: LyricsQuery): Promise<Lyrics | undefined> => {
@@ -180,11 +206,51 @@ const transcriptToLyrics = (
 		durationMs,
 	)
 
-	return ttml ? { ttml, source: PROVIDER_NAMES['youtube-music'] } : undefined
+	return ttml ? { ttml, source: PROVIDER_NAMES.youtubemusic } : undefined
 }
 
-/** Looks up lyrics online, streamed songs fall back to their YouTube transcript. */
-export const findLyrics = async (query: LyricsQuery): Promise<Lyrics | undefined> => {
+const lyricsCache = new Map<string, Promise<Lyrics | undefined>>()
+
+/**
+ * Looks up lyrics online, streamed songs fall back to their YouTube transcript. Found lyrics
+ * are kept for as long as the app is open, so returning to a song or its tab needs no request.
+ */
+export const findLyrics = (query: LyricsQuery): Promise<Lyrics | undefined> => {
+	const key = JSON.stringify([
+		query.title,
+		query.artist,
+		query.album,
+		Math.round(query.durationSeconds),
+		query.youtubeVideoId,
+	])
+	const cached = lyricsCache.get(key)
+	// Inserted again, so that the first entry is the one that was not used for the longest time.
+	lyricsCache.delete(key)
+	const request = cached ?? lookUpLyrics(query)
+	lyricsCache.set(key, request)
+	if (cached) {
+		return request
+	}
+
+	const [oldest] = lyricsCache.keys()
+	if (lyricsCache.size > MAX_CACHED_LYRICS && oldest !== undefined) {
+		lyricsCache.delete(oldest)
+	}
+
+	// They may be found later, e.g. once there is a connection again.
+	void request.then((lyrics) => {
+		if (!lyrics && lyricsCache.get(key) === request) {
+			lyricsCache.delete(key)
+		}
+	})
+
+	return request
+}
+
+/** @public Used by tests. */
+export const clearLyricsCache = (): void => lyricsCache.clear()
+
+const lookUpLyrics = async (query: LyricsQuery): Promise<Lyrics | undefined> => {
 	try {
 		const lyrics = await fetchFromApi(query)
 		if (lyrics) {

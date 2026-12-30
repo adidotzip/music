@@ -3,7 +3,6 @@ import { resolveSongMetadata } from '#lib/discovery/resolve-metadata.ts'
 import { songFromTrack } from '#lib/discovery/song.ts'
 import { isRejectedYouTubeArtworkUrl } from '#lib/helpers/utils/youtube-image.ts'
 import { getSavedYouTubeVideoId } from '#lib/library/discovery-tracks.ts'
-import { formatArtists, knownOrUndefined } from '#lib/library/format.ts'
 import { isDesktopApp } from '#lib/platform/desktop.ts'
 import {
 	clearDiscordPresence,
@@ -11,9 +10,12 @@ import {
 	onDiscordPresenceSettingChange,
 	updateDiscordPresence,
 } from '#lib/platform/discord-presence.ts'
+import type { NowPlaying } from './now-playing.ts'
 
 interface PlayerImpl {
 	activeTrack: (Track & { youtubeVideoId?: string }) | undefined
+	nowPlaying: NowPlaying | undefined
+	hasActiveEntry: boolean
 	playing: boolean
 	currentTime: number
 	duration: number
@@ -64,7 +66,8 @@ export class DiscordPresenceController {
 		)
 		$effect(() => {
 			// The coarse position corrects drift caused by buffering.
-			void [player.activeTrack, player.playing, player.duration, positionBucket]
+			void [player.activeTrack, player.hasActiveEntry, player.playing]
+			void [player.duration, positionBucket]
 			untrack(() => this.publish())
 		})
 	}
@@ -74,16 +77,20 @@ export class DiscordPresenceController {
 			return
 		}
 
-		const track = this.#player.activeTrack
-		if (this.#disposed || !track || !isDiscordPresenceEnabled()) {
-			clearDiscordPresence()
+		const { activeTrack: track, nowPlaying, hasActiveEntry } = this.#player
+		const isDisabled = this.#disposed || !isDiscordPresenceEnabled()
+		if (isDisabled || !track || !nowPlaying) {
+			// Keep the last song while the details of the next one are read.
+			if (isDisabled || !hasActiveEntry) {
+				clearDiscordPresence()
+			}
 			return
 		}
 
 		updateDiscordPresence({
-			title: track.name,
-			artist: formatArtists(track.artists) || m.unknown(),
-			album: knownOrUndefined(track.album),
+			title: nowPlaying.title,
+			artist: nowPlaying.artist || m.unknown(),
+			album: nowPlaying.album,
 			artworkUrl: this.#getCover(track),
 			durationSeconds: this.#player.duration || track.duration,
 			positionSeconds: Math.max(0, positionSeconds),

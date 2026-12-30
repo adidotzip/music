@@ -51,7 +51,8 @@
 	result: var(--size);
 }
 
-:root {
+/* More specific than `:root`, which the default theme of Noph UI uses for its own colors. */
+html:root {
 	/* Bridge the app's live dynamic palette to M3 Svelte's color tokens. */
 	--m3c-primary: var(--color-primary);
 	--m3c-on-primary: var(--color-onPrimary);
@@ -134,6 +135,7 @@
 	--np-color-inverse-primary: var(--color-inversePrimary);
 	--np-color-background: var(--color-surface);
 	--np-color-on-background: var(--color-onSurface);
+	--np-menu-container-shape: var(--radius-lg);
 	--e-standard: cubic-bezier(0.2, 0, 0, 1);
 	--e-outgoing40: cubic-bezier(0.4, 0, 1, 1);
 	--e-incoming80: cubic-bezier(0, 0, 0.2, 1);
@@ -546,4 +548,10 @@ source {
 /* Hide Netlify preview bar */
 div[data-netlify-deploy-id] {
 	display: none;
+}
+
+/* Blurring what is behind an element repeats for every frame in which that changes. */
+html[data-reduced-effects] *,
+html[data-reduced-effects] *::before {
+	backdrop-filter: none !important;
 }

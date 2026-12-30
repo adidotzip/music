@@ -6,7 +6,9 @@
 	import Header from '#lib/components/Header.svelte'
 	import Icon from '#lib/components/icon/Icon.svelte'
 	import MenuButton from '#lib/components/MenuButton.svelte'
+	import type { MenuActionItem, MenuItem } from '#lib/components/menu/types.ts'
 	import { getPlaylistMenuItems } from '#lib/components/playlists/playlist-menu-items.ts'
+	import SplitButton from '#lib/components/SplitButton.svelte'
 	import TracksListContainer from '#lib/components/tracks/TracksListContainer.svelte'
 	import {
 		createTrackRowsSource,
@@ -74,27 +76,23 @@
 		]
 	}
 
-	const getMenuItems = () => {
-		const addToQueueMenuItem =
-			rows.count === 0
-				? null
-				: {
-						label: m.playerAddToQueue(),
-						action: () => {
-							player.queue.enqueue(rows.trackIds(), 'last')
-						},
-					}
+	const playMenuItems: MenuActionItem[] = [
+		{
+			label: m.playerPlayNext(),
+			action: () => player.queue.enqueue(rows.trackIds(), 'next'),
+		},
+		{
+			label: m.playerAddToQueue(),
+			action: () => player.queue.enqueue(rows.trackIds(), 'last'),
+		},
+	]
 
+	const getMenuItems = (): MenuItem[] => {
 		if (slug === 'playlists') {
-			if (isFavoritesView) {
-				return [addToQueueMenuItem]
-			}
-
-			return [addToQueueMenuItem, ...getPlaylistMenuItems(dialogs, item as Playlist)]
+			return isFavoritesView ? [] : getPlaylistMenuItems(dialogs, item as Playlist)
 		}
 
 		return [
-			addToQueueMenuItem,
 			{
 				label: m.libraryAddToPlaylist(),
 				action: () => {
@@ -116,7 +114,7 @@
 	}
 
 	const menuItems = $derived.by(() => {
-		const items = getMenuItems().filter((item) => item !== null)
+		const items = getMenuItems()
 
 		return items.length > 0 ? items : null
 	})
@@ -176,6 +174,7 @@
 			trackCount={rows.count}
 			albumIds={data.artistAlbumsQuery.value}
 			{menuItems}
+			{playMenuItems}
 			onplay={(start) => player.playFrom(start, rows.trackIds(), queueOrigin)}
 			tracks={tracksList}
 		/>
@@ -220,15 +219,13 @@
 				</div>
 
 				<div class="mt-3 flex flex-wrap items-center justify-center gap-2 @2xl:justify-start">
-					<Button
-						kind="filled"
-						class="min-w-28"
+					<SplitButton
+						label={m.play()}
+						icon="play"
 						disabled={rows.count === 0}
 						onclick={() => player.playFrom(0, rows.trackIds(), queueOrigin)}
-					>
-						<Icon type="play" />
-						{m.play()}
-					</Button>
+						menuItems={playMenuItems}
+					/>
 					<Button
 						kind="toned"
 						disabled={rows.count === 0}

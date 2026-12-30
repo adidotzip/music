@@ -8,7 +8,7 @@ import {
 	supportsBufferEngine,
 } from './engine-buffer.svelte.ts'
 import { createHTMLAudioEngine, type HTMLAudioEngine } from './engine-html.svelte.ts'
-import { createYouTubeAudioEngine, type YouTubeAudioEngine } from './engine-youtube.svelte.ts'
+import { createYouTubeAudioEngine, YouTubeAudioEngine } from './engine-youtube.svelte.ts'
 
 type AudioEngine = AudioBufferEngine | HTMLAudioEngine | YouTubeAudioEngine
 
@@ -91,6 +91,17 @@ interface SwitchAndPlayOptions {
 	fromBeginning?: boolean
 }
 
+/** Which part of the web view produces the sound, and with it a system media card. */
+export type PlaybackOutput = 'element' | 'graph' | 'stream'
+
+const getOutput = (engine: AudioEngine): PlaybackOutput => {
+	if (engine instanceof YouTubeAudioEngine) {
+		return 'stream'
+	}
+
+	return engine instanceof AudioBufferEngine ? 'graph' : 'element'
+}
+
 /** @public */
 export class PlaybackController {
 	readonly #graph: AudioGraph
@@ -119,6 +130,10 @@ export class PlaybackController {
 
 		return false
 	})
+	/** Undefined until something has loaded. */
+	readonly output: PlaybackOutput | undefined = $derived(
+		this.#current.status === 'ready' ? getOutput(this.#current.engine) : undefined,
+	)
 	currentTime = $derived(this.#current.status === 'ready' ? this.#current.engine.currentTime : 0)
 
 	constructor(graph: AudioGraph, options: AudioPlayerOptions) {

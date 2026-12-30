@@ -16,7 +16,7 @@
 	import SnackbarRenderer from '#lib/components/snackbar/SnackbarRenderer.svelte'
 	import { onViewTransitionPrepare } from '#lib/components/view-transitions.svelte.ts'
 	import WelcomeScreen from '#lib/components/WelcomeScreen.svelte'
-	import { isElementTextInput } from '#lib/helpers/input.ts'
+	import { isSpaceKeyTarget } from '#lib/helpers/input.ts'
 	import { isMobile } from '#lib/platform/ua.ts'
 	import { PlayerStore } from '#lib/stores/player/player.svelte.ts'
 	import { setPlayerStoreContext } from '#lib/stores/player/use-store.ts'
@@ -132,7 +132,7 @@
 
 <svelte:window
 	onkeydown={(e) => {
-		if (e.key === ' ' && !isElementTextInput(e.target)) {
+		if (e.key === ' ' && !isSpaceKeyTarget(e.target)) {
 			e.preventDefault()
 
 			player.togglePlay()
