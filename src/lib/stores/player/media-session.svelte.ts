@@ -278,7 +278,7 @@ export class MediaSessionController {
 		})
 	}
 
-	/** Publishes to the Now Playing center of macOS and the media controls of Windows. */
+	/** Publishes to the Now Playing center of macOS, the media controls of Windows, and MPRIS. */
 	#setupNativeSession(): void {
 		const player = this.#player
 		const positionBucket = $derived(
