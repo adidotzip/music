@@ -12,7 +12,7 @@ Install the repository dependencies and Rust toolchain, then run:
 pnpm tauri:dev
 ```
 
-Build a macOS or Windows installer with:
+On Linux, install the [libraries below](#linux) first. Build an installer for macOS, Windows or Linux with:
 
 ```sh
 pnpm tauri:build
@@ -23,6 +23,29 @@ Desktop app icons are committed. After changing the artwork in `ios icons/music.
 The desktop app uses Tauri 2 and a native Rust InnerTube client. It reads the current YouTube Music web client configuration at runtime instead of relying on a hard-coded API key or client version.
 
 The macOS DMG uses `static/icons/dmg.png` as its Finder window background and includes an Applications shortcut for drag-and-drop installation.
+
+## Linux
+
+The build produces a `.deb` package and an AppImage in `src-tauri/target/release/bundle`. `src-tauri/tauri.linux.conf.json` holds what differs from the other systems, Tauri merges it on Linux only.
+
+| Architecture | Status |
+|---|---|
+| x86_64 | Built and started by GitHub Actions on Ubuntu 24.04 |
+| Others, such as arm64 | Neither built nor tested |
+
+Both need glibc 2.39 or newer, as in Ubuntu 24.04, Debian 13 and Fedora 40. The `.deb` uses the WebKitGTK 4.1 and GStreamer of the system, the AppImage brings its own and is much larger for that reason.
+
+On Ubuntu and Debian, install these libraries to build it:
+
+```sh
+sudo apt-get install libwebkit2gtk-4.1-dev libgtk-3-dev librsvg2-dev libdbus-1-dev gstreamer1.0-plugins-base gstreamer1.0-plugins-good gstreamer1.0-plugins-bad gstreamer1.0-libav file patchelf xdg-utils desktop-file-utils
+```
+
+`node scripts/check-linux-packages.mjs` then starts both packages on a virtual display, which also needs `xvfb` and `dbus-x11`. GitHub Actions runs it before it uploads them.
+
+- WebKitGTK cannot select folders by itself, `folder_import.rs` does that for it.
+- Media keys and the media controls of the desktop use MPRIS.
+- Like on macOS, imported songs are copied into the storage of the app, because WebKit has no lasting access to folders.
 
 ## Discord Rich Presence
 
@@ -36,11 +59,11 @@ Users can disable Rich Presence in Adi Music Settings. Discord desktop must be r
 
 The release version lives in the root `release-metadata.json` file. Increase its patch version by one for a normal release, for example `0.1.0` to `0.1.1`, and push that change to `main`.
 
-GitHub Actions detects the version increase, builds the macOS and Windows installers, creates the matching `vX.Y.Z` GitHub Release, and attaches the installers. Changes to app code alone do not publish a release. Versions must use `MAJOR.MINOR.PATCH` and cannot move backwards.
+GitHub Actions detects the version increase, builds the macOS, Windows and Linux installers, creates the matching `vX.Y.Z` GitHub Release, and attaches the installers. Changes to app code alone do not publish a release. Versions must use `MAJOR.MINOR.PATCH` and cannot move backwards.
 
 Checks and Rust tests must pass before anything is published. The macOS build is universal, so it runs on Apple silicon and Intel Macs. Set `MACOS_UNIVERSAL=1` to build the same bundle locally, which needs both Apple Rust targets.
 
-The app looks for a newer release when it starts and asks before installing it. `scripts/create-updater-manifest.mjs` writes the `latest.json` file it reads.
+The app looks for a newer release when it starts and asks before installing it. `scripts/create-updater-manifest.mjs` writes the `latest.json` file it reads. On Linux the AppImage replaces itself, and the `.deb` package asks for the administrator password.
 
 ## Backend
 
@@ -49,6 +72,7 @@ The app looks for a newer release when it starts and asks before installing it. 
 - `discovery.rs`: commands behind the Discover page
 - `innertube/`: YouTube Music client (`client` for requests, `page` for what all pages have in common, `parse` for search results, `playlist`, `artist` for artists and albums)
 - `music_folder.rs`: copies of downloads in `Music/Adi Music`
+- `folder_import.rs`: folder selection on Linux
 - `itunes.rs`: fills gaps in song metadata
 - `ytdlp/`: optional use of an installed yt-dlp
 - `audio_response.rs`: format in which audio is handed to the web view, decoded by `src/lib/discovery/audio-download.ts`
@@ -74,7 +98,7 @@ The history never leaves the device. YouTube Music sees which artists and songs 
 ## Online playback and downloads
 
 - Songs stream through YouTube's embedded player.
-- That player runs in a frame of another origin, whose audio the app cannot reach. On Windows `youtube-equalizer.js` therefore applies the equalizer from within the frame. WebKit does not support this for the media YouTube uses, so on macOS the app fetches the audio of the song (`stream_track_bytes`) once the equalizer is on, and continues with it in its own audio graph. Nothing is saved. If YouTube refuses the audio, the song keeps streaming without the equalizer and the app says so.
+- That player runs in a frame of another origin, whose audio the app cannot reach. On Windows and Linux `youtube-equalizer.js` therefore applies the equalizer from within the frame. The WebKit of macOS does not support this for the media YouTube uses, so there the app fetches the audio of the song (`stream_track_bytes`) once the equalizer is on, and continues with it in its own audio graph. Nothing is saved. If YouTube refuses the audio, the song keeps streaming without the equalizer and the app says so.
 - Downloads use yt-dlp when it is installed, and otherwise an audio URL that InnerTube exposes directly. An installed ffmpeg adds tags and artwork to both. yt-dlp also needs a JavaScript runtime: Deno, Node.js 20 or newer, or Bun. Cipher-only and SABR streams are not bypassed; such a track shows an error.
 - YouTube regularly stops serving audio to individual clients, which shows as HTTP 403. yt-dlp follows these changes faster than the app, so keep it up to date. The clients used without it are listed in `STREAM_CLIENTS` in `innertube/mod.rs`.
 - YouTube sometimes asks a connection to prove that it is not a bot. Downloads then fail until YouTube lifts the block; the app does not circumvent it. Search, song details and lyrics keep working.

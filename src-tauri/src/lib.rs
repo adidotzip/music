@@ -1,6 +1,8 @@
 mod audio_response;
 mod discord;
 mod discovery;
+#[cfg(target_os = "linux")]
+mod folder_import;
 mod http;
 mod innertube;
 mod itunes;
@@ -12,8 +14,26 @@ mod ytdlp;
 
 use tauri::Manager;
 
+/// Only the loopback address is used, so this also works where IPv6 is disabled.
+fn pick_loopback_port() -> std::io::Result<u16> {
+    Ok(std::net::TcpListener::bind(("127.0.0.1", 0))?.local_addr()?.port())
+}
+
+/// The launcher of the AppImage lets GStreamer start a process for each of its 260 plugins,
+/// which freezes the first page that asks for the supported formats for many seconds.
+#[cfg(target_os = "linux")]
+fn speed_up_plugin_scan() {
+    if std::env::var_os("APPDIR").is_some() {
+        std::env::set_var("GST_REGISTRY_REUSE_PLUGIN_SCANNER", "yes");
+    }
+}
+
 pub fn run() {
-    let youtube_port = portpicker::pick_unused_port().expect("Could not reserve a local port for YouTube playback");
+    // Before any thread is started, the environment must not change while it is read.
+    #[cfg(target_os = "linux")]
+    speed_up_plugin_scan();
+
+    let youtube_port = pick_loopback_port().expect("Could not reserve a local port for YouTube playback");
 
     tauri::Builder::default()
         .plugin(tauri_plugin_localhost::Builder::new(youtube_port).host("127.0.0.1").build())
@@ -62,14 +82,29 @@ pub fn run() {
             let window = tauri::WebviewWindowBuilder::from_config(app.handle(), &window_config)?;
             #[cfg(target_os = "macos")]
             let window = window.initialization_script_for_all_frames(include_str!("youtube-media.js"));
-            // WebKit does not let scripts process the audio of the frame, see `engine-youtube.svelte.ts`.
+            // The WebKit of macOS does not let scripts process the audio of the frame, see `engine-youtube.svelte.ts`.
             #[cfg(not(target_os = "macos"))]
             let window = window.initialization_script_for_all_frames(include_str!("youtube-equalizer.js"));
-            window.build()?;
+            let window = window.build()?;
+            #[cfg(target_os = "linux")]
+            folder_import::handle_requests(&window)?;
+            #[cfg(not(target_os = "linux"))]
+            let _ = window;
             app.manage(native_media::NativeMediaSession::new(&handle));
             updater::check_on_startup(handle);
             Ok(())
         })
         .run(tauri::generate_context!())
         .expect("error while running Adi Music");
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn picks_a_port_that_can_be_used() {
+        let port = pick_loopback_port().unwrap();
+        assert!(std::net::TcpListener::bind(("127.0.0.1", port)).is_ok());
+    }
 }

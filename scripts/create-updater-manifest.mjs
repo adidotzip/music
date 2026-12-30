@@ -10,6 +10,8 @@ const PLATFORMS_BY_SUFFIX = {
 	// The bare Windows entry serves apps that predate installer specific updates.
 	'-setup.exe': ['windows-x86_64', 'windows-x86_64-nsis'],
 	'.msi': ['windows-x86_64-msi'],
+	'.AppImage': ['linux-x86_64', 'linux-x86_64-appimage'],
+	'.deb': ['linux-x86_64-deb'],
 }
 
 const [root] = process.argv.slice(2)

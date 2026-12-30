@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- The desktop app is available for Linux on x86_64, as a `.deb` package and an AppImage.
+- The desktop app starts on systems without IPv6.
+- The background of the player is blurred more, and more and more toward the lyrics without a visible edge. Lyrics fade out at the top and bottom instead of being cut off.
+- The background keeps up when songs are skipped quickly: it no longer jumps, stays on the cover of a skipped song, or shows the previous cover for a song without one.
 - The equalizer works for streamed songs. It used to change only what plays from the device. It also makes room for what it boosts instead of distorting loud songs, keeps custom bands after a restart, and leaves the audio alone completely when it is off.
 - Phones have a new navigation with search, home, library and settings. Albums, artists and playlists are switched within the library.
 - The system shows the playing song for local and downloaded music in the desktop app, instead of the title of the open page such as "Discover • Adi Music". Every place that names the current song uses the same details, and files without tags are named after the file.

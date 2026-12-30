@@ -48,6 +48,8 @@ export const getFilesFromLegacyDirectory = (): Promise<File[]> => {
 
 	directoryElement.setAttribute('webkitdirectory', '')
 	directoryElement.setAttribute('directory', '')
+	// WebKitGTK does not know directories and would take only one of the files.
+	directoryElement.multiple = true
 
 	const { promise, resolve: resolvePromise, reject } = Promise.withResolvers<File[]>()
 
