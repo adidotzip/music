@@ -1,11 +1,11 @@
 <script lang="ts">
-	import { ButtonGroup, Button as NophButton } from 'noph-ui'
 	import { fade } from 'svelte/transition'
 	import { goto } from '$app/navigation'
 	import { resolve } from '$app/paths'
 	import { page } from '$app/state'
 	import BackButton from '#lib/components/BackButton.svelte'
 	import Button from '#lib/components/Button.svelte'
+	import ConnectedButtons from '#lib/components/ConnectedButtons.svelte'
 	import Header from '#lib/components/Header.svelte'
 	import IconButton from '#lib/components/IconButton.svelte'
 	import Icon from '#lib/components/icon/Icon.svelte'
@@ -21,7 +21,6 @@
 	import Slider from '#lib/components/Slider.svelte'
 	import { initPageQueries } from '#lib/db/query/page-query.svelte.ts'
 	import { getItemLanguage } from '#lib/helpers/utils/text.ts'
-	import { formatArtists } from '#lib/library/format.ts'
 	import { clearPlayHistory } from '#lib/library/play-history-actions.ts'
 	import type { BuiltinEqPresetKey } from '#lib/stores/player/equalizer.svelte.ts'
 	import HistoryList from './HistoryList.svelte'
@@ -34,10 +33,10 @@
 
 	const player = usePlayer()
 	const dialogs = useDialogsStore()
-	const activeTrack = $derived(player.activeTrack)
+	const nowPlaying = $derived(player.nowPlaying)
 
 	$effect(() => {
-		if (!player.activeTrack) {
+		if (!player.hasActiveEntry) {
 			void goto(resolve('/(app)/library/[[slug=libraryEntities]]', { slug: 'tracks' }), {
 				replace: true,
 			})
@@ -49,13 +48,30 @@
 		page.route.id === '/(app)/player' || page.route.id === '/(app)/player/queue',
 	)
 
-	let activePlayerTab = $derived.by(() => {
+	type PlayerTab = 'queue' | 'history' | 'lyrics'
+
+	const activePlayerTab: PlayerTab = $derived.by(() => {
 		if (isLyricsTabOpen) {
 			return 'lyrics'
 		}
 
 		return isSelectedTabQueue ? 'queue' : 'history'
 	})
+
+	const playerTabs: { value: PlayerTab; label: string }[] = [
+		{ value: 'queue', label: m.queue() },
+		{ value: 'history', label: m.playerHistory() },
+		{ value: 'lyrics', label: m.playerLyrics() },
+	]
+
+	const openPlayerTab = (tab: PlayerTab) => {
+		isLyricsTabOpen = tab === 'lyrics'
+		if (tab === 'queue') {
+			void goto(resolve('/(app)/player/queue'), { replace: true })
+		} else if (tab === 'history') {
+			void goto(resolve('/(app)/player/history'), { replace: true })
+		}
+	}
 
 	const { isCompactHorizontal, isCompactVertical, layoutMode } = $derived(
 		getLayoutProps(page.route.id),
@@ -112,11 +128,11 @@
 			/>
 
 			<div class="flex min-h-18 w-full shrink-0 items-center">
-				{#if activeTrack}
-					<div class="grid overflow-hidden" lang={getItemLanguage(activeTrack.language)}>
-						<div class="truncate text-title-lg">{activeTrack.name}</div>
+				{#if nowPlaying}
+					<div class="grid overflow-hidden" lang={getItemLanguage(player.activeTrack?.language)}>
+						<div class="truncate text-title-lg">{nowPlaying.title}</div>
 						<div class="truncate text-body-md text-onSecondaryContainer">
-							{formatArtists(activeTrack.artists)}
+							{[nowPlaying.artist, nowPlaying.album].filter(Boolean).join(' · ')}
 						</div>
 					</div>
 				{/if}
@@ -236,41 +252,13 @@
 			]}
 		>
 			<div class="absolute inset-0 m-auto size-max">
-				<ButtonGroup
-					variant="connected"
-					selection="single"
-					required
-					bind:value={activePlayerTab}
-					aria-label={m.playerViews()}
-					class="player-view-tabs w-auto max-w-[calc(100vw-5rem)] rounded-full p-1 backdrop-blur-2xl"
-				>
-					<NophButton
-						value="queue"
-						size="s"
-						onclick={() => {
-						isLyricsTabOpen = false
-						void goto(resolve('/(app)/player/queue'), { replace: true })
-					}}
-						>{m.queue()}</NophButton
-					>
-					<NophButton
-						value="history"
-						size="s"
-						onclick={() => {
-						isLyricsTabOpen = false
-						void goto(resolve('/(app)/player/history'), { replace: true })
-					}}
-						>{m.playerHistory()}</NophButton
-					>
-					<NophButton
-						value="lyrics"
-						size="s"
-						onclick={() => {
-						isLyricsTabOpen = true
-					}}
-						>{m.playerLyrics()}</NophButton
-					>
-				</ButtonGroup>
+				<ConnectedButtons
+					label={m.playerViews()}
+					items={playerTabs}
+					value={activePlayerTab}
+					onchange={openPlayerTab}
+					class="max-w-[calc(100vw-5rem)]"
+				/>
 			</div>
 
 			{#if !isSelectedTabQueue}
@@ -283,7 +271,8 @@
 			{/if}
 		</Header>
 
-		<div class="flex w-full grow flex-col">
+		<!-- Lyrics scroll on their own and must fit, the lists scroll with this container. -->
+		<div class={['flex w-full grow flex-col', isLyricsTabOpen && 'min-h-0']}>
 			<div
 				class="flex min-h-0 grow p-4 pb-[calc(calc(var(--spacing, 0.25rem) * 4)+var(--safe-area-max-inset-bottom))]"
 			>
@@ -302,7 +291,7 @@
 {/snippet}
 
 <div class="relative isolate flex min-h-dvh w-full flex-col overflow-hidden">
-	<PlayerBackground class="fixed inset-0 z-0" />
+	<PlayerBackground class="fixed inset-0 z-0" {layoutMode} />
 	<div class="relative z-1 flex min-h-dvh w-full flex-1 flex-col">
 		<ListDetailsLayout
 			id="full-player"
@@ -324,34 +313,6 @@
 <style lang="postcss">
 	@reference '../../../app.css';
 
-	:global(.player-view-tabs) {
-		background: color-mix(in srgb, var(--color-surface) 12%, transparent);
-		border: 0;
-		outline: 0;
-		box-shadow: none;
-	}
-
-	:global(.player-view-tabs button),
-	:global(.player-view-tabs [role='radio']) {
-		background: transparent !important;
-		background-color: transparent !important;
-		color: var(--color-onSurfaceVariant) !important;
-		border-color: transparent !important;
-		box-shadow: none !important;
-	}
-
-	:global(.player-view-tabs button[aria-pressed='true']),
-	:global(.player-view-tabs button[data-selected='true']),
-	:global(.player-view-tabs button[data-state='on']),
-	:global(.player-view-tabs [role='radio'][aria-checked='true']) {
-		background: color-mix(in srgb, var(--color-secondaryContainer) 72%, transparent) !important;
-		background-color: color-mix(
-			in srgb,
-			var(--color-secondaryContainer) 72%,
-			transparent
-		) !important;
-		color: var(--color-onSecondaryContainer) !important;
-	}
 	.player-content {
 		padding-top: var(--safe-area-inset-top);
 		padding-bottom: calc(calc(var(--spacing, 0.25rem) * 6) + var(--safe-area-max-inset-bottom));

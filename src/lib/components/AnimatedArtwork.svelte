@@ -91,7 +91,7 @@
 
 <div class={['relative overflow-hidden', className]}>
 	<Artwork {src} {alt} {fallbackIcon} class="size-full">
-		{#if mainStore.animatedArtworkEnabled && !mainStore.isReducedMotion}
+		{#if mainStore.animatedArtworkEnabled && !mainStore.isReducedMotion && !mainStore.isReducedEffects}
 			<video
 				bind:this={video}
 				class={[

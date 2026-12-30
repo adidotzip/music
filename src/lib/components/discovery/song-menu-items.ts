@@ -1,5 +1,5 @@
 import type { DialogsStore } from '#lib/components/global-dialogs/store.svelte.ts'
-import type { MenuItem } from '#lib/components/menu/types.ts'
+import type { MenuActionItem, MenuItem } from '#lib/components/menu/types.ts'
 import { type DiscoverySong, getSongArtists } from '#lib/discovery/song.ts'
 import { openOnlineArtist } from './catalog-navigation.ts'
 import type { SongsController } from './songs-controller.svelte.ts'
@@ -14,6 +14,16 @@ export const addSongToPlaylist = async (
 		dialogs.openDialog('addToPlaylist', [trackId])
 	}
 }
+
+/** Ways of playing a whole list without replacing what is playing. */
+export const getQueueMenuItems = (
+	songs: readonly DiscoverySong[],
+	title: string,
+	store: SongsController,
+): MenuActionItem[] => [
+	{ label: m.playerPlayNext(), action: () => void store.enqueueList(songs, title, 'next') },
+	{ label: m.playerAddToQueue(), action: () => void store.enqueueList(songs, title, 'last') },
+]
 
 export const createSongMenuItems = (
 	song: DiscoverySong,

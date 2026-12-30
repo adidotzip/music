@@ -32,6 +32,8 @@
 				const videoId = params.get('videoId')
 				let player
 				let ready = false
+				let metadata
+				let equalizer = null
 
 				if (!(videoId && VIDEO_ID_PATTERN.test(videoId))) {
 					send({ type: 'error', message: 'Invalid YouTube video ID.' })
@@ -101,14 +103,39 @@
 						send({ type: 'media-action', action: event.data.adiMediaAction })
 						return
 					}
-					if (event.source !== window.parent || !player || !ready) {
+					if (youtube && event.source === youtube && event.data?.adiMetadataRequest) {
+						// The video can start before the player API reports that it is ready.
+						if (metadata) {
+							youtube.postMessage({ adiMetadata: metadata }, '*')
+						}
+						return
+					}
+					if (youtube && event.source === youtube && event.data?.adiEqualizerRequest) {
+						youtube.postMessage({ adiEqualizer: equalizer }, '*')
+						return
+					}
+					if (youtube && event.source === youtube && event.data?.adiEqualizerState) {
+						send({ type: 'equalizer-state', equalizer: event.data.adiEqualizerState })
+						return
+					}
+					if (event.source !== window.parent) {
 						return
 					}
 					const message = event.data || {}
+					if (message.type === 'metadata') {
+						metadata = message.metadata
+						youtube?.postMessage({ adiMetadata: metadata }, '*')
+						return
+					}
+					if (message.type === 'equalizer') {
+						equalizer = message.equalizer ?? null
+						youtube?.postMessage({ adiEqualizer: equalizer }, '*')
+						return
+					}
+					if (!(player && ready)) {
+						return
+					}
 					try {
-						if (message.type === 'metadata') {
-							youtube?.postMessage({ adiMetadata: message.metadata }, '*')
-						}
 						if (message.type === 'play') {
 							player.playVideo()
 						}

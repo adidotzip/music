@@ -38,7 +38,7 @@
 <div
 	role="listitem"
 	class={[
-		'group flex items-center gap-3 rounded-2xl px-3 py-2.5 transition-colors',
+		'song-row group flex items-center gap-3 rounded-2xl px-3 py-2.5 transition-colors',
 		isActive
 			? 'bg-secondaryContainer/70 text-onSecondaryContainer'
 			: 'hover:bg-surfaceContainer',
@@ -111,3 +111,13 @@
 		<SongActions {song} {store} />
 	</div>
 </div>
+
+<style lang="postcss">
+	@reference '../../../app.css';
+
+	/* These lists hold hundreds of songs, the ones out of sight need no layout or paint. */
+	.song-row {
+		content-visibility: auto;
+		contain-intrinsic-block-size: auto --spacing(18);
+	}
+</style>

@@ -1,7 +1,6 @@
 <script lang="ts">
 	import { findLyrics, type Lyrics } from '#lib/discovery/lyrics.ts'
 	import { TranslationNotNeededError, translateLyrics } from '#lib/discovery/translate-lyrics.ts'
-	import { formatArtists } from '#lib/library/format.ts'
 	import { watchCustomCss } from '#lib/platform/custom-css.ts'
 	import { getYouTubeVideoId } from '#lib/stores/player/external-tracks.ts'
 	import { getLocale } from '#i18n/runtime'
@@ -23,6 +22,7 @@
 		'.lyrics-footer .source-info, .version-info { display: none !important; }'
 
 	const player = usePlayer()
+	const mainStore = useMainStore()
 	const track = $derived(player.activeTrack)
 
 	let element = $state<LyricsElement | null>(null)
@@ -36,8 +36,8 @@
 			// The renderer registers the custom element and is only needed here.
 			const [found] = await Promise.all([
 				findLyrics({
-					title: activeTrack.name,
-					artist: formatArtists(activeTrack.artists),
+					title: player.nowPlaying?.title ?? activeTrack.name,
+					artist: player.nowPlaying?.artist ?? '',
 					album: activeTrack.album,
 					durationSeconds: activeTrack.duration,
 					youtubeVideoId: getYouTubeVideoId(activeTrack),
@@ -148,25 +148,24 @@
 			<am-lyrics
 				bind:this={element}
 				class="block size-full overflow-hidden"
+				no-blur={mainStore.isReducedEffects || undefined}
 				ttml={lyrics.ttml}
-				song-title={track.name}
-				song-artist={formatArtists(track.artists)}
+				song-title={player.nowPlaying?.title}
+				song-artist={player.nowPlaying?.artist}
 				song-album={track.album}
 				song-duration={track.duration * 1000}
 				translation-language={getLocale()}
 				highlight-color="var(--color-primary)"
 				font-family="var(--font-sans)"
 				autoscroll
-				interpolate
+				interpolate={!mainStore.isReducedMotion}
 			></am-lyrics>
-			{#if lyrics.source}
-				<div
-					class="pointer-events-none absolute right-3 bottom-2 z-10 text-label-sm text-onSurface/60"
-				>
-					{lyrics.source}
-				</div>
-			{/if}
 		</div>
+		{#if lyrics.source}
+			<p class="shrink-0 truncate pt-2 text-center text-label-md text-onSurface/70">
+				{m.playerLyricsSource({ source: lyrics.source })}
+			</p>
+		{/if}
 	{:else}
 		<div class="grid min-h-0 flex-1 place-items-center text-body-md text-onSecondaryContainer">
 			{m.playerLyricsNotFound()}
@@ -196,6 +195,16 @@
 		--am-lyrics-wide-line-spacing: clamp(18px, 1.6vw, 32px);
 		--am-lyrics-wide-selected-position: 20%;
 		--lyrics-scroll-padding-top: 20%;
+		/* The defaults suit a dark page, on artwork the other lines need more contrast. */
+		--lyplus-text-secondary: --alpha(var(--color-onSurface) / 64%);
+		--lyplus-inactive-text-opacity: 0.64;
+		--am-lyrics-deselected-line-opacity: 1;
+		--lyplus-blur-amount: 2px;
+		--lyplus-blur-amount-near: 1px;
+		--am-lyrics-blur-past: 1px;
+		--am-lyrics-blur-future-1: 0.5px;
+		--am-lyrics-blur-future-2: 1px;
+		--am-lyrics-blur-future-3: 1.5px;
 	}
 
 	@media (max-width: 900px) {

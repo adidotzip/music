@@ -1,6 +1,8 @@
 <script lang="ts">
 	import Button from '#lib/components/Button.svelte'
 	import Icon from '#lib/components/icon/Icon.svelte'
+	import type { MenuActionItem } from '#lib/components/menu/types.ts'
+	import SplitButton from '#lib/components/SplitButton.svelte'
 
 	interface Props {
 		name: string
@@ -14,6 +16,8 @@
 		canPlay: boolean
 		onplay: () => void
 		onshuffle: () => void
+		/** Other ways of playing the artist. */
+		playMenuItems?: readonly MenuActionItem[]
 		actions?: Snippet
 	}
 
@@ -27,6 +31,7 @@
 		canPlay,
 		onplay,
 		onshuffle,
+		playMenuItems,
 		actions,
 	}: Props = $props()
 
@@ -107,10 +112,20 @@
 		<div
 			class="flex flex-wrap items-center justify-center gap-2 @xl:w-full @xl:justify-start @4xl:w-auto"
 		>
-			<Button kind="filled" disabled={!canPlay} onclick={onplay}>
-				<Icon type="play" />
-				{m.play()}
-			</Button>
+			{#if playMenuItems}
+				<SplitButton
+					label={m.play()}
+					icon="play"
+					disabled={!canPlay}
+					onclick={onplay}
+					menuItems={playMenuItems}
+				/>
+			{:else}
+				<Button kind="filled" disabled={!canPlay} onclick={onplay}>
+					<Icon type="play" />
+					{m.play()}
+				</Button>
+			{/if}
 			<Button kind="toned" disabled={!canPlay} onclick={onshuffle}>
 				<Icon type="shuffle" />
 				{m.shuffle()}

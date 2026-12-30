@@ -1,126 +1,102 @@
 import { flushSync } from 'svelte'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { EqualizerStore } from '#lib/stores/player/equalizer.svelte.ts'
 
-vi.mock('#lib/helpers/persist.svelte.ts', () => ({
-	persist: vi.fn(),
-}))
+const cleanups: (() => void)[] = []
 
-// Graph with an uninitialized AudioContext — the filter effect is a no-op.
-const makeGraph = () => ({
-	initialized: false,
-	filters: Array.from({ length: 10 }, () => ({ gain: { value: 0 } })),
-	context: { currentTime: 0 },
-})
+const createStore = (): EqualizerStore => {
+	let store!: EqualizerStore
+	cleanups.push(
+		$effect.root(() => {
+			store = new EqualizerStore()
+		}),
+	)
+	flushSync()
 
-// Graph with an initialized AudioContext — the filter effect runs and calls setTargetAtTime.
-const makeInitializedGraph = () => ({
-	initialized: true,
-	filters: Array.from({ length: 10 }, () => ({
-		gain: { value: 0, setTargetAtTime: vi.fn() },
-	})),
-	context: { currentTime: 0 },
-})
-
-let store!: EqualizerStore
-let cleanup: () => void
+	return store
+}
 
 beforeEach(() => {
-	cleanup = $effect.root(() => {
-		store = new EqualizerStore(makeGraph() as never)
-	})
+	localStorage.clear()
 })
 
 afterEach(() => {
-	cleanup()
-	vi.clearAllMocks()
+	for (const cleanup of cleanups.splice(0)) {
+		cleanup()
+	}
+	localStorage.clear()
 })
 
 describe('EqualizerStore', () => {
-	describe('setBand', () => {
-		it('updates the target band value', () => {
-			store.setBand(3, 6)
-			expect(store.bands[3]).toBe(6)
-		})
+	it('changes a single band and leaves the preset', () => {
+		const store = createStore()
+		store.applyPreset('rock')
+		store.setBand(3, 6)
 
-		it('clears selectedPreset', () => {
-			store.applyPreset('rock')
-			store.setBand(0, 9)
-			expect(store.selectedPreset).toBeNull()
-		})
+		expect(store.bands[3]).toBe(6)
+		expect(store.bands[0]).toBe(4)
+		expect(store.selectedPreset).toBeNull()
 	})
 
-	describe('applyPreset', () => {
-		it('sets bands to the preset gains', () => {
-			store.applyPreset('trebleBoost')
-			expect(store.bands).toEqual([0, 0, 0, 0, 0, 0, 2, 4, 5, 6])
-		})
+	it('does not change the preset itself', () => {
+		const store = createStore()
+		store.applyPreset('rock')
+		store.setBand(0, 12)
+		store.applyPreset('rock')
 
-		it('sets selectedPreset to the preset name', () => {
-			store.applyPreset('rock')
-			expect(store.selectedPreset).toBe('rock')
-		})
+		expect(store.bands[0]).toBe(4)
 	})
 
-	describe('reset', () => {
-		it('applies the flat preset with all zeros', () => {
-			store.applyPreset('rock')
-			store.reset()
-			expect(store.bands).toEqual([0, 0, 0, 0, 0, 0, 0, 0, 0, 0])
-			expect(store.selectedPreset).toBe('flat')
-		})
+	it('limits the gain', () => {
+		const store = createStore()
+		store.setBand(0, 100)
+
+		expect(store.bands[0]).toBe(12)
 	})
 
-	describe('filter sync (graph initialized)', () => {
-		it('sets all filter gains to 0 when disabled', () => {
-			const graph = makeInitializedGraph()
-			const innerCleanup = $effect.root(() => {
-				new EqualizerStore(graph as never)
-			})
-			flushSync()
+	it('applies presets and resets them', () => {
+		const store = createStore()
+		store.applyPreset('trebleBoost')
+		expect(store.bands).toEqual([0, 0, 0, 0, 0, 0, 2, 4, 5, 6])
+		expect(store.selectedPreset).toBe('trebleBoost')
 
-			for (const filter of graph.filters) {
-				expect(filter.gain.setTargetAtTime).toHaveBeenCalledWith(0, 0, 0.015)
-			}
-
-			innerCleanup()
-		})
-
-		it('applies band gains to filters when enabled', () => {
-			const graph = makeInitializedGraph()
-			const innerCleanup = $effect.root(() => {
-				const eq = new EqualizerStore(graph as never)
-				eq.enabled = true
-				eq.applyPreset('bassBoost')
-			})
-			flushSync()
-
-			// bassBoost: [6, 5, 4, 2, 0, 0, 0, 0, 0, 0]
-			expect(graph.filters[0]?.gain.setTargetAtTime).toHaveBeenLastCalledWith(6, 0, 0.015)
-			expect(graph.filters[1]?.gain.setTargetAtTime).toHaveBeenLastCalledWith(5, 0, 0.015)
-			expect(graph.filters[4]?.gain.setTargetAtTime).toHaveBeenLastCalledWith(0, 0, 0.015)
-
-			innerCleanup()
-		})
-
-		it('resets all filter gains to 0 when disabled after being enabled', () => {
-			const graph = makeInitializedGraph()
-			let eqStore!: EqualizerStore
-			const innerCleanup = $effect.root(() => {
-				eqStore = new EqualizerStore(graph as never)
-				eqStore.enabled = true
-				eqStore.applyPreset('bassBoost')
-			})
-			flushSync()
-
-			eqStore.enabled = false
-			flushSync()
-
-			for (const filter of graph.filters) {
-				expect(filter.gain.setTargetAtTime).toHaveBeenLastCalledWith(0, 0, 0.015)
-			}
-
-			innerCleanup()
-		})
+		store.reset()
+		expect(store.bands).toEqual([0, 0, 0, 0, 0, 0, 0, 0, 0, 0])
+		expect(store.selectedPreset).toBe('flat')
 	})
+
+	it('has settings only while there is something to process', () => {
+		const store = createStore()
+		store.applyPreset('bassBoost')
+		expect(store.settings).toBeNull()
+
+		store.enabled = true
+		expect(store.settings?.bands[0]).toMatchObject({ frequency: 32, gain: 6 })
+
+		store.reset()
+		expect(store.settings).toBeNull()
+	})
+
+	it('remembers custom bands after a restart', () => {
+		const store = createStore()
+		store.enabled = true
+		store.setBand(2, 7)
+		flushSync()
+		store.setBand(5, -4)
+		flushSync()
+
+		const restarted = createStore()
+		expect(restarted.enabled).toBe(true)
+		expect(restarted.bands).toEqual([0, 0, 7, 0, 0, -4, 0, 0, 0, 0])
+		expect(restarted.selectedPreset).toBeNull()
+	})
+
+	it.each([[[1, 2, 3]], [Array.from({ length: 10 }, () => 99)]])(
+		'starts over when the stored bands are not usable',
+		(bands) => {
+			localStorage.setItem('snaeplayer-equalizer.bands', JSON.stringify(bands))
+
+			expect(createStore().bands).toEqual([0, 0, 0, 0, 0, 0, 0, 0, 0, 0])
+		},
+	)
 })

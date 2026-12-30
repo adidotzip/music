@@ -74,6 +74,7 @@ The history never leaves the device. YouTube Music sees which artists and songs 
 ## Online playback and downloads
 
 - Songs stream through YouTube's embedded player.
+- That player runs in a frame of another origin, whose audio the app cannot reach. On Windows `youtube-equalizer.js` therefore applies the equalizer from within the frame. WebKit does not support this for the media YouTube uses, so on macOS the app fetches the audio of the song (`stream_track_bytes`) once the equalizer is on, and continues with it in its own audio graph. Nothing is saved. If YouTube refuses the audio, the song keeps streaming without the equalizer and the app says so.
 - Downloads use yt-dlp when it is installed, and otherwise an audio URL that InnerTube exposes directly. An installed ffmpeg adds tags and artwork to both. yt-dlp also needs a JavaScript runtime: Deno, Node.js 20 or newer, or Bun. Cipher-only and SABR streams are not bypassed; such a track shows an error.
 - YouTube regularly stops serving audio to individual clients, which shows as HTTP 403. yt-dlp follows these changes faster than the app, so keep it up to date. The clients used without it are listed in `STREAM_CLIENTS` in `innertube/mod.rs`.
 - YouTube sometimes asks a connection to prove that it is not a bot. Downloads then fail until YouTube lifts the block; the app does not circumvent it. Search, song details and lyrics keep working.

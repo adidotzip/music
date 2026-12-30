@@ -8,13 +8,20 @@ import {
 	supportsBufferEngine,
 } from './engine-buffer.svelte.ts'
 import { createHTMLAudioEngine, type HTMLAudioEngine } from './engine-html.svelte.ts'
-import { createYouTubeAudioEngine, type YouTubeAudioEngine } from './engine-youtube.svelte.ts'
+import { createYouTubeAudioEngine, YouTubeAudioEngine } from './engine-youtube.svelte.ts'
+import type { EqualizerSettings } from './equalizer-chain.ts'
 
 type AudioEngine = AudioBufferEngine | HTMLAudioEngine | YouTubeAudioEngine
 
 type TrackLoaderResult =
 	| { status: 'loaded'; file: File; codec: string; duration: number }
-	| { status: 'youtube'; videoId: string; duration: number }
+	| {
+			status: 'youtube'
+			videoId: string
+			duration: number
+			/** Fetches the audio itself, for when the equalizer cannot be applied to the stream. */
+			loadAudio: () => Promise<Blob>
+	  }
 	| { status: FileLoadFailReason }
 
 type TrackLoadReason = 'load' | 'preload'
@@ -22,7 +29,7 @@ type TrackLoadReason = 'load' | 'preload'
 export type TrackLoader = (trackId: number, reason: TrackLoadReason) => Promise<TrackLoaderResult>
 
 type EngineLoadResult =
-	| { status: 'loaded'; engine: AudioEngine }
+	| { status: 'loaded'; engine: AudioEngine; loadAudio?: () => Promise<Blob> }
 	| { status: 'aborted' }
 	| { status: 'failed'; reason: FileLoadFailReason }
 
@@ -39,6 +46,7 @@ interface EngineStateReady {
 	trackId: number
 	engine: AudioEngine
 	controller: AbortController
+	loadAudio?: () => Promise<Blob>
 }
 interface EngineStateFailed {
 	status: 'failed'
@@ -61,11 +69,12 @@ const createStateTransition = (trackId: number) => {
 
 	return {
 		loading: (): EngineStateLoading => ({ status: 'loading', trackId, controller }),
-		ready: (engine: AudioEngine): EngineStateReady => ({
+		ready: (engine: AudioEngine, loadAudio?: () => Promise<Blob>): EngineStateReady => ({
 			status: 'ready',
 			trackId,
 			engine,
 			controller,
+			loadAudio,
 		}),
 		failed: (reason: EngineStateFailed['reason']): EngineStateFailed => failed(trackId, reason),
 	}
@@ -75,6 +84,8 @@ interface AudioPlayerOptions {
 	trackLoader: TrackLoader
 	onTrackEnded: () => void
 	onError: (reason: FileLoadFailReason) => void
+	/** The current song goes on without the equalizer. */
+	onEqualizerUnavailable: () => void
 	isGaplessEnabled: () => boolean
 }
 
@@ -91,6 +102,17 @@ interface SwitchAndPlayOptions {
 	fromBeginning?: boolean
 }
 
+/** Which part of the web view produces the sound, and with it a system media card. */
+export type PlaybackOutput = 'element' | 'graph' | 'stream'
+
+const getOutput = (engine: AudioEngine): PlaybackOutput => {
+	if (engine instanceof YouTubeAudioEngine) {
+		return 'stream'
+	}
+
+	return engine instanceof AudioBufferEngine ? 'graph' : 'element'
+}
+
 /** @public */
 export class PlaybackController {
 	readonly #graph: AudioGraph
@@ -102,6 +124,9 @@ export class PlaybackController {
 	#volume = 100
 	#playbackRate = 1
 	#preservePitch = true
+	#equalizer: EqualizerSettings | null = null
+	/** The stream whose audio is being fetched, so that it is not fetched twice. */
+	#replacing: EngineStateReady | null = null
 
 	playing = $state(false)
 	duration = $state(0)
@@ -119,6 +144,10 @@ export class PlaybackController {
 
 		return false
 	})
+	/** Undefined until something has loaded. */
+	readonly output: PlaybackOutput | undefined = $derived(
+		this.#current.status === 'ready' ? getOutput(this.#current.engine) : undefined,
+	)
 	currentTime = $derived(this.#current.status === 'ready' ? this.#current.engine.currentTime : 0)
 
 	constructor(graph: AudioGraph, options: AudioPlayerOptions) {
@@ -180,7 +209,7 @@ export class PlaybackController {
 			return
 		}
 
-		this.#promoteToCurrent(transition.ready(result.engine))
+		this.#promoteToCurrent(transition.ready(result.engine, result.loadAudio))
 	}
 
 	/**
@@ -294,7 +323,7 @@ export class PlaybackController {
 					result.duration,
 				)
 				signal.throwIfAborted()
-				return { status: 'loaded', engine }
+				return { status: 'loaded', engine, loadAudio: result.loadAudio }
 			}
 
 			const engineOptions: AudioEngineOptions = {
@@ -342,6 +371,69 @@ export class PlaybackController {
 		}
 	}
 
+	/** The audio graph has its own equalizer, this one is for engines that play outside of it. */
+	setEqualizer(settings: EqualizerSettings | null): void {
+		this.#equalizer = settings
+		if (this.#current.status === 'ready') {
+			this.#applyEqualizer(this.#current.engine)
+		}
+	}
+
+	#applyEqualizer(engine: AudioEngine): void {
+		if ('setEqualizer' in engine) {
+			engine.setEqualizer(this.#equalizer)
+		}
+	}
+
+	/** Goes on with the same song in the audio graph, where the equalizer always works. */
+	async #replaceStream(stream: EngineStateReady): Promise<void> {
+		const { engine: streamEngine, loadAudio, trackId } = stream
+		if (this.#replacing === stream || !(streamEngine instanceof YouTubeAudioEngine)) {
+			return
+		}
+
+		this.#replacing = stream
+		const transition = createStateTransition(trackId)
+		const { controller } = transition.loading()
+		const cancel = () => controller.abort()
+		stream.controller.signal.addEventListener('abort', cancel, { signal: controller.signal })
+		try {
+			invariant(loadAudio, 'A stream should know how to fetch its audio')
+			const blob = await loadAudio()
+			controller.signal.throwIfAborted()
+			const engine = await createHTMLAudioEngine({
+				audioGraph: this.#graph,
+				blob,
+				signal: controller.signal,
+				playbackRate: this.#playbackRate,
+				preservePitch: this.#preservePitch,
+				duration: streamEngine.duration,
+			})
+			controller.signal.throwIfAborted()
+			// It was turned off in the meantime, then the stream is as good.
+			if (!this.#equalizer) {
+				cancel()
+
+				return
+			}
+
+			stream.controller.signal.removeEventListener('abort', cancel)
+			engine.seek(streamEngine.position)
+			this.#promoteToCurrent(transition.ready(engine))
+			stream.controller.abort()
+		} catch (error) {
+			if (!stream.controller.signal.aborted) {
+				cancel()
+				console.warn('The equalizer cannot be applied to this stream', error)
+				this.#options.onEqualizerUnavailable()
+			}
+		} finally {
+			if (this.#replacing === stream) {
+				this.#replacing = null
+			}
+		}
+	}
+
 	setPlaybackRate(rate: number, preservePitch: boolean): void {
 		this.#playbackRate = rate
 		this.#preservePitch = preservePitch
@@ -364,6 +456,14 @@ export class PlaybackController {
 		this.#current = readyState
 		this.duration = engine.duration
 		this.#applyVolume(readyState)
+		if (engine instanceof YouTubeAudioEngine) {
+			engine.onEqualizerUnavailable = () => {
+				if (this.#current === readyState) {
+					void this.#replaceStream(readyState)
+				}
+			}
+		}
+		this.#applyEqualizer(engine)
 
 		if (this.playing) {
 			void engine.play().catch(() => {

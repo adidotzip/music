@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { onMount } from 'svelte'
 	import Button from '#lib/components/Button.svelte'
+	import ConnectedButtons from '#lib/components/ConnectedButtons.svelte'
 	import ArtistResult from '#lib/components/discovery/ArtistResult.svelte'
 	import SongList from '#lib/components/discovery/SongList.svelte'
 	import SongsPlaceholder from '#lib/components/discovery/SongsPlaceholder.svelte'
@@ -43,11 +44,11 @@
 	const shownEntities = $derived(
 		queriedArtist ? store.entities.filter(({ id }) => id !== queriedArtist.id) : store.entities,
 	)
-	const searchKinds: { kind: DiscoverySearchKind; label: () => string }[] = [
-		{ kind: 'songs', label: m.discoverySearchSongs },
-		{ kind: 'artists', label: m.discoverySearchArtists },
-		{ kind: 'albums', label: m.discoverySearchAlbums },
-		{ kind: 'playlists', label: m.discoverySearchPlaylists },
+	const searchKinds: { value: DiscoverySearchKind; label: string }[] = [
+		{ value: 'songs', label: m.discoverySearchSongs() },
+		{ value: 'artists', label: m.discoverySearchArtists() },
+		{ value: 'albums', label: m.discoverySearchAlbums() },
+		{ value: 'playlists', label: m.discoverySearchPlaylists() },
 	]
 	const heading = $derived.by(() => {
 		if (!isDiscoverTab) {
@@ -69,7 +70,7 @@
 	<meta name="description" content={m.discoveryPageDescription()}>
 </svelte:head>
 
-<LibraryNavigation variant="rail" activeSlug="discovery" layoutMode="list" isWideLayout={false} />
+<LibraryNavigation activeSlug="discovery" layoutMode="list" isWideLayout={false} />
 
 <main
 	class={[
@@ -117,23 +118,13 @@
 
 		<ViewSwitcher {store} />
 		{#if store.query && isDiscoverTab}
-			<div class="flex flex-wrap gap-2" role="group" aria-label={m.discoveryViews()}>
-				{#each searchKinds as { kind, label } (kind)}
-					<button
-						type="button"
-						aria-pressed={store.searchKind === kind}
-						class={[
-							'interactable rounded-full px-4 py-2 text-label-lg font-medium transition-colors',
-							store.searchKind === kind
-								? 'bg-primaryContainer text-onPrimaryContainer'
-								: 'bg-surfaceContainerLow text-onSurfaceVariant hover:bg-surfaceContainerHigh',
-						]}
-						onclick={() => store.selectSearchKind(kind)}
-					>
-						{label()}
-					</button>
-				{/each}
-			</div>
+			<ConnectedButtons
+				label={m.discoveryViews()}
+				items={searchKinds}
+				value={store.searchKind}
+				onchange={store.selectSearchKind}
+				class="w-full max-w-md"
+			/>
 		{/if}
 	</header>
 

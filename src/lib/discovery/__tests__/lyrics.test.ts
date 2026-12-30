@@ -1,6 +1,12 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { getInnerTubeLyrics } from '#lib/discovery/innertube.ts'
-import { findLyrics, getLyricsSource, lrcToTtml, plainLyricsToTtml } from '#lib/discovery/lyrics.ts'
+import {
+	clearLyricsCache,
+	findLyrics,
+	getLyricsSource,
+	lrcToTtml,
+	plainLyricsToTtml,
+} from '#lib/discovery/lyrics.ts'
 import { isDesktopApp } from '#lib/platform/desktop.ts'
 
 vi.mock('#lib/discovery/innertube.ts', () => ({ getInnerTubeLyrics: vi.fn() }))
@@ -53,12 +59,37 @@ describe('lyrics source', () => {
 				lyrics: { provider: 'local' },
 				sources: ['lrc-red'],
 			}),
-		).toBe('LRC Red')
+		).toBe('LRC.red')
+	})
+
+	it.each([
+		['musixmatch', 'Musixmatch'],
+		['Genius', 'Genius'],
+		['LRC_Red', 'LRC.red'],
+		['community', 'Community Lyrics'],
+		['YouTube Music', 'YouTube Music'],
+		['Some New Provider', 'Some New Provider'],
+	])('names the provider %s', (provider, name) => {
+		expect(getLyricsSource({ lyrics: { provider } })).toBe(name)
+	})
+
+	it('claims no source when it is not known which provider was chosen', () => {
+		const lyrics = { provider: 'cache' }
+		const genius = { provider: 'genius', ok: true }
+
+		expect(getLyricsSource({ lyrics, providerStatuses: [genius] })).toBe('Genius')
+		expect(
+			getLyricsSource({
+				lyrics,
+				providerStatuses: [genius, { provider: 'lrclib', ok: true }],
+			}),
+		).toBeUndefined()
 	})
 })
 
 describe('findLyrics', () => {
 	afterEach(() => {
+		clearLyricsCache()
 		vi.unstubAllGlobals()
 		vi.restoreAllMocks()
 		vi.resetAllMocks()
@@ -88,6 +119,28 @@ describe('findLyrics', () => {
 
 		expect(lyrics?.source).toBe('YouTube Music')
 		expect(lyrics?.ttml).toContain('Hello')
+	})
+
+	it('asks once for the same song', async () => {
+		const fetchMock = mockApi(Response.json({ lyrics: { ttml: '<tt/>' } }))
+
+		const [first, second] = await Promise.all([findLyrics(query), findLyrics({ ...query })])
+
+		expect(first).toBe(second)
+		expect(fetchMock).toHaveBeenCalledTimes(1)
+	})
+
+	it('asks again for a different song, and when nothing was found', async () => {
+		vi.stubGlobal(
+			'fetch',
+			vi.fn(async () => Response.json({ found: false })),
+		)
+
+		await findLyrics(query)
+		await findLyrics(query)
+		await findLyrics({ ...query, title: 'Other' })
+
+		expect(fetch).toHaveBeenCalledTimes(3)
 	})
 
 	it('finds nothing in a browser when the API has no match', async () => {

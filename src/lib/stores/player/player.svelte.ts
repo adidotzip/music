@@ -1,9 +1,15 @@
 import { AudioGraph } from '#lib/audio/audio-graph.svelte.ts'
-import { PlaybackController, type TrackLoader } from '#lib/audio/playback-controller.svelte.ts'
+import { canEqualizeStreams } from '#lib/audio/engine-youtube.svelte.ts'
+import {
+	PlaybackController,
+	type PlaybackOutput,
+	type TrackLoader,
+} from '#lib/audio/playback-controller.svelte.ts'
 import type { PlayHistorySnapshot } from '#lib/db/entities.ts'
 import { onDatabaseChange } from '#lib/db/events.ts'
 import { getDiscoveryTrackStates } from '#lib/discovery/save-track.ts'
 import { type DiscoverySong, songFromTrack } from '#lib/discovery/song.ts'
+import { getStreamAudio } from '#lib/discovery/stream-audio.ts'
 import { persist } from '#lib/helpers/persist.svelte.ts'
 import { clamp } from '#lib/helpers/utils/clamp.ts'
 import { debounce } from '#lib/helpers/utils/debounce.ts'
@@ -15,7 +21,7 @@ import {
 import { hasStoredAudio } from '#lib/library/discovery-tracks.ts'
 import { type FileLoadFailReason, resolveTrackFile } from '#lib/library/file-resolver.ts'
 import { formatArtists } from '#lib/library/format.ts'
-import { getLibraryValue, type TrackData } from '#lib/library/get/value.ts'
+import { getLibraryValue, preloadLibraryValue, type TrackData } from '#lib/library/get/value.ts'
 import { createTrackQuery } from '#lib/library/get/value-queries.ts'
 import { isDesktopApp } from '#lib/platform/desktop.ts'
 import { isMobile, isSafari } from '#lib/platform/ua.ts'
@@ -28,6 +34,7 @@ import {
 	isExternalTrackId,
 } from './external-tracks.ts'
 import { MediaSessionController } from './media-session.svelte.ts'
+import { getNowPlaying, type NowPlaying } from './now-playing.ts'
 import { PlayHistoryTracker } from './play-history-tracker.ts'
 import { type QueueEntry, type QueueOrigin, QueueStore, type QueueView } from './queue.svelte.ts'
 import { RadioController } from './radio.ts'
@@ -48,9 +55,13 @@ interface TrackEndPlan {
 	nextTrackId: number | null
 }
 
+type DiscoveryTrackStates = Awaited<ReturnType<typeof getDiscoveryTrackStates>>
+
 // How many seconds before track end to begin pre-buffering the next track.
 const PRE_BUFFER_THRESHOLD_SECONDS = 10
 const MAX_FAILED_STREAMS = 3
+// Past this point "previous" restarts the current track.
+const RESTART_THRESHOLD_SECONDS = 3
 
 export const PLAYER_PLAYBACK_RATE_MIN = 0.5
 export const PLAYER_PLAYBACK_RATE_MAX = 2
@@ -78,7 +89,7 @@ export class PlayerStore {
 	readonly queue: QueueView = this.#queue
 	readonly #history = new PlayHistoryTracker()
 	readonly #ms = new MediaSessionController(this)
-	readonly equalizer = new EqualizerStore(this.#graph)
+	readonly equalizer = new EqualizerStore()
 
 	/** Mobile iOS does not allow changing volume */
 	readonly canChangeVolume = !(isMobile() && isSafari())
@@ -97,6 +108,7 @@ export class PlayerStore {
 	#listRequest = 0
 	/** Songs in a row that failed to stream. */
 	#failedStreams = 0
+	#prefetchedTrackId: number | null = null
 
 	lastTrackId = $state<number | null>(null)
 
@@ -120,6 +132,13 @@ export class PlayerStore {
 	get loading() {
 		return this.#controller.loading
 	}
+	get output(): PlaybackOutput | undefined {
+		return this.#controller.output
+	}
+	/** Derived, so that a time tick does not wake up everything that only needs the answer. */
+	readonly #isPastRestartThreshold = $derived.by(
+		() => this.currentTime > RESTART_THRESHOLD_SECONDS,
+	)
 	get canTogglePlay(): boolean {
 		return this.playing || this.#queue.current !== null || this.#queue.peekNext(false) !== null
 	}
@@ -131,7 +150,7 @@ export class PlayerStore {
 			return true
 		}
 
-		return this.#queue.current !== null && this.currentTime > 3
+		return this.#queue.current !== null && this.#isPastRestartThreshold
 	}
 
 	/**
@@ -193,12 +212,32 @@ export class PlayerStore {
 	readonly #artwork = createManagedArtwork(() =>
 		getTrackManagedArtworkSource(this.activeTrack, 'full'),
 	)
-	readonly artworkSrc = $derived(
-		this.#activeExternalTrack
-			? this.#activeExternalTrack.artworkUrl
-			: // Imported songs have no stored cover until they are downloaded.
-				(this.#artwork() ?? this.activeTrack?.artworkUrl),
+	readonly artworkSrc = $derived.by(() => {
+		if (this.#activeExternalTrack) {
+			return this.#activeExternalTrack.artworkUrl
+		}
+
+		const stored = this.#artwork()
+		// The remote cover would only flash until the stored one is read, or fail offline.
+		if (stored !== undefined || !this.#artwork.isCurrent()) {
+			return stored
+		}
+
+		// Imported songs have no stored cover until they are downloaded.
+		return this.activeTrack?.artworkUrl
+	})
+	/** False while `artworkSrc` can still be the cover of the previous track. */
+	readonly isArtworkCurrent = $derived(
+		this.#activeExternalTrack !== undefined || this.#artwork.isCurrent(),
 	)
+	readonly nowPlaying: NowPlaying | undefined = $derived(
+		this.activeTrack && getNowPlaying(this.activeTrack),
+	)
+	/**
+	 * Whether a track is selected. Its data is read from the database, so `activeTrack` can
+	 * follow a moment later, which must not be mistaken for an empty player.
+	 */
+	readonly hasActiveEntry = $derived(this.#queue.current !== null)
 
 	get volume() {
 		return this.canChangeVolume ? this.#volume : 100
@@ -227,7 +266,9 @@ export class PlayerStore {
 		this.#removeOfflineListener = this.#pauseStreamsWhenOffline()
 
 		this.#setupPreloadEffect()
+		this.#setupUpNextEffect()
 		this.#setupVolumeEffect()
+		this.#setupEqualizerEffect()
 		this.#setupPlaybackRateEffect()
 		this.#setupPlayHistoryUpdateEffect()
 		this.#discordPresence = new DiscordPresenceController(this)
@@ -300,7 +341,12 @@ export class PlayerStore {
 				// the embedded YouTube player is.
 				// Streaming is a feature of the desktop app, the website plays local files only.
 				return isDesktopApp() && navigator.onLine
-					? { status: 'youtube', videoId, duration: track.duration }
+					? {
+							status: 'youtube',
+							videoId,
+							duration: track.duration,
+							loadAudio: () => getStreamAudio(videoId),
+						}
 					: { status: 'error' }
 			}
 
@@ -322,6 +368,7 @@ export class PlayerStore {
 			trackLoader,
 			onTrackEnded: this.#handleTrackEnded,
 			onError: this.#handleError,
+			onEqualizerUnavailable: this.#handleEqualizerUnavailable,
 			isGaplessEnabled: () => this.gaplessPlaybackEnabled,
 		})
 	}
@@ -342,6 +389,21 @@ export class PlayerStore {
 				this.#controller.setVolume(muted ? 0 : volume * 100)
 			})
 		})
+	}
+
+	#setupEqualizerEffect(): void {
+		$effect(() => {
+			const { settings } = this.equalizer
+
+			untrack(() => {
+				this.#graph.setEqualizer(settings)
+				this.#controller.setEqualizer(settings)
+			})
+		})
+	}
+
+	#handleEqualizerUnavailable = (): void => {
+		snackbar({ id: 'equalizer-unavailable', message: m.equalizerUnavailable() })
 	}
 
 	#setupPlaybackRateEffect(): void {
@@ -377,8 +439,39 @@ export class PlayerStore {
 					this.#controller.abortNext()
 				} else {
 					void this.#controller.preloadNext(upNext)
+					void this.#prefetchStreamAudio(upNext)
 				}
 			})
+		})
+	}
+
+	/** Without it, the equalizer would set in only once the audio of the next song arrived. */
+	async #prefetchStreamAudio(trackId: number): Promise<void> {
+		const isNeeded = this.equalizer.settings !== null && !canEqualizeStreams()
+		if (!isNeeded || this.#prefetchedTrackId === trackId) {
+			return
+		}
+
+		this.#prefetchedTrackId = trackId
+		try {
+			const track =
+				this.#externalTracks.get(trackId) ?? (await getLibraryValue('tracks', trackId))
+			const videoId = track && getYouTubeVideoId(track)
+			if (videoId && !hasStoredAudio(track) && isDesktopApp() && navigator.onLine) {
+				await getStreamAudio(videoId)
+			}
+		} catch (error) {
+			console.warn('Failed to fetch the next song for the equalizer', error)
+		}
+	}
+
+	/** Reads the next track early, so that its details appear together with its audio. */
+	#setupUpNextEffect(): void {
+		$effect(() => {
+			const upNext = this.#trackEndPlan.nextTrackId
+			if (upNext !== null && !isExternalTrackId(upNext)) {
+				untrack(() => void preloadLibraryValue('tracks', upNext))
+			}
 		})
 	}
 
@@ -479,8 +572,7 @@ export class PlayerStore {
 	}
 
 	playPrev = (): void => {
-		// Past the restart threshold "previous" means restarting the current track.
-		if (this.currentTime > 3) {
+		if (this.#isPastRestartThreshold) {
 			this.#beginEntryPlayback(this.#queue.current)
 
 			return
@@ -545,32 +637,68 @@ export class PlayerStore {
 			return true
 		}
 
-		const isOnline = navigator.onLine
-		const getStoredId = ({ videoId }: DiscoverySong): number | undefined => {
-			const state = states.get(videoId)
-
-			return state?.isDownloaded ? state.trackId : undefined
-		}
 		const startSong = start === 'shuffle' ? undefined : songs[start]
-		const playable = songs.filter(
-			(song) =>
-				getStoredId(song) !== undefined ||
-				(isOnline && (!song.isUnavailable || song === startSong)),
-		)
+		const playable = this.#getPlayableSongs(songs, states, startSong)
 		const startIndex = startSong ? playable.indexOf(startSong) : -1
 		if (playable.length === 0 || (startSong && startIndex < 0)) {
 			return false
 		}
 
-		const streamedIds = this.#externalTracks
-			.register(playable.filter((song) => getStoredId(song) === undefined))
-			.values()
-		const ids = playable.map((song) => getStoredId(song) ?? streamedIds.next().value)
 		this.playFrom(
 			startSong ? startIndex : 'shuffle',
-			ids.filter((id) => id !== undefined),
+			this.#getPlaybackIds(playable, states),
 			origin,
 		)
+
+		return true
+	}
+
+	/** Songs that are downloaded or can be streamed. Unavailable ones are only tried on demand. */
+	#getPlayableSongs(
+		songs: readonly DiscoverySong[],
+		states: DiscoveryTrackStates,
+		startSong?: DiscoverySong,
+	): DiscoverySong[] {
+		const isOnline = navigator.onLine
+
+		return songs.filter(
+			(song) =>
+				states.get(song.videoId)?.isDownloaded ||
+				(isOnline && (!song.isUnavailable || song === startSong)),
+		)
+	}
+
+	#getPlaybackIds(songs: readonly DiscoverySong[], states: DiscoveryTrackStates): number[] {
+		const getStoredId = ({ videoId }: DiscoverySong): number | undefined => {
+			const state = states.get(videoId)
+
+			return state?.isDownloaded ? state.trackId : undefined
+		}
+		const streamedIds = this.#externalTracks
+			.register(songs.filter((song) => getStoredId(song) === undefined))
+			.values()
+
+		return songs
+			.map((song) => getStoredId(song) ?? streamedIds.next().value)
+			.filter((id) => id !== undefined)
+	}
+
+	/** Like `playDiscoverySongs`, but keeps what is playing. */
+	queueDiscoverySongs = async (
+		songs: readonly DiscoverySong[],
+		position: 'next' | 'last',
+	): Promise<boolean> => {
+		if (!isDesktopApp()) {
+			return false
+		}
+
+		const states = await getDiscoveryTrackStates(songs.map((song) => song.videoId))
+		const playable = this.#getPlayableSongs(songs, states)
+		if (playable.length === 0) {
+			return false
+		}
+
+		this.#queue.enqueue(this.#getPlaybackIds(playable, states), position)
 
 		return true
 	}

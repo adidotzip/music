@@ -6,6 +6,7 @@
 	import AlbumsListContainer from '#lib/components/AlbumsListContainer.svelte'
 	import ArtistListContainer from '#lib/components/ArtistListContainer.svelte'
 	import Button from '#lib/components/Button.svelte'
+	import ConnectedButtons from '#lib/components/ConnectedButtons.svelte'
 	import Icon from '#lib/components/icon/Icon.svelte'
 	import LibraryNavigation from '#lib/components/LibraryNavigation.svelte'
 	import ListDetailsLayout from '#lib/components/ListDetailsLayout.svelte'
@@ -32,6 +33,12 @@
 	const itemsIds = $derived(data.itemsIdsQuery.value)
 	const slug = $derived(data.slug)
 	const isHandHeldDevice = isMobile()
+	/** The mobile navigation has one destination for all of them. */
+	const collections = [
+		{ value: 'albums', label: m.albums() },
+		{ value: 'artists', label: m.artists() },
+		{ value: 'playlists', label: m.playlists() },
+	] as const
 	const canImportYouTubePlaylist = isDesktopApp()
 
 	// Only read on the tracks slug, where `itemsIds` are track ids.
@@ -53,7 +60,7 @@
 	})
 </script>
 
-<LibraryNavigation variant="rail" activeSlug={slug} {layoutMode} {isWideLayout} />
+<LibraryNavigation activeSlug={slug} {layoutMode} {isWideLayout} />
 
 <ListDetailsLayout mode={layoutMode} class="mx-auto w-full max-w-(--app-max-content-width) grow">
 	{#snippet list(mode)}
@@ -62,6 +69,19 @@
 		>
 			<div class={[mode === 'both' && 'w-100', 'flex grow flex-col px-4']}>
 				<Search name={data.pluralTitle()} sortOptions={data.sortOptions} store={data.store} />
+
+				{#if isHandHeldDevice && slug !== 'tracks'}
+					<ConnectedButtons
+						label={m.library()}
+						items={collections}
+						value={slug}
+						onchange={(collection) =>
+							void goto(
+								resolve('/(app)/library/[[slug=libraryEntities]]', { slug: collection }),
+							)}
+						class="mb-4 sm:hidden"
+					/>
+				{/if}
 
 				{#if slug === 'playlists'}
 					<div class="mb-4 flex flex-wrap items-center justify-end gap-2">

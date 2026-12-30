@@ -1,11 +1,12 @@
 <script lang="ts">
+	import ConnectedButtons from '#lib/components/ConnectedButtons.svelte'
 	import ArtistHero from '#lib/components/discovery/ArtistHero.svelte'
 	import ArtistSections from '#lib/components/discovery/ArtistSections.svelte'
 	import { RemoteResource } from '#lib/components/discovery/remote-resource.svelte.ts'
 	import { SongsController } from '#lib/components/discovery/songs-controller.svelte.ts'
 	import LibraryGridItem from '#lib/components/library-grid/LibraryGridItem.svelte'
 	import MenuButton from '#lib/components/MenuButton.svelte'
-	import type { MenuItem } from '#lib/components/menu/types.ts'
+	import type { MenuActionItem, MenuItem } from '#lib/components/menu/types.ts'
 	import { type ArtistProfile, findArtist, getArtistProfile } from '#lib/discovery/catalog.ts'
 	import type { DiscoverySong } from '#lib/discovery/song.ts'
 	import { formatArtists, formatNameOrUnknown, knownOrUndefined } from '#lib/library/format.ts'
@@ -17,11 +18,12 @@
 		trackCount: number
 		albumIds: readonly number[]
 		menuItems: MenuItem[] | null
+		playMenuItems: readonly MenuActionItem[]
 		onplay: (start: 0 | 'shuffle') => void
 		tracks: Snippet
 	}
 
-	const { name, trackCount, albumIds, menuItems, onplay, tracks }: Props = $props()
+	const { name, trackCount, albumIds, menuItems, playMenuItems, onplay, tracks }: Props = $props()
 
 	const isDesktop = isDesktopApp()
 
@@ -45,8 +47,8 @@
 	let view = $state<'profile' | 'library'>('profile')
 	const isProfileShown = $derived(Boolean(profile) && view === 'profile')
 	const views = $derived([
-		{ id: 'profile', label: m.artistOverview() },
-		{ id: 'library', label: `${m.artistInLibrary()} · ${trackCount}` },
+		{ value: 'profile', label: m.artistOverview() },
+		{ value: 'library', label: `${m.artistInLibrary()} · ${trackCount}` },
 	] as const)
 </script>
 
@@ -65,6 +67,7 @@
 		canPlay={trackCount > 0}
 		onplay={() => onplay(0)}
 		onshuffle={() => onplay('shuffle')}
+		{playMenuItems}
 	>
 		{#snippet actions()}
 			{#if menuItems}
@@ -74,23 +77,12 @@
 	</ArtistHero>
 
 	{#if profile}
-		<div class="flex flex-wrap gap-2" role="group" aria-label={m.artistViews()}>
-			{#each views as { id, label } (id)}
-				<button
-					type="button"
-					aria-pressed={view === id}
-					class={[
-						'interactable rounded-full px-4 py-2 text-label-lg transition-colors',
-						view === id
-							? 'bg-secondaryContainer text-onSecondaryContainer'
-							: 'bg-surfaceContainerHigh text-onSurfaceVariant',
-					]}
-					onclick={() => (view = id)}
-				>
-					{label}
-				</button>
-			{/each}
-		</div>
+		<ConnectedButtons
+			label={m.artistViews()}
+			items={views}
+			bind:value={view}
+			class="w-fit max-w-full"
+		/>
 	{/if}
 
 	{#if store.error}

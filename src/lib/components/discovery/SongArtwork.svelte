@@ -17,6 +17,7 @@
 		{src}
 		alt=""
 		loading="lazy"
+		decoding="async"
 		class={['size-full object-cover', className]}
 		onerror={() => {
 			brokenSrc = src

@@ -79,7 +79,12 @@
 <ReleaseShelf title={m.artistSingles()} shelf={profile.singles} />
 
 {#if profile.related.length > 0}
-	<MediaShelf title={m.artistRelated()} items={profile.related} key={(artist) => artist.id}>
+	<MediaShelf
+		title={m.artistRelated()}
+		items={profile.related}
+		key={(artist) => artist.id}
+		shape="circle"
+	>
 		{#snippet item(artist)}
 			<MediaCard
 				title={artist.title}

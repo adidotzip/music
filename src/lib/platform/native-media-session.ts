@@ -39,6 +39,7 @@ interface NativeMediaUpdate {
 	payload: NativeMediaPayload
 	artworkSource: string | undefined
 	trackKey: string
+	publishedAt: number
 }
 
 /** What is playing now, published again once its cover has loaded. */
@@ -133,12 +134,22 @@ const remember = <T>(cache: Map<string, T>, key: string, value: T): void => {
 	}
 }
 
+/** Updates are rare, so one that is sent again later must not turn back the position. */
+const getPosition = ({ payload, publishedAt }: NativeMediaUpdate): number => {
+	const elapsed = payload.playing ? Math.floor((performance.now() - publishedAt) / 1000) : 0
+
+	return elapsed > 0
+		? Math.min(payload.positionSeconds + elapsed, payload.durationSeconds)
+		: payload.positionSeconds
+}
+
 const publishLatest = async (): Promise<void> => {
 	if (!latestUpdate) {
 		return
 	}
 
 	const { payload, artworkSource, trackKey } = latestUpdate
+	const positionSeconds = getPosition(latestUpdate)
 	const loaded = artworkSource ? loadedArtwork.get(artworkSource) : undefined
 	if (loaded) {
 		remember(artworkByTrack, trackKey, loaded)
@@ -148,7 +159,7 @@ const publishLatest = async (): Promise<void> => {
 	updateGeneration += 1
 	await enqueueOperation({
 		command: 'native_media_update',
-		payload: { ...payload, generation: updateGeneration },
+		payload: { ...payload, positionSeconds, generation: updateGeneration },
 		artwork: artworkByTrack.get(trackKey),
 	})
 }
@@ -182,7 +193,7 @@ export const updateNativeMediaSession = async (
 		// A cover that failed before gets another chance.
 		loadedArtwork.delete(artworkSource)
 	}
-	latestUpdate = { payload, artworkSource, trackKey }
+	latestUpdate = { payload, artworkSource, trackKey, publishedAt: performance.now() }
 	await Promise.all([publishLatest(), artworkSource ? ensureArtwork(artworkSource) : undefined])
 }
 

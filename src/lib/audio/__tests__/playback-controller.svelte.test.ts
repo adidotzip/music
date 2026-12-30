@@ -10,6 +10,8 @@ const {
 	mockSupportsBufferEngine,
 	mockCreateAudioBufferEngine,
 	mockCreateHTMLAudioEngine,
+	MockYouTubeEngine,
+	mockCreateYouTubeEngine,
 } = vi.hoisted(() => {
 	class MockAudioBufferEngine {
 		currentTime = 0
@@ -36,7 +38,26 @@ const {
 		setPlaybackRate = vi.fn()
 	}
 
+	class MockYouTubeEngine {
+		currentTime = 40
+		position = 40.7
+		duration = 180
+		buffering = false
+		ended = false
+		onEnded: (() => void) | null = null
+		onError: (() => void) | null = null
+		onEqualizerUnavailable: (() => void) | null = null
+		play = vi.fn(() => Promise.resolve())
+		pause = vi.fn()
+		seek = vi.fn()
+		setPlaybackRate = vi.fn()
+		setVolume = vi.fn()
+		setEqualizer = vi.fn()
+	}
+
 	return {
+		MockYouTubeEngine,
+		mockCreateYouTubeEngine: vi.fn(),
 		MockAudioBufferEngine,
 		mockSupportsBufferEngine: vi.fn<(codec: string) => boolean | Promise<boolean>>(),
 		mockCreateAudioBufferEngine: vi.fn(),
@@ -52,6 +73,11 @@ vi.mock('../engine-buffer.svelte.ts', () => ({
 
 vi.mock('../engine-html.svelte.ts', () => ({
 	createHTMLAudioEngine: mockCreateHTMLAudioEngine,
+}))
+
+vi.mock('../engine-youtube.svelte.ts', () => ({
+	YouTubeAudioEngine: MockYouTubeEngine,
+	createYouTubeAudioEngine: mockCreateYouTubeEngine,
 }))
 
 const makeHTMLEngine = () => {
@@ -97,6 +123,7 @@ const setup = (opts: { gaplessEnabled?: boolean } = {}) => {
 	const onTrackEnded = vi.fn()
 	const onError = vi.fn<(reason: FileLoadFailReason) => void>()
 	const trackLoader = vi.fn<TrackLoader>()
+	const onEqualizerUnavailable = vi.fn()
 	const isGaplessEnabled = vi.fn(() => opts.gaplessEnabled ?? false)
 
 	let controller!: PlaybackController
@@ -105,6 +132,7 @@ const setup = (opts: { gaplessEnabled?: boolean } = {}) => {
 			trackLoader,
 			onTrackEnded,
 			onError,
+			onEqualizerUnavailable,
 			isGaplessEnabled,
 		})
 	})
@@ -117,6 +145,7 @@ const setup = (opts: { gaplessEnabled?: boolean } = {}) => {
 		controller,
 		onTrackEnded,
 		onError,
+		onEqualizerUnavailable,
 		trackLoader,
 		isGaplessEnabled,
 		seedTrack,
@@ -267,6 +296,101 @@ describe('PlaybackController', () => {
 			expect(mockCreateHTMLAudioEngine).toHaveBeenCalledWith(
 				expect.objectContaining({ playbackRate: 1.5, preservePitch: false }),
 			)
+		})
+	})
+
+	describe('equalizer of streams', () => {
+		const settings = { preamp: 0.5, bands: [] }
+
+		const playStream = async (s: ReturnType<typeof setup>, loadAudio: () => Promise<Blob>) => {
+			const stream = new MockYouTubeEngine()
+			mockCreateYouTubeEngine.mockResolvedValue(stream)
+			s.trackLoader.mockResolvedValue({
+				status: 'youtube',
+				videoId: 'video',
+				duration: 180,
+				loadAudio,
+			})
+			await s.controller.play(1)
+
+			return stream
+		}
+
+		it('hands the settings to the frame, also of the next song', async () => {
+			using s = setup()
+			s.controller.setEqualizer(settings)
+			const stream = await playStream(s, vi.fn())
+			expect(stream.setEqualizer).toHaveBeenLastCalledWith(settings)
+
+			s.controller.setEqualizer(null)
+			expect(stream.setEqualizer).toHaveBeenLastCalledWith(null)
+			expect(s.controller.output).toBe('stream')
+		})
+
+		it('goes on in the audio graph if the frame cannot process its audio', async () => {
+			using s = setup()
+			s.controller.setEqualizer(settings)
+			const loadAudio = vi.fn(async () => new Blob(['audio']))
+			const stream = await playStream(s, loadAudio)
+			const engine = makeHTMLEngine()
+			mockCreateHTMLAudioEngine.mockResolvedValue(engine)
+
+			stream.onEqualizerUnavailable?.()
+			stream.onEqualizerUnavailable?.()
+			await vi.waitFor(() => expect(s.controller.output).toBe('element'))
+
+			expect(loadAudio).toHaveBeenCalledTimes(1)
+			expect(engine.seek).toHaveBeenCalledWith(40.7)
+			expect(engine.play).toHaveBeenCalledTimes(1)
+			expect(s.trackLoader).toHaveBeenCalledTimes(1)
+			expect(s.onEqualizerUnavailable).not.toHaveBeenCalled()
+		})
+
+		it('stays paused when it moves to the audio graph', async () => {
+			using s = setup()
+			s.controller.setEqualizer(settings)
+			const stream = await playStream(s, async () => new Blob(['audio']))
+			const engine = makeHTMLEngine()
+			mockCreateHTMLAudioEngine.mockResolvedValue(engine)
+			s.controller.pause()
+
+			stream.onEqualizerUnavailable?.()
+			await vi.waitFor(() => expect(s.controller.output).toBe('element'))
+
+			expect(engine.play).not.toHaveBeenCalled()
+		})
+
+		it('keeps streaming and says so if there is no audio', async () => {
+			using s = setup()
+			vi.spyOn(console, 'warn').mockImplementation(() => {})
+			s.controller.setEqualizer(settings)
+			const stream = await playStream(s, () => Promise.reject('HTTP 403'))
+
+			stream.onEqualizerUnavailable?.()
+			await vi.waitFor(() => expect(s.onEqualizerUnavailable).toHaveBeenCalledTimes(1))
+
+			expect(s.controller.output).toBe('stream')
+			expect(s.controller.playing).toBe(true)
+			expect(s.onError).not.toHaveBeenCalled()
+		})
+
+		it('discards the audio of a song that is no longer played', async () => {
+			using s = setup()
+			s.controller.setEqualizer(settings)
+			const { promise, resolve } = Promise.withResolvers<Blob>()
+			const stream = await playStream(s, () => promise)
+			stream.onEqualizerUnavailable?.()
+
+			s.seedTrack(2)
+			const other = makeHTMLEngine()
+			mockCreateHTMLAudioEngine.mockClear()
+			mockCreateHTMLAudioEngine.mockResolvedValue(other)
+			await s.controller.play(2)
+			resolve(new Blob(['audio']))
+			await promise
+
+			expect(mockCreateHTMLAudioEngine).toHaveBeenCalledTimes(1)
+			expect(s.onEqualizerUnavailable).not.toHaveBeenCalled()
 		})
 	})
 

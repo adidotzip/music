@@ -8,55 +8,64 @@ interface MockOptions {
 	isGaplessEnabled: () => boolean
 }
 
-const { MockPlaybackController, mockHistory, controllerRef, databaseChange } = vi.hoisted(() => {
-	// No type declarations inside vi.hoisted (Oxc parser issue in .svelte.ts files)
-	const controllerRef: { instance: unknown; options: unknown } = {
-		instance: null,
-		options: null,
-	}
-
-	const mockHistory = {
-		begin: vi.fn(),
-		update: vi.fn(),
-		complete: vi.fn(),
-	}
-	const databaseChange: { listener: ((changes: readonly unknown[]) => void) | null } = {
-		listener: null,
-	}
-
-	class MockPlaybackController {
-		playing = $state(false)
-		duration = $state(0)
-		currentTime = $state(0)
-		loading = $state(false)
-
-		play = vi.fn((_trackId: number, _opts?: unknown) => {
-			this.playing = true
-			return Promise.resolve()
-		})
-		pause = vi.fn(() => {
-			this.playing = false
-		})
-		seek = vi.fn((time: number) => {
-			this.currentTime = time
-		})
-		setPlaybackRate = vi.fn()
-		setVolume = vi.fn()
-		preloadNext = vi.fn(() => Promise.resolve())
-		abortNext = vi.fn()
-		abort = vi.fn(() => {
-			this.playing = false
-			this.duration = 0
-		})
-
-		constructor(_graph: unknown, options: MockOptions) {
-			controllerRef.instance = this
-			controllerRef.options = options
+const { MockPlaybackController, mockHistory, mockSetEqualizer, controllerRef, databaseChange } =
+	vi.hoisted(() => {
+		// No type declarations inside vi.hoisted (Oxc parser issue in .svelte.ts files)
+		const controllerRef: { instance: unknown; options: unknown } = {
+			instance: null,
+			options: null,
 		}
-	}
 
-	return { MockPlaybackController, mockHistory, controllerRef, databaseChange }
-})
+		const mockHistory = {
+			begin: vi.fn(),
+			update: vi.fn(),
+			complete: vi.fn(),
+		}
+		const mockSetEqualizer = { graph: vi.fn(), controller: vi.fn() }
+		const databaseChange: { listener: ((changes: readonly unknown[]) => void) | null } = {
+			listener: null,
+		}
+
+		class MockPlaybackController {
+			playing = $state(false)
+			duration = $state(0)
+			currentTime = $state(0)
+			loading = $state(false)
+
+			play = vi.fn((_trackId: number, _opts?: unknown) => {
+				this.playing = true
+				return Promise.resolve()
+			})
+			pause = vi.fn(() => {
+				this.playing = false
+			})
+			seek = vi.fn((time: number) => {
+				this.currentTime = time
+			})
+			setPlaybackRate = vi.fn()
+			setVolume = vi.fn()
+			setEqualizer = mockSetEqualizer.controller
+			preloadNext = vi.fn(() => Promise.resolve())
+			abortNext = vi.fn()
+			abort = vi.fn(() => {
+				this.playing = false
+				this.duration = 0
+			})
+
+			constructor(_graph: unknown, options: MockOptions) {
+				controllerRef.instance = this
+				controllerRef.options = options
+			}
+		}
+
+		return {
+			MockPlaybackController,
+			mockHistory,
+			mockSetEqualizer,
+			controllerRef,
+			databaseChange,
+		}
+	})
 
 vi.mock('#lib/audio/playback-controller.svelte.ts', () => ({
 	PlaybackController: MockPlaybackController,
@@ -66,12 +75,14 @@ vi.mock('#lib/audio/audio-graph.svelte.ts', () => ({
 	AudioGraph: class {
 		initialized = false
 		setVolume = vi.fn()
+		setEqualizer = mockSetEqualizer.graph
 		dispose = vi.fn()
 	},
 }))
 
 vi.mock('#lib/stores/player/equalizer.svelte.ts', () => ({
 	EqualizerStore: class {
+		settings = $state.raw<unknown>(null)
 		init() {}
 		resumeContext() {
 			return Promise.resolve()
@@ -154,7 +165,7 @@ vi.mock('#lib/helpers/persist.svelte.ts', () => ({
 }))
 
 vi.mock('#lib/library/artwork/managed-artwork.svelte.ts', () => ({
-	createManagedArtwork: () => () => undefined,
+	createManagedArtwork: () => Object.assign(() => undefined, { isCurrent: () => true }),
 }))
 
 vi.mock('#lib/library/file-resolver.ts', () => ({
@@ -164,6 +175,7 @@ vi.mock('#lib/library/file-resolver.ts', () => ({
 }))
 
 vi.mock('#lib/library/get/value.ts', () => ({
+	preloadLibraryValue: vi.fn(() => Promise.resolve()),
 	getLibraryValue: vi.fn(() =>
 		Promise.resolve({
 			directory: -1,
@@ -911,6 +923,17 @@ describe('PlayerStore', () => {
 	})
 })
 
+describe('PlayerStore equalizer', () => {
+	it('hands the settings to everything that makes sound', () => {
+		const settings = { preamp: 0.5, bands: [] }
+		Object.assign(player.equalizer, { settings })
+		flushSync()
+
+		expect(mockSetEqualizer.graph).toHaveBeenLastCalledWith(settings)
+		expect(mockSetEqualizer.controller).toHaveBeenLastCalledWith(settings)
+	})
+})
+
 describe('PlayerStore Discovery queue', () => {
 	const setDesktop = (isDesktop: boolean) => {
 		Object.assign(window, { __TAURI__: isDesktop ? { core: { invoke: vi.fn() } } : undefined })
@@ -943,6 +966,26 @@ describe('PlayerStore Discovery queue', () => {
 		player.playDiscoverySong(song('other'))
 
 		expect(player.getExternalTrack(queuedId)?.name).toBe('queued')
+	})
+
+	it('queues a list as one block, in its order', async () => {
+		player.queueDiscoverySong(song('earlier'), 'last')
+		const isQueued = await player.queueDiscoverySongs([song('a'), song('b')], 'next')
+
+		const names = [0, 1, 2].map((index) => {
+			const id = player.queue.itemAt('manual', index)?.trackId ?? 0
+
+			return player.getExternalTrack(id)?.name
+		})
+		expect(isQueued).toBe(true)
+		expect(names).toEqual(['a', 'b', 'earlier'])
+	})
+
+	it('does not stream a list on the website', async () => {
+		setDesktop(false)
+
+		expect(await player.queueDiscoverySongs([song('a')], 'last')).toBe(false)
+		expect(player.queue.count('manual')).toBe(0)
 	})
 
 	it('replaces old radio rows but keeps user-queued rows', () => {

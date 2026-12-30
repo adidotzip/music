@@ -100,7 +100,12 @@ export const setupTheme = (): void => {
 
 	const player = usePlayer()
 	const mainStore = useMainStore()
+
+	$effect(() => {
+		document.documentElement.toggleAttribute('data-reduced-effects', mainStore.isReducedEffects)
+	})
 	let updateGeneration = 0
+	let appliedColor: number | string | null | undefined
 
 	$effect.pre(() => {
 		updateGeneration += 1
@@ -126,7 +131,14 @@ export const setupTheme = (): void => {
 				return
 			}
 
-			updateThemeCssVariables(argbOrHex ?? null, isDark)
+			// Replacing the palette recalculates the style of the whole document.
+			const color = argbOrHex ?? null
+			if (color === appliedColor) {
+				return
+			}
+			appliedColor = color
+
+			updateThemeCssVariables(color, isDark)
 			updateWindowTileBarColor(isDark)
 		})()
 	})

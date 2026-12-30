@@ -6,6 +6,7 @@
 	import MediaShelf from '#lib/components/discovery/MediaShelf.svelte'
 	import PageMessage from '#lib/components/discovery/PageMessage.svelte'
 	import SongsPlaceholder from '#lib/components/discovery/SongsPlaceholder.svelte'
+	import { getQueueMenuItems } from '#lib/components/discovery/song-menu-items.ts'
 	import { SongsController } from '#lib/components/discovery/songs-controller.svelte.ts'
 	import { createQuery } from '#lib/db/query/query.ts'
 	import { discoveryHome } from '#lib/discovery/recommendations/home-state.svelte.ts'
@@ -16,6 +17,8 @@
 	import RecentPlayCard from './RecentPlayCard.svelte'
 
 	const RECENT_PLAYS = 12
+
+	const menu = useMenu()
 
 	const home = $derived(discoveryHome.home)
 	const allSongs = $derived<DiscoverySong[]>(
@@ -43,6 +46,21 @@
 	const recent = $derived(recentPlays.value ?? [])
 
 	onMount(discoveryHome.mount)
+
+	const showMixMenu = (event: MouseEvent, songs: readonly DiscoverySong[], title: string) => {
+		event.preventDefault()
+		const items = [
+			{
+				label: m.play(),
+				action: () => void store.playList(songs, 0, { type: 'playlist', name: title }),
+			},
+			...getQueueMenuItems(songs, title, store),
+		]
+		menu.showFromEvent(event, items, {
+			anchor: false,
+			position: { top: event.y, left: event.x },
+		})
+	}
 
 	const retryFailed = () => {
 		if (discoveryHome.error) {
@@ -100,7 +118,7 @@
 						image={mix.songs[0]?.artwork ?? ''}
 						fallbackIcon="playlistMusic"
 						href={resolve('/(app)/discovery/mix/[number]', { number: String(mix.number) })}
-						onplay={() => void store.playList(mix.songs, 0, { type: 'playlist', name: title })}
+						oncontextmenu={(event) => showMixMenu(event, mix.songs, title)}
 					/>
 				{/snippet}
 			</MediaShelf>
@@ -111,7 +129,12 @@
 		<HomeSongs title={m.discoverySimilarToFavorites()} songs={home.similarToFavorites} {store} />
 
 		{#if home.artists.length > 0}
-			<MediaShelf title={m.discoveryRecommendedArtists()} items={home.artists} key={({ id }) => id}>
+			<MediaShelf
+				title={m.discoveryRecommendedArtists()}
+				items={home.artists}
+				key={({ id }) => id}
+				shape="circle"
+			>
 				{#snippet item(artist)}
 					<MediaCard
 						title={artist.title}

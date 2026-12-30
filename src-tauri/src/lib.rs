@@ -48,6 +48,7 @@ pub fn run() {
             discovery::ytdlp_status,
             discovery::ytdlp_download,
             discovery::download_track_bytes,
+            discovery::stream_track_bytes,
             discord::discord_presence_update,
             discord::discord_presence_clear,
             native_media::native_media_update,
@@ -55,12 +56,15 @@ pub fn run() {
         ])
         .setup(|app| {
             let handle = app.handle().clone();
-            // Build the configured window here so the macOS initialization script
-            // also runs inside the cross-origin YouTube player frame.
+            // Build the configured window here so the initialization scripts also run
+            // inside the cross-origin YouTube player frame.
             let window_config = app.config().app.windows[0].clone();
             let window = tauri::WebviewWindowBuilder::from_config(app.handle(), &window_config)?;
             #[cfg(target_os = "macos")]
             let window = window.initialization_script_for_all_frames(include_str!("youtube-media.js"));
+            // WebKit does not let scripts process the audio of the frame, see `engine-youtube.svelte.ts`.
+            #[cfg(not(target_os = "macos"))]
+            let window = window.initialization_script_for_all_frames(include_str!("youtube-equalizer.js"));
             window.build()?;
             app.manage(native_media::NativeMediaSession::new(&handle));
             updater::check_on_startup(handle);

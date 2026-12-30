@@ -6,14 +6,17 @@
 		key: (item: Item) => string
 		/** A shelf scrolls sideways to stay compact, a grid shows everything. */
 		layout?: 'grid' | 'scroll'
+		/** Covers change their width while they scroll, which would distort circles. */
+		shape?: 'cover' | 'circle'
 		actions?: Snippet
 		item: Snippet<[Item, number]>
 	}
 </script>
 
 <script lang="ts" generics="Item">
-	import { onMount } from 'svelte'
+	import { Carousel } from 'noph-ui'
 	import IconButton from '#lib/components/IconButton.svelte'
+	import { setShelfContext } from './shelf-context.ts'
 
 	const {
 		title,
@@ -21,39 +24,56 @@
 		items,
 		key,
 		layout = 'scroll',
+		shape = 'cover',
 		actions,
 		item: itemSnippet,
 	}: MediaShelfProps<Item> = $props()
 
+	const mainStore = useMainStore()
 	const headingId = $props.id()
-	let list = $state<HTMLElement>()
+	let scroller = $state<HTMLDivElement>()
 	let canScrollBack = $state(false)
 	let canScrollOn = $state(false)
 
+	setShelfContext({
+		get isCarousel() {
+			return layout === 'scroll'
+		},
+	})
+
 	const updateScrollState = () => {
-		if (list) {
-			canScrollBack = list.scrollLeft > 1
-			canScrollOn = list.scrollLeft + list.clientWidth < list.scrollWidth - 1
+		if (scroller) {
+			canScrollBack = scroller.scrollLeft > 1
+			canScrollOn = scroller.scrollLeft + scroller.clientWidth < scroller.scrollWidth - 1
 		}
 	}
 
 	$effect(() => {
 		void items
-		void layout
-		updateScrollState()
-	})
-
-	onMount(() => {
-		const observer = new ResizeObserver(updateScrollState)
-		if (list) {
-			observer.observe(list)
+		if (!scroller) {
+			return
 		}
 
-		return () => observer.disconnect()
+		const element = scroller
+		updateScrollState()
+		// Its width follows the window, the one of its content the number of items.
+		const observer = new ResizeObserver(updateScrollState)
+		for (const observed of [element, ...element.children]) {
+			observer.observe(observed)
+		}
+		element.addEventListener('scroll', updateScrollState, { passive: true })
+
+		return () => {
+			observer.disconnect()
+			element.removeEventListener('scroll', updateScrollState)
+		}
 	})
 
 	const scrollByPage = (direction: 1 | -1) => {
-		list?.scrollBy({ left: direction * list.clientWidth * 0.8, behavior: 'smooth' })
+		scroller?.scrollBy({
+			left: direction * scroller.clientWidth * 0.8,
+			behavior: mainStore.isReducedMotion ? 'auto' : 'smooth',
+		})
 	}
 </script>
 
@@ -87,16 +107,26 @@
 		{/if}
 	</header>
 
-	<div
-		bind:this={list}
-		role="list"
-		class={['-mx-2 grid gap-1', layout === 'grid' ? 'media-grid' : 'media-scroller']}
-		onscroll={updateScrollState}
-	>
-		{#each items as item, index (key(item))}
-			<div role="listitem" class="min-w-0">{@render itemSnippet(item, index)}</div>
-		{/each}
-	</div>
+	{#if layout === 'scroll'}
+		<Carousel
+			variant={shape === 'circle' ? 'uncontained' : 'multi-browse'}
+			label={title}
+			aria-roledescription={m.carousel()}
+			itemLabel={(label, position, total) => m.carouselItem({ label, position, total })}
+			bind:scroller
+			class={['media-carousel', shape === 'circle' && 'media-carousel-circles']}
+		>
+			{#each items as item, index (key(item))}
+				{@render itemSnippet(item, index)}
+			{/each}
+		</Carousel>
+	{:else}
+		<div role="list" class="media-grid -mx-2 grid gap-1">
+			{#each items as item, index (key(item))}
+				<div role="listitem" class="min-w-0">{@render itemSnippet(item, index)}</div>
+			{/each}
+		</div>
+	{/if}
 </section>
 
 <style lang="postcss">
@@ -106,17 +136,16 @@
 		grid-template-columns: repeat(auto-fill, minmax(--spacing(36), 1fr));
 	}
 
-	.media-scroller {
-		grid-auto-flow: column;
-		grid-auto-columns: --spacing(40);
-		justify-content: start;
-		overflow-x: auto;
-		overscroll-behavior-x: contain;
-		scroll-snap-type: x proximity;
-		scrollbar-width: none;
+	section :global(.media-carousel) {
+		--np-carousel-padding: 0px;
+		--np-carousel-cross-padding: 0px;
+		--np-carousel-item-width: --spacing(48);
+		--np-carousel-item-height: --spacing(48);
+		--np-carousel-item-hover-elevation: none;
+	}
 
-		& > * {
-			scroll-snap-align: start;
-		}
+	section :global(.media-carousel-circles) {
+		--np-carousel-item-width: --spacing(40);
+		--np-carousel-item-height: auto;
 	}
 </style>

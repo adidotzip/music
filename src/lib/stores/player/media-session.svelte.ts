@@ -1,3 +1,4 @@
+import type { PlaybackOutput } from '#lib/audio/playback-controller.svelte.ts'
 import {
 	hasYouTubeFrame,
 	publishYouTubeMetadata,
@@ -6,7 +7,6 @@ import {
 import type { Track } from '#lib/db/entities.ts'
 import { isRejectedYouTubeArtworkUrl } from '#lib/helpers/utils/youtube-image.ts'
 import { getSavedYouTubeVideoId, isMetadataOnlyTrack } from '#lib/library/discovery-tracks.ts'
-import { formatArtists, formatNameOrUnknown } from '#lib/library/format.ts'
 import { isDesktopApp } from '#lib/platform/desktop.ts'
 import {
 	clearNativeMediaSession,
@@ -14,6 +14,7 @@ import {
 	type NativeMediaAction,
 	updateNativeMediaSession,
 } from '#lib/platform/native-media-session.ts'
+import type { NowPlaying } from './now-playing.ts'
 
 type MediaSessionTrack = Pick<
 	Track,
@@ -24,7 +25,15 @@ type MediaSessionTrack = Pick<
  * The video a track streams from, or nothing if it plays from a local file. A track that
  * was downloaded while it streams keeps its frame until it is played again.
  */
-const getStreamedVideoId = (track: MediaSessionTrack): string | undefined => {
+const getStreamedVideoId = (
+	track: MediaSessionTrack,
+	output: PlaybackOutput | undefined,
+): string | undefined => {
+	// The equalizer can move a streamed song into the page of the app.
+	if (output === 'element' || output === 'graph') {
+		return undefined
+	}
+
 	const videoId = track.youtubeVideoId ?? getSavedYouTubeVideoId(track)
 	if (videoId === undefined) {
 		return undefined
@@ -35,10 +44,19 @@ const getStreamedVideoId = (track: MediaSessionTrack): string | undefined => {
 	return isStreamed || hasYouTubeFrame(videoId) ? videoId : undefined
 }
 
+/** The system advances the position on its own, this corrects drift caused by buffering. */
+const POSITION_REFRESH_INTERVAL_SECONDS = 5
+const ARTWORK_SIZES = ['96x96', '128x128', '192x192', '256x256', '384x384', '512x512']
+
 interface PlayerImpl {
 	activeTrack: MediaSessionTrack | undefined
+	nowPlaying: NowPlaying | undefined
+	hasActiveEntry: boolean
 	artworkSrc: string | undefined
+	isArtworkCurrent: boolean
+	output: PlaybackOutput | undefined
 	playing: boolean
+	loading: boolean
 	currentTime: number
 	duration: number
 	playbackRate: number
@@ -54,7 +72,7 @@ interface PlayerImpl {
  * point at a video thumbnail after a real cover was found.
  */
 const getCoverUrl = (player: PlayerImpl, track: MediaSessionTrack): string | undefined => {
-	const url = player.artworkSrc || track.artworkUrl
+	const url = (player.isArtworkCurrent && player.artworkSrc) || track.artworkUrl
 
 	return url && !isRejectedYouTubeArtworkUrl(url) ? url : undefined
 }
@@ -69,6 +87,18 @@ export const getWebKitCoverUrl = (
 		: artworkSrc || artworkUrl
 
 	return source && !isRejectedYouTubeArtworkUrl(source) ? source : undefined
+}
+
+const setActionHandler = (
+	session: MediaSession,
+	action: MediaSessionAction,
+	handler: MediaSessionActionHandler | null,
+): void => {
+	try {
+		session.setActionHandler(action, handler)
+	} catch {
+		// Web views throw for actions they do not know.
+	}
 }
 
 export class MediaSessionController {
@@ -140,112 +170,186 @@ export class MediaSessionController {
 			})
 			.catch(() => {})
 
-		// Desktop publishes through the native OS bridge. Registering the WebView
-		// Media Session as well creates a second Now Playing entry on macOS.
-		const ms =
-			!isDesktopApp() && typeof navigator !== 'undefined' ? navigator.mediaSession : undefined
+		const ms = typeof navigator === 'undefined' ? undefined : navigator.mediaSession
 		if (ms) {
-			const setAction = ms.setActionHandler.bind(ms)
+			this.#setupWebSession(ms)
+		}
+		if (isDesktopApp()) {
+			this.#setupNativeSession()
+		}
+	}
 
-			setAction('play', () => player.play())
-			setAction('pause', () => player.pause())
-			setAction('nexttrack', () => player.playNext())
-			setAction('previoustrack', () => player.playPrev())
-			setAction('seekbackward', (s) => {
-				const offset = s.seekOffset ?? 10
-				player.seek(Math.max(player.currentTime - offset, 0))
-			})
-			setAction('seekforward', (s) => {
-				const offset = s.seekOffset ?? 10
-				player.seek(Math.min(player.currentTime + offset, player.duration))
-			})
-			setAction('seekto', ({ seekTime }) => {
-				if (seekTime != null) {
-					player.seek(seekTime)
+	/**
+	 * Describes the sound this page itself produces. The desktop app needs it as well: its
+	 * web view announces every playing `<audio>` element to the system, under the title of
+	 * the current page unless there is metadata.
+	 */
+	#setupWebSession(ms: MediaSession): void {
+		const player = this.#player
+		// A streamed song plays in the frame of YouTube, which has a session of its own.
+		const isPlayedHere = $derived(
+			!(
+				isDesktopApp() &&
+				player.activeTrack &&
+				getStreamedVideoId(player.activeTrack, player.output)
+			),
+		)
+
+		$effect(() => {
+			if (!isPlayedHere) {
+				return
+			}
+
+			const actions: [MediaSessionAction, MediaSessionActionHandler][] = [
+				['play', () => player.play()],
+				['pause', () => player.pause()],
+				['nexttrack', () => player.playNext()],
+				['previoustrack', () => player.playPrev()],
+				[
+					'seekbackward',
+					({ seekOffset }) =>
+						player.seek(Math.max(player.currentTime - (seekOffset ?? 10), 0)),
+				],
+				[
+					'seekforward',
+					({ seekOffset }) =>
+						player.seek(
+							Math.min(player.currentTime + (seekOffset ?? 10), player.duration),
+						),
+				],
+				[
+					'seekto',
+					({ seekTime }) => {
+						if (seekTime !== undefined) {
+							player.seek(seekTime)
+						}
+					},
+				],
+			]
+			for (const [action, handler] of actions) {
+				setActionHandler(ms, action, handler)
+			}
+
+			return () => {
+				for (const [action] of actions) {
+					setActionHandler(ms, action, null)
 				}
-			})
+			}
+		})
 
-			$effect(() => {
+		$effect(() => {
+			if (isPlayedHere) {
 				ms.playbackState = player.playing ? 'playing' : 'paused'
-			})
+			} else {
+				ms.playbackState = 'none'
+			}
+		})
 
-			$effect(() => {
-				const { duration } = player
-				if (duration <= 0) {
-					return
-				}
-				this.updatePosition(untrack(() => player.currentTime))
-			})
+		$effect(() => {
+			const { duration } = player
+			if (duration > 0 && isPlayedHere) {
+				this.#updateWebPosition(untrack(() => player.currentTime))
+			}
+		})
 
-			$effect(() => {
-				const track = player.activeTrack
-				if (!track) {
+		$effect(() => {
+			const { activeTrack: track, nowPlaying } = player
+			if (!(track && nowPlaying)) {
+				// Keep the last song while the details of the next one are read.
+				if (!player.hasActiveEntry) {
 					ms.metadata = null
-					return
 				}
+				return
+			}
+			if (!isPlayedHere) {
+				ms.metadata = null
+				return
+			}
 
-				const coverSrc =
-					getCoverUrl(player, track) ??
-					new URL('/icons/adi-music-512.png', location.origin).href
-				ms.metadata = new MediaMetadata({
-					title: track.name,
-					artist: formatArtists(track.artists),
-					album: formatNameOrUnknown(track.album),
-					artwork: ['96x96', '128x128', '192x192', '256x256', '384x384', '512x512'].map(
-						(sizes) => ({ src: coverSrc, sizes }),
-					),
-				})
+			const src =
+				getCoverUrl(player, track) ??
+				new URL('/icons/adi-music-512.png', location.origin).href
+			ms.metadata = new MediaMetadata({
+				title: nowPlaying.title,
+				artist: nowPlaying.artist,
+				album: nowPlaying.album,
+				artwork: ARTWORK_SIZES.map((sizes) => ({ src, sizes })),
+			})
+		})
+	}
+
+	/** Publishes to the Now Playing center of macOS and the media controls of Windows. */
+	#setupNativeSession(): void {
+		const player = this.#player
+		const positionBucket = $derived(
+			Math.floor(player.currentTime / POSITION_REFRESH_INTERVAL_SECONDS),
+		)
+		$effect(() => {
+			void [player.playing, player.loading, player.duration, player.output, positionBucket]
+			void [player.activeTrack, player.nowPlaying, player.hasActiveEntry]
+			void [player.artworkSrc, player.isArtworkCurrent]
+			untrack(() => this.#publishNative(player.currentTime))
+		})
+	}
+
+	#publishNative(positionSeconds: number): void {
+		if (this.#disposed || !isDesktopApp()) {
+			return
+		}
+
+		const player = this.#player
+		const { activeTrack: track, nowPlaying } = player
+		if (!(track && nowPlaying)) {
+			// Keep the last song while the details of the next one are read.
+			if (!player.hasActiveEntry) {
+				void clearNativeMediaSession().catch(() => {})
+			}
+			return
+		}
+
+		if (usesWebKitNowPlaying() && !this.#needsNativeCard(track, nowPlaying)) {
+			return
+		}
+
+		updateNativeMediaSession(
+			{
+				title: nowPlaying.title,
+				artist: nowPlaying.artist,
+				album: nowPlaying.album,
+				durationSeconds: player.duration,
+				positionSeconds,
+				playing: player.playing,
+			},
+			getCoverUrl(player, track),
+			String(track.id),
+		).catch(() => {})
+	}
+
+	/**
+	 * On macOS, WebKit shows a card of its own for a video or an `<audio>` element, next to
+	 * which a native one would be a duplicate. Sound of the audio graph has no such card.
+	 */
+	#needsNativeCard(track: MediaSessionTrack, nowPlaying: NowPlaying): boolean {
+		const player = this.#player
+		const videoId = getStreamedVideoId(track, player.output)
+		if (videoId !== undefined) {
+			publishYouTubeMetadata(videoId, {
+				title: nowPlaying.title,
+				artist: nowPlaying.artist,
+				album: nowPlaying.album ?? '',
+				artwork: getWebKitCoverUrl(
+					player.isArtworkCurrent ? player.artworkSrc : undefined,
+					track.artworkUrl,
+				),
 			})
 		}
 
-		// Publish metadata, artwork, playback state and position to the native
-		// macOS Now Playing / Windows SMTC implementation. Artwork is cached as
-		// bytes by the bridge, so position updates do not re-fetch the image.
-		$effect(() => {
-			if (this.#disposed) {
-				return
-			}
-			const track = player.activeTrack
-			const playing = player.playing
-			const currentTime = player.currentTime
-			const duration = player.duration
-			if (!track) {
-				untrack(() => void clearNativeMediaSession().catch(() => {}))
-				return
-			}
+		if (videoId !== undefined || player.output === 'element') {
+			void clearNativeMediaSession().catch(() => {})
+			return false
+		}
 
-			const coverUrl = getCoverUrl(player, track)
-			const streamedVideoId = usesWebKitNowPlaying() ? getStreamedVideoId(track) : undefined
-			if (streamedVideoId !== undefined) {
-				const artwork = getWebKitCoverUrl(player.artworkSrc, track.artworkUrl)
-				untrack(() => {
-					publishYouTubeMetadata(streamedVideoId, {
-						title: track.name,
-						artist: formatArtists(track.artists),
-						album: formatNameOrUnknown(track.album),
-						artwork,
-					})
-					// Avoid publishing a second native Now Playing card.
-					void clearNativeMediaSession().catch(() => {})
-				})
-				return
-			}
-
-			untrack(() => {
-				void updateNativeMediaSession(
-					{
-						title: track.name,
-						artist: formatArtists(track.artists),
-						album: formatNameOrUnknown(track.album),
-						durationSeconds: duration,
-						positionSeconds: currentTime,
-						playing,
-					},
-					coverUrl,
-					String(track.id),
-				).catch(() => {})
-			})
-		})
+		return player.output === 'graph'
 	}
 
 	dispose(): void {
@@ -257,19 +361,20 @@ export class MediaSessionController {
 	}
 
 	updatePosition(currentTime: number): void {
-		if (isDesktopApp() || typeof navigator === 'undefined' || !navigator.mediaSession) {
-			return
-		}
+		this.#updateWebPosition(currentTime)
+		this.#publishNative(currentTime)
+	}
 
-		const { duration } = this.#player
-		if (duration <= 0) {
+	#updateWebPosition(currentTime: number): void {
+		const { duration, playbackRate } = this.#player
+		if (typeof navigator === 'undefined' || !navigator.mediaSession || duration <= 0) {
 			return
 		}
 
 		try {
 			navigator.mediaSession.setPositionState({
 				duration,
-				playbackRate: this.#player.playbackRate,
+				playbackRate,
 				position: Math.min(currentTime, duration),
 			})
 		} catch {

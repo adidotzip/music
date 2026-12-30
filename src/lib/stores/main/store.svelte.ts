@@ -1,8 +1,10 @@
 import { prefersReducedMotion } from 'svelte/motion'
 import { getPersistedValue, persist } from '#lib/helpers/persist.svelte.ts'
+import { isLowEndDevice } from '#lib/platform/device.ts'
 
 export type AppMotion = 'normal' | 'reduced'
 export type AppMotionOption = AppMotion | 'auto'
+export type VisualEffectsOption = 'auto' | 'full' | 'reduced'
 
 export const getPersistedLibrarySplitLayoutEnabled = (): boolean =>
 	getPersistedValue('main', 'librarySplitLayoutEnabled', true)
@@ -12,9 +14,22 @@ export class MainStore {
 	motion: AppMotionOption = $state('auto')
 
 	get isReducedMotion(): boolean {
-		const motion = this.motion === 'auto' ? prefersReducedMotion.current : this.motion
+		return this.motion === 'auto' ? prefersReducedMotion.current : this.motion === 'reduced'
+	}
 
-		return motion === 'reduced'
+	visualEffects: VisualEffectsOption = $state('auto')
+	#isRenderingSlow: boolean = $state(false)
+
+	/** Whether blurred and moving backgrounds are too expensive or not wanted. */
+	get isReducedEffects(): boolean {
+		return this.visualEffects === 'auto'
+			? this.#isRenderingSlow || isLowEndDevice()
+			: this.visualEffects === 'reduced'
+	}
+
+	/** Lasts until the app is opened again, the device might only be busy at the moment. */
+	reportSlowRendering(): void {
+		this.#isRenderingSlow = true
 	}
 
 	pickColorFromArtwork: boolean = $state(true)
@@ -31,6 +46,7 @@ export class MainStore {
 	constructor() {
 		persist('main', this, [
 			'motion',
+			'visualEffects',
 			'pickColorFromArtwork',
 			'animatedArtworkEnabled',
 			'customThemePaletteHex',

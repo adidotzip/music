@@ -15,7 +15,7 @@
 	<title>{title} • {m.appName()}</title>
 </svelte:head>
 
-<LibraryNavigation variant="rail" activeSlug="discovery" layoutMode="list" isWideLayout={false} />
+<LibraryNavigation activeSlug="discovery" layoutMode="list" isWideLayout={false} />
 
 <Header />
 
