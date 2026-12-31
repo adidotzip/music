@@ -333,6 +333,11 @@ try {
 	takeScreenshot('failure')
 	writeFileSync(join(screenshots, 'logcat.txt'), adb('logcat', '-d'))
 	writeFileSync(join(screenshots, 'media-session.txt'), shell('dumpsys media_session'))
-	console.error(adb('logcat', '-d', '-t', '300', '*:W'))
+	console.error(shell('logcat -d -s AdiPlayer AdiPlayback AdiStream AndroidRuntime:E'))
+	console.error(
+		(shell('cat /sdcard/window.xml').match(NODE) ?? [])
+			.map((node) => NODE_TEXT.exec(node)?.[1])
+			.filter(Boolean),
+	)
 	throw error
 }
