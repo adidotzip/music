@@ -220,7 +220,7 @@ const checkStreaming = async () => {
 		console.log(`- Nothing streams here. ${error.message}`)
 		console.log(getSession())
 	})
-	console.log(shell('logcat -d -s AdiPlayer AdiPlayback AdiStream ExoPlayerImplInternal'))
+	console.log(shell('logcat -d').split('\n').filter((l) => /TRACE|AdiPlay|AdiStream| at /.test(l) && !/crashpad/.test(l)).slice(0, 140).join('\n'))
 }
 
 const addMusic = () => {

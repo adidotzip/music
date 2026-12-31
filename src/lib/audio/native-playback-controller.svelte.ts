@@ -115,6 +115,7 @@ export class NativePlaybackController implements PlaybackBackend {
 
 	async play(trackId: number, options: SwitchAndPlayOptions = {}): Promise<void> {
 		const entryId = this.#options.getCurrentEntryId()
+		console.warn('TRACE play', entryId, new Error('x').stack)
 		invariant(entryId !== undefined, 'Only rows of the queue can be played')
 		this.playing = true
 
@@ -191,6 +192,7 @@ export class NativePlaybackController implements PlaybackBackend {
 	}
 
 	pause(): void {
+		console.warn('TRACE pause', new Error('x').stack)
 		this.playing = false
 		this.#setAnchor(this.#getPosition(), false)
 		if (this.#isLoaded) {
@@ -272,6 +274,7 @@ export class NativePlaybackController implements PlaybackBackend {
 	}
 
 	#handleMessage = (message: NativePlayerMessage): void => {
+		console.warn('TRACE msg', this.#revision, this.#entryId, this.#isLoaded, JSON.stringify(message))
 		if (message.type === 'error') {
 			this.#options.onError(message.reason, message.title)
 
