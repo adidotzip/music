@@ -1,8 +1,10 @@
 import { hasStoredAudio } from '#lib/library/discovery-tracks.ts'
-import type { AudioDownload } from './audio-download.ts'
+import { isAndroidApp } from '#lib/platform/desktop.ts'
+import { downloadNativeSong } from '#lib/platform/native-library.ts'
+import { type AudioDownload, normalizeExtension } from './audio-download.ts'
 import { downloadInnerTubeTrack, downloadWithYtdlp, getYtdlpStatus } from './innertube.ts'
 import { resolveSongMetadata } from './resolve-metadata.ts'
-import { getSavedDiscoveryTrack, saveDiscoverySong } from './save-track.ts'
+import { getSavedDiscoveryTrack, type SongAudio, saveDiscoverySong } from './save-track.ts'
 import { type DiscoverySong, hasIncompleteMetadata, UNKNOWN_ALBUM } from './song.ts'
 
 export interface DownloadSongResult {
@@ -53,7 +55,25 @@ export const getErrorReason = (error: unknown): string => {
 	return error instanceof Error && error.message ? error.message : m.discoveryErrorDownload()
 }
 
-const fetchAudio = async (song: DiscoverySong): Promise<AudioDownload> => {
+type FetchedAudio = SongAudio & Pick<AudioDownload, 'durationSeconds' | 'saveError'>
+
+/** Android has neither yt-dlp nor a copy in the Music folder. */
+const fetchNativeAudio = async (videoId: string): Promise<FetchedAudio> => {
+	const { extension, uri, size, lastModified } = await downloadNativeSong(videoId)
+
+	return {
+		audio: { kind: 'native-file', uri, size, lastModified, name: videoId },
+		extension: normalizeExtension(extension, ''),
+		durationSeconds: 0,
+		saveError: undefined,
+	}
+}
+
+const fetchAudio = async (song: DiscoverySong): Promise<FetchedAudio> => {
+	if (isAndroidApp()) {
+		return fetchNativeAudio(song.videoId)
+	}
+
 	const album = song.album === UNKNOWN_ALBUM ? undefined : song.album
 	if (!(await isYtdlpAvailable())) {
 		return downloadInnerTubeTrack({ ...song, album })

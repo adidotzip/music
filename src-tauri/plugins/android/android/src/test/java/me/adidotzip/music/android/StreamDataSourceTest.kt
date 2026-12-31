@@ -114,6 +114,17 @@ class StreamDataSourceTest {
     }
 
     @Test
+    fun `asks the client that got the last song first`() {
+        load()
+        asked.clear()
+        // As if another song was played.
+        factory.forgetLocations()
+
+        assertArrayEquals(audio, load())
+        assertEquals(listOf(2), asked)
+    }
+
+    @Test
     fun `gives the reason of the first client when nobody gets it`() {
         refuseAll = true
 

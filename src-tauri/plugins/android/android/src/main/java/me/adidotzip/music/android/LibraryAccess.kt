@@ -51,7 +51,7 @@ class LibraryAccess(private val context: Context) {
     private val resolver: ContentResolver = context.contentResolver
 
     /** Providers can be slow, the main thread must not wait for them. */
-    private val worker = Executors.newFixedThreadPool(2)
+    private val worker = Executors.newFixedThreadPool(4)
 
     fun createDirectoryIntent(invoke: Invoke): Intent {
         val initialUri = invoke.parseArgs(PickDirectoryArgs::class.java).initialUri

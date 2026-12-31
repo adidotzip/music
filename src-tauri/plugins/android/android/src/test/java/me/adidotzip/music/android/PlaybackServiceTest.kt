@@ -285,10 +285,10 @@ class PlaybackServiceTest {
             bridge::playItem,
             JSONObject()
                 .put("revision", ++revision)
-                .put("item", createQueueItem(2, "adi-stream://youtube/id"))
+                .put("item", createQueueItem(2, "adi-stream://youtube/unknown"))
                 .put("play", true),
         )
-        sync(0, createQueueItem(2, "adi-stream://youtube/id"), createItem(3))
+        sync(0, createQueueItem(2, "adi-stream://youtube/unknown"), createItem(3))
         waitUntil("the error") { messages.any { it.getString("type") == "error" } }
 
         assertTrue(messages.drop(before).none { it.optInt("entryId") == 2 && it.optBoolean("isFinished") })

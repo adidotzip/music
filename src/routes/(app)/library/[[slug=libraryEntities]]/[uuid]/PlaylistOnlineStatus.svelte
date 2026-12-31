@@ -7,7 +7,7 @@
 	import { playlistDownloads } from '#lib/discovery/playlist-downloads.svelte.ts'
 	import { getPlaylistDownloadState } from '#lib/discovery/playlist-import.ts'
 	import { formatProgress, playlistImports } from '#lib/discovery/playlist-imports.svelte.ts'
-	import { isDesktopApp } from '#lib/platform/desktop.ts'
+	import { hasOnlineCatalog } from '#lib/platform/desktop.ts'
 
 	interface Props {
 		playlistId: number
@@ -16,7 +16,7 @@
 
 	const { playlistId, source }: Props = $props()
 
-	const canDownload = isDesktopApp()
+	const canDownload = hasOnlineCatalog()
 
 	const downloadState = createQuery({
 		key: () => [playlistId],

@@ -6,7 +6,7 @@ import { hasStoredAudio } from '#lib/library/discovery-tracks.ts'
 import { knownOrUndefined } from '#lib/library/format.ts'
 import type { TrackData } from '#lib/library/get/value.ts'
 import { toggleFavoriteTrack } from '#lib/library/playlists-actions.ts'
-import { hasOnlineCatalog, isDesktopApp } from '#lib/platform/desktop.ts'
+import { hasOnlineCatalog } from '#lib/platform/desktop.ts'
 import { openOnlineAlbum, openOnlineArtist } from '../discovery/catalog-navigation.ts'
 import { downloadSongWithFeedback } from '../discovery/song-download.ts'
 import type { MenuActionItem, MenuItem } from '../menu/types.ts'
@@ -140,7 +140,7 @@ export const useTrackMenuItems = (
 		// In a future we should handle ability to view multiple artists
 		const artistName = knownOrUndefined(track.artists[0])
 		const downloadableSong =
-			isDesktopApp() && !hasStoredAudio(track) ? songFromSavedTrack(track) : undefined
+			hasOnlineCatalog() && !hasStoredAudio(track) ? songFromSavedTrack(track) : undefined
 
 		const predefinedItems: UnfilteredPredefinedMenuItem[] = [
 			{

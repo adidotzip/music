@@ -13,6 +13,7 @@ import { sha256Hex } from '#lib/helpers/hash.ts'
 import { discoveryTrackUuid, hasStoredAudio } from '#lib/library/discovery-tracks.ts'
 import { createImageRecord } from '#lib/library/scan-actions/scanner/steps/create-image-record.ts'
 import { dbImportTrack } from '#lib/library/scan-actions/scanner/steps/import-track.ts'
+import { isNativeFile, type NativeFile } from '#lib/platform/native-file.ts'
 import type { AudioExtension } from './audio-download.ts'
 import { type DiscoverySong, getSongArtists, UNKNOWN_ALBUM, UNKNOWN_ARTIST } from './song.ts'
 
@@ -25,7 +26,8 @@ const MAX_AUDIO_BYTES = 300 * 1024 * 1024
 const DEFAULT_AUDIO_TYPE = 'audio/mp4'
 
 export interface SongAudio {
-	audio: Blob
+	/** The Android app keeps songs in files of its own and only knows their address here. */
+	audio: Blob | NativeFile
 	extension: AudioExtension
 }
 
@@ -45,15 +47,19 @@ const safeFilePart = (value: string): string =>
 export const songUuid = (videoId: string): string =>
 	discoveryTrackUuid({ source: 'youtube', id: videoId })
 
-const createAudioFile = (song: DiscoverySong, stored: SongAudio | undefined): File => {
+const createAudioFile = (song: DiscoverySong, stored: SongAudio | undefined): File | NativeFile => {
 	const extension = stored?.extension ?? 'm4a'
 	const parts = [song.artist, song.title, song.videoId].map(safeFilePart)
+	const name = `${parts[0]} - ${parts[1]} [${parts[2]}].${extension}`
+	const audio = stored?.audio
+	if (isNativeFile(audio)) {
+		return { ...audio, name }
+	}
 
-	return new File(
-		stored ? [stored.audio] : [],
-		`${parts[0]} - ${parts[1]} [${parts[2]}].${extension}`,
-		{ type: stored?.audio.type || DEFAULT_AUDIO_TYPE, lastModified: Date.now() },
-	)
+	return new File(audio ? [audio] : [], name, {
+		type: audio?.type || DEFAULT_AUDIO_TYPE,
+		lastModified: Date.now(),
+	})
 }
 
 const assertAudioIsStorable = ({ audio }: SongAudio): void => {

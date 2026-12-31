@@ -14,7 +14,7 @@
 - Downloading a playlist asks yt-dlp for its version once instead of for every song.
 - Songs whose tags name an artist twice can be added to the library.
 - The app is available for Android. It plays music natively, also in the background and with the page closed, with controls in the notification, on the lock screen and on Bluetooth devices. Folders stay where they are and need no storage permission. The equalizer sounds the same as everywhere else.
-- Discover and streaming are part of the Android app, also in the background and with the equalizer. Downloads stay part of the desktop app.
+- Discover, streaming and downloads are part of the Android app, also in the background and with the equalizer. Downloaded songs and playlists play without a connection. Songs that were streamed recently start again at once.
 - The desktop app is available for Linux on x86_64, as a `.deb` package and an AppImage.
 - The desktop app starts on systems without IPv6.
 - The background of the player is blurred more, and more and more toward the lyrics without a visible edge. Lyrics fade out at the top and bottom instead of being cut off.
@@ -33,7 +33,7 @@
 - Searching for an artist shows their profile above the results.
 - Discover opens with recommendations, mixes and new releases. They are picked on the device from what you like and play, and songs can be marked as not interesting.
 - Artists in the library show their picture, their albums and their online profile in the desktop app.
-- Streaming and downloads are offered in the desktop app only.
+- Streaming and downloads are offered in the desktop and Android apps only.
 - macOS Now Playing shows the title, artist, album and cover of streamed songs instead of the title of the YouTube page, and its buttons control the player.
 - Covers of local files reach the system media controls again, and a new song no longer shows the previous cover while its own is loading.
 - Downloads without yt-dlp work again where YouTube rejected them with HTTP 403. They are also copied to the Music folder.

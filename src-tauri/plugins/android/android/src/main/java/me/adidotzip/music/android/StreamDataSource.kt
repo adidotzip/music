@@ -3,6 +3,7 @@ package me.adidotzip.music.android
 import android.net.Uri
 import android.util.Log
 import androidx.annotation.OptIn
+import androidx.annotation.VisibleForTesting
 import androidx.media3.common.C
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.BaseDataSource
@@ -11,6 +12,7 @@ import androidx.media3.datasource.DataSpec
 import androidx.media3.datasource.HttpDataSource
 import java.io.IOException
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicInteger
 import org.json.JSONObject
 
 /** Where the audio of a song is right now. It is only served to the app that asked for it. */
@@ -63,6 +65,7 @@ class StreamDataSource private constructor(
     private val resolver: () -> StreamResolver,
     private val http: HttpDataSource,
     private val locations: MutableMap<String, StreamLocation>,
+    private val favoriteClient: AtomicInteger,
 ) : BaseDataSource(true) {
     private lateinit var dataSpec: DataSpec
     private lateinit var location: StreamLocation
@@ -103,25 +106,26 @@ class StreamDataSource private constructor(
             }
         }
 
+        // Songs are refused for the same reason as the one before, so what worked goes first.
+        val favorite = favoriteClient.get()
+        val clients = listOf(favorite) + (0..MAX_CLIENTS).filter { it != favorite }
         var failure: IOException? = null
-        var client = 0
-        while (true) {
+        for (client in clients) {
             try {
-                location = resolver().resolve(videoId, client)
-                    ?: throw failure ?: IOException("Nobody serves this song")
+                location = resolver().resolve(videoId, client) ?: break
                 openPart()
                 locations[videoId] = location
+                favoriteClient.set(client)
                 return
             } catch (error: IOException) {
-                if (error === failure || client >= MAX_CLIENTS) {
-                    throw error
-                }
                 Log.w(TAG, "Client $client does not get $videoId: ${error.message}")
                 // The first client is the most capable one, so its reason is the most accurate.
-                failure = failure ?: error
+                if (failure == null || client == 0) {
+                    failure = error
+                }
             }
-            client += 1
         }
+        throw failure ?: IOException("Nobody serves this song")
     }
 
     /** YouTube slows down whoever requests a whole song at once. */
@@ -184,9 +188,13 @@ class StreamDataSource private constructor(
         private val resolver: () -> StreamResolver = { RustStreamResolver },
     ) : DataSource.Factory {
         private val locations = ConcurrentHashMap<String, StreamLocation>()
+        private val favoriteClient = AtomicInteger()
+
+        @VisibleForTesting
+        internal fun forgetLocations() = locations.clear()
 
         override fun createDataSource(): DataSource =
-            StreamDataSource(resolver, http.createDataSource(), locations)
+            StreamDataSource(resolver, http.createDataSource(), locations, favoriteClient)
     }
 
     companion object {

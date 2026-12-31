@@ -5,6 +5,7 @@ import { type DatabaseChangeDetails, dispatchDatabaseChangedEvent } from '#lib/d
 import { keyRangeOnly } from '#lib/db/key-range.ts'
 import { dbDeleteOrphanedImagesWithTx } from '#lib/library/artwork/images.ts'
 import { recordLibraryChanges } from '#lib/library/get/library-index.ts'
+import type { FileEntity } from '#lib/platform/file-system.ts'
 
 export type TrackOperationsTransaction = IDBPTransaction<
 	AppDB,
@@ -156,9 +157,14 @@ export const dbRemoveUnusedArtistsWithTx = async (
 	return changes
 }
 
-export const dbRemoveTracks = async (trackIds: readonly number[]): Promise<void> => {
+/**
+ * Also used by the scanner, whose worker cannot delete files. Everyone else passes the result
+ * to `deleteNativeDownloads`.
+ * @returns the files of the removed tracks.
+ */
+export const dbRemoveTracks = async (trackIds: readonly number[]): Promise<FileEntity[]> => {
 	if (trackIds.length === 0) {
-		return
+		return []
 	}
 
 	const db = await getDatabase()
@@ -171,7 +177,7 @@ export const dbRemoveTracks = async (trackIds: readonly number[]): Promise<void>
 
 	if (existingTracks.length === 0) {
 		await tx.done
-		return
+		return []
 	}
 
 	const existingTrackIds = await Promise.all(
@@ -220,31 +226,33 @@ export const dbRemoveTracks = async (trackIds: readonly number[]): Promise<void>
 	await tx.done
 
 	dispatchDatabaseChangedEvent(changes)
+
+	return existingTracks.map(({ file }) => file)
 }
 
-export const dbRemoveAlbum = async (albumId: number): Promise<void> => {
+export const dbRemoveAlbum = async (albumId: number): Promise<FileEntity[]> => {
 	const db = await getDatabase()
 	const tx = db.transaction(['albums', 'tracks'], 'readonly')
 	const album = await tx.objectStore('albums').get(albumId)
 	if (!album) {
 		await tx.done
-		return
+		return []
 	}
 
 	const tracksIds = await tx.objectStore('tracks').index('album').getAllKeys(album.name)
 	await tx.done
 
 	// If no tracks references it, it will be deleted automatically
-	await dbRemoveTracks(tracksIds)
+	return dbRemoveTracks(tracksIds)
 }
 
-export const dbRemoveArtist = async (artistId: number): Promise<void> => {
+export const dbRemoveArtist = async (artistId: number): Promise<FileEntity[]> => {
 	const db = await getDatabase()
 	const tx = db.transaction(['artists', 'tracks'], 'readonly')
 	const artist = await tx.objectStore('artists').get(artistId)
 	if (!artist) {
 		await tx.done
-		return
+		return []
 	}
 
 	// Artists is an array, we want to remove all tracks that reference this artist, artist can have other names as well
@@ -256,5 +264,5 @@ export const dbRemoveArtist = async (artistId: number): Promise<void> => {
 	await tx.done
 
 	// If no tracks references it, it will be deleted automatically
-	await dbRemoveTracks(tracksIds)
+	return dbRemoveTracks(tracksIds)
 }

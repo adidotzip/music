@@ -17,6 +17,7 @@ import {
 	type NativeFile,
 } from '#lib/platform/native-file.ts'
 import {
+	deleteNativeDownloads,
 	getNativeAccessError,
 	listNativeAudioFiles,
 	pickNativeDirectory,
@@ -271,9 +272,9 @@ const dbRemoveDirectory = async (directoryId: number): Promise<void> => {
 		: await getPickedFileUris(directoryId)
 
 	const tracksToBeRemoved = await db.getAllKeysFromIndex('tracks', 'directory', directoryId)
-	await dbRemoveTracks(tracksToBeRemoved)
+	const removedFiles = await dbRemoveTracks(tracksToBeRemoved)
 	await db.delete('directories', directoryId)
-	await releaseNativeAccess(unusedAccess)
+	await Promise.all([releaseNativeAccess(unusedAccess), deleteNativeDownloads(removedFiles)])
 
 	dispatchDatabaseChangedEvent({
 		key: directoryId,

@@ -14,6 +14,8 @@ const COMMANDS: &[&str] = &[
     "pick_files",
     "list_audio_files",
     "release_access",
+    "download_song",
+    "delete_downloads",
     "watch_insets",
     "set_back_handler",
 ];

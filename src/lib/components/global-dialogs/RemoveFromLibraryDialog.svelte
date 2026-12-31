@@ -5,6 +5,7 @@
 	import { dbRemovePlaylist } from '#lib/library/playlists-actions.ts'
 	import { dbRemoveAlbum, dbRemoveArtist, dbRemoveTracks } from '#lib/library/remove.ts'
 	import { createUIAction } from '#lib/library/ui-action.ts'
+	import { deleteNativeDownloads } from '#lib/platform/native-library.ts'
 	import type { DialogOpenAccessor } from '../dialog/Dialog.svelte'
 
 	type RemoveLibraryItemOptions =
@@ -29,23 +30,23 @@
 	let { open }: RemoveFromLibraryDialogProps = $props()
 
 	const removeSingle = createUIAction({
-		action: (store: LibraryStoreName, id: number) => {
+		action: async (store: LibraryStoreName, id: number) => {
 			switch (store) {
 				case 'playlists':
 					return dbRemovePlaylist(id)
 				case 'tracks':
-					return dbRemoveTracks([id])
+					return deleteNativeDownloads(await dbRemoveTracks([id]))
 				case 'albums':
-					return dbRemoveAlbum(id)
+					return deleteNativeDownloads(await dbRemoveAlbum(id))
 				case 'artists':
-					return dbRemoveArtist(id)
+					return deleteNativeDownloads(await dbRemoveArtist(id))
 			}
 		},
 		successMessage: m.libraryItemRemovedFromLibrary(),
 	})
 
 	const removeMultipleTracks = createUIAction({
-		action: dbRemoveTracks,
+		action: async (ids: readonly number[]) => deleteNativeDownloads(await dbRemoveTracks(ids)),
 		successMessage: m.libraryItemsRemovedFromLibrary(),
 	})
 </script>

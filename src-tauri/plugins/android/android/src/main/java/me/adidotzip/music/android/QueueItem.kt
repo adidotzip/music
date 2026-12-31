@@ -20,13 +20,13 @@ class QueueItem {
     var artworkUrl: String? = null
     var durationMs: Long = 0
 
-    /** The player finds the cover of a file in the file itself, streams have an address for it. */
+    /** The player finds the cover of a file in the file itself, songs from YouTube have an address for it. */
     fun toMediaItem(): MediaItem {
         val metadata = MediaMetadata.Builder()
             .setTitle(title)
             .setArtist(artist)
             .setAlbumTitle(album)
-            .setArtworkUri(artworkUrl?.takeIf { Uri.parse(uri).scheme == StreamDataSource.SCHEME }?.let(Uri::parse))
+            .setArtworkUri(artworkUrl?.takeIf { Uri.parse(uri).scheme in ONLINE_SCHEMES }?.let(Uri::parse))
             .setIsPlayable(true)
             .setIsBrowsable(false)
             .setMediaType(MediaMetadata.MEDIA_TYPE_MUSIC)
@@ -58,6 +58,9 @@ class QueueItem {
     companion object {
         private const val TRACK_ID = "trackId"
         private const val DURATION = "durationMs"
+
+        /** Downloaded songs are files of the app itself, those of the listener are `content` addresses. */
+        private val ONLINE_SCHEMES = setOf(StreamDataSource.SCHEME, "file")
 
         fun from(item: MediaItem): QueueItem {
             val metadata = item.mediaMetadata

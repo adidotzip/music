@@ -1,5 +1,5 @@
-//! The app on Android, see `ANDROID.md`. Songs stream here but are not downloaded. Playback, storage access and the system bars are native, see
-//! `plugins/android`.
+//! The app on Android, see `ANDROID.md`. Playback, downloads, storage access and the system bars
+//! are native, see `plugins/android`.
 
 use tauri::http::{header, Request, Response, StatusCode};
 use tauri::{AppHandle, Manager, RunEvent, WebviewWindowBuilder, Wry};

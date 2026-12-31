@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="adi_downloads">डाउनलोड</string>
+    <string name="adi_downloading">गाने डाउनलोड हो रहे हैं</string>
+</resources>

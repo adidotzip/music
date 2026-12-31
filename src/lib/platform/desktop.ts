@@ -27,14 +27,14 @@ const isNativeApp = (): boolean => Boolean(getBridge()?.core?.invoke)
 export const isAndroidApp = (): boolean => isNativeApp() && isAndroid()
 
 /**
- * The app for macOS, Windows and Linux. The only one that downloads songs.
+ * The app for macOS, Windows and Linux.
  * @public
  */
 export const isDesktopApp = (): boolean => isNativeApp() && !isAndroid()
 
 /**
- * Whether songs, artists, albums and playlists can be looked up and streamed. The website
- * plays local files only.
+ * Whether songs, artists, albums and playlists can be looked up, streamed and downloaded. The
+ * website plays local files only.
  */
 export const hasOnlineCatalog = (): boolean => isNativeApp()
 

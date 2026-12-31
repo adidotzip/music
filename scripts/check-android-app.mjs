@@ -25,6 +25,7 @@ const RECENT_TASK = new RegExp(`Task\\{[^}]*#(\\d+)[^}]*${PACKAGE}`)
 const MUSIC_FOLDER = /^Music$/
 const USE_FOLDER = /^use this folder$/i
 const ALLOW = /^allow$/i
+const DOWNLOADED_SONG = /\.(?:m4a|webm)$/m
 const ANY_SONG = /Song \w+/
 
 const [apk, screenshots = 'android-screenshots'] = process.argv.slice(2)
@@ -215,6 +216,18 @@ const checkStreaming = async () => {
 		})
 		await sleep(3000)
 		takeScreenshot('streaming')
+		await waitFor('its menu opens', async () => {
+			await evaluate(
+				`document.querySelector('[role="listitem"] button[aria-label="More options"]').click()`,
+			)
+			await sleep(500)
+
+			return clickText('Download')
+		})
+		await waitFor('it is downloaded', () =>
+			Boolean(shell(`run-as ${PACKAGE} ls files/songs`).match(DOWNLOADED_SONG)),
+		)
+		takeScreenshot('downloaded')
 	}
 	await streams().catch((error) => {
 		console.log(`- Nothing streams here. ${error.message}`)

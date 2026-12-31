@@ -21,7 +21,10 @@ export interface AudioDownload {
 	saveError: string | undefined
 }
 
-const normalizeExtension = (extension: string | undefined, mimeType: string): AudioExtension => {
+export const normalizeExtension = (
+	extension: string | undefined,
+	mimeType: string,
+): AudioExtension => {
 	const known = AUDIO_EXTENSIONS.find((item) => item === extension?.toLowerCase())
 	if (known) {
 		return known

@@ -42,6 +42,7 @@ class SetEqualizerArgs {
 class AdiAndroidPlugin(private val activity: Activity) : Plugin(activity) {
     private val player = PlayerBridge(activity.applicationContext)
     private val library = LibraryAccess(activity.applicationContext)
+    private val downloads = SongDownloads(activity.applicationContext)
     private val system = SystemInterface()
 
     override fun load(webView: WebView) = system.attach(webView)
@@ -122,6 +123,12 @@ class AdiAndroidPlugin(private val activity: Activity) : Plugin(activity) {
 
     @Command
     fun releaseAccess(invoke: Invoke) = library.releaseAccess(invoke)
+
+    @Command
+    fun downloadSong(invoke: Invoke) = downloads.downloadSong(invoke)
+
+    @Command
+    fun deleteDownloads(invoke: Invoke) = downloads.deleteDownloads(invoke)
 
     /** Not listed as a command, only the Rust side calls it. */
     @Command

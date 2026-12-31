@@ -12,8 +12,8 @@ import androidx.media3.common.PlaybackException
 import androidx.media3.common.PlaybackParameters
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
+import androidx.media3.datasource.DataSource
 import androidx.media3.datasource.DefaultDataSource
-import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.audio.AudioSink
@@ -95,7 +95,7 @@ class PlaybackService : MediaSessionService() {
         // Opens files itself and leaves all other addresses to the streams.
         val dataSourceFactory = DefaultDataSource.Factory(
             this,
-            StreamDataSource.Factory(DefaultHttpDataSource.Factory()) { streamResolver() },
+            DataSource.Factory { Streams.createDataSource(this) },
         )
         val audioAttributes = AudioAttributes.Builder()
             .setUsage(C.USAGE_MEDIA)

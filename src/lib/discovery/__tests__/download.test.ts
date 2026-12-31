@@ -1,4 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { isAndroidApp } from '#lib/platform/desktop.ts'
+import { downloadNativeSong } from '#lib/platform/native-library.ts'
 import type { AudioDownload } from '../audio-download.ts'
 import type { downloadSong as DownloadSong } from '../download.ts'
 import { downloadInnerTubeTrack, downloadWithYtdlp, getYtdlpStatus } from '../innertube.ts'
@@ -10,6 +12,11 @@ vi.mock('../innertube.ts', () => ({
 	downloadWithYtdlp: vi.fn(),
 	getYtdlpStatus: vi.fn(),
 }))
+vi.mock('#lib/platform/desktop.ts', async (importOriginal) => ({
+	...(await importOriginal<object>()),
+	isAndroidApp: vi.fn(() => false),
+}))
+vi.mock('#lib/platform/native-library.ts', () => ({ downloadNativeSong: vi.fn() }))
 vi.mock('../save-track.ts', () => ({
 	getSavedDiscoveryTrack: vi.fn(),
 	saveDiscoverySong: vi.fn(),
@@ -54,6 +61,26 @@ describe('downloadSong', () => {
 
 	afterEach(() => {
 		vi.resetAllMocks()
+	})
+
+	it('lets native code save the song on Android', async () => {
+		vi.mocked(isAndroidApp).mockReturnValue(true)
+		vi.mocked(downloadNativeSong).mockResolvedValue({
+			uri: 'file:///data/songs/video.webm',
+			size: 5,
+			lastModified: 1,
+			extension: 'webm',
+		})
+
+		expect(await downloadSong(song)).toMatchObject({ trackId: 7, alreadyDownloaded: false })
+		expect(getYtdlpStatus).not.toHaveBeenCalled()
+		expect(saveDiscoverySong).toHaveBeenCalledWith(
+			expect.objectContaining({ duration: song.duration }),
+			expect.objectContaining({
+				audio: expect.objectContaining({ uri: 'file:///data/songs/video.webm', size: 5 }),
+				extension: 'webm',
+			}),
+		)
 	})
 
 	it('uses yt-dlp as soon as it is installed', async () => {

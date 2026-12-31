@@ -2,7 +2,7 @@
 
 The same SvelteKit interface and Rust backend as the [desktop app](DESKTOP.md), with playback, storage access and system integration written in Kotlin. It needs Android 8 (API 26) or newer with an up-to-date Android System WebView, version 130 or newer.
 
-It plays the music on the device and streams songs from Discover. Downloading songs is part of the desktop app only, its code is not compiled into the Android app, see `src-tauri/src/lib.rs`.
+It plays the music on the device, and streams and downloads songs from Discover.
 
 ## Architecture
 
@@ -24,6 +24,7 @@ Page (SvelteKit)                              Kotlin (src-tauri/plugins/android)
 | Notification, lock screen, Bluetooth | Media3 `MediaSession` | One session for all of them |
 | Equalizer | `AudioProcessor` in Kotlin | See [below](#equalizer) |
 | Files | Storage Access Framework | No storage permission, works with SD cards and other providers |
+| Downloads | Kotlin, in a foreground service | The audio never passes through the web view, and Android does not freeze the app meanwhile |
 | Tags | Rust (`lofty`) | Reads the few kilobytes with tags instead of whole files |
 
 ### Playback
@@ -40,8 +41,17 @@ Page (SvelteKit)                              Kotlin (src-tauri/plugins/android)
 
 - The desktop app streams through the embedded player of YouTube, which needs a visible page. The Android app plays the audio itself instead, so that it goes on in the background and with the equalizer.
 - A streamed song is queued as `adi-stream://youtube/<id>`. `StreamDataSource` asks the Rust InnerTube client for its location only when it is played, because locations expire after a few hours. It calls Rust through JNI (`android_streams.rs`) and needs no page.
-- It asks as the clients in `STREAM_CLIENTS` one after the other until the audio is served, and loads it in parts of 1 MB. Nothing is saved.
+- It asks as the clients in `STREAM_CLIENTS` one after the other until the audio is served, and loads it in parts of 1 MB. The client that got the last song is asked first.
+- `Streams.kt` keeps up to 256 MB of what was streamed in the cache of the app. Repeating a song, seeking back or downloading it then needs no network. Songs that were not loaded completely are dropped at the next start, because the rest could come from another client.
 - YouTube regularly stops serving individual clients. Unlike on desktop there is no yt-dlp or embedded player to fall back to, so songs are skipped with a message until the clients are updated.
+
+### Downloads
+
+- `SongDownloads` reads a song like the player does and writes it straight into `files/songs` of the app. The page gets the address of the file and saves it as the file of the track, so the song plays, sorts and is searched like any other.
+- A file only gets its final name when it is complete. What is not audio, such as an error page, is refused.
+- Other apps do not see the files. Removing a song from the library deletes its file, and so does uninstalling the app.
+- `DownloadService` keeps the app alive while something is downloaded. The page still chooses the next song of a playlist. Android may stop such work after some hours a day, the download can then be started again.
+- Title, artist and cover are kept in the library, the files have no tags.
 
 ### Equalizer
 
@@ -61,6 +71,7 @@ Page (SvelteKit)                              Kotlin (src-tauri/plugins/android)
 | `INTERNET` | Discover, streaming, lyrics, covers |
 | `ACCESS_NETWORK_STATE` | Otherwise the web view always believes to be online |
 | `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_MEDIA_PLAYBACK`, `WAKE_LOCK` | Playback in the background |
+| `FOREGROUND_SERVICE_DATA_SYNC` | Downloads in the background |
 
 None of them is asked for. Media notifications need no permission, and Bluetooth devices are controlled by the system. Backups are turned off, because they would send the library and the listening history to Google.
 

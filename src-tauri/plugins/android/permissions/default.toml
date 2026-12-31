@@ -14,6 +14,8 @@ permissions = [
     "allow-pick-files",
     "allow-list-audio-files",
     "allow-release-access",
+    "allow-download-song",
+    "allow-delete-downloads",
     "allow-watch-insets",
     "allow-set-back-handler",
 ]

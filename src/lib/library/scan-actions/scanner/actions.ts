@@ -266,6 +266,25 @@ const findTrackByMixedFileEntity = async (handle: FileEntity, tracks: Track[]) =
 	return null
 }
 
+/** Native code reads the tags of several files at once. Others are loaded into memory whole. */
+const CONCURRENT_NATIVE_FILES = 4
+
+const forEachFile = async (
+	files: readonly FileEntity[],
+	action: (file: FileEntity) => Promise<void>,
+): Promise<void> => {
+	const pending = files.values()
+	const worker = async () => {
+		for (const file of pending) {
+			await action(file)
+		}
+	}
+	const [first] = files
+	await Promise.all(
+		Array.from({ length: isNativeFile(first) ? CONCURRENT_NATIVE_FILES : 1 }, worker),
+	)
+}
+
 const scanExistingDirectory = async (handles: FileEntity[], directoryId: number) => {
 	const db = await getDatabase()
 
@@ -277,7 +296,7 @@ const scanExistingDirectory = async (handles: FileEntity[], directoryId: number)
 
 	const scannedAt = Date.now()
 
-	for (const handle of handles) {
+	await forEachFile(handles, async (handle) => {
 		tracker.current += 1
 
 		try {
@@ -304,7 +323,7 @@ const scanExistingDirectory = async (handles: FileEntity[], directoryId: number)
 			) {
 				tracker.sendMsg(false)
 
-				continue
+				return
 			}
 
 			await processor.parseAndEnqueue({
@@ -318,7 +337,7 @@ const scanExistingDirectory = async (handles: FileEntity[], directoryId: number)
 		} catch {
 			// we ignore errors and just move on to the next track.
 		}
-	}
+	})
 
 	await processor.drain()
 
@@ -347,7 +366,7 @@ const scanNewDirectory = async (handles: FileEntity[], directoryId: number) => {
 	const processor = new TrackProcessor(tracker)
 	const scannedAt = Date.now()
 
-	for (const handle of handles) {
+	await forEachFile(handles, async (handle) => {
 		tracker.current += 1
 
 		try {
@@ -362,7 +381,7 @@ const scanNewDirectory = async (handles: FileEntity[], directoryId: number) => {
 		} catch {
 			// we ignore errors and just move on to the next track
 		}
-	}
+	})
 
 	await processor.drain()
 

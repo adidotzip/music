@@ -1,5 +1,5 @@
 import { invokeNative } from './desktop.ts'
-import type { NativeDirectory, NativeFile } from './native-file.ts'
+import { isNativeFile, type NativeDirectory, type NativeFile } from './native-file.ts'
 
 /** @public */
 export type NativeAccessError = 'permission-denied' | 'not-found' | 'error'
@@ -61,4 +61,25 @@ export const getNativeAccessError = (error: unknown): NativeAccessError => {
 		typeof error === 'object' && error !== null && 'code' in error ? error.code : undefined
 
 	return code === 'permission-denied' || code === 'not-found' ? code : 'error'
+}
+
+export interface NativeDownload {
+	uri: string
+	size: number
+	lastModified: number
+	extension: string
+}
+
+/** Saves the audio of a song in the storage of the Android app. The page never holds it. */
+export const downloadNativeSong = (videoId: string): Promise<NativeDownload> =>
+	invokeNative('plugin:adi-android|download_song', { videoId })
+
+/** Downloads have no other owner than the library. Files of the listener are left alone. */
+export const deleteNativeDownloads = async (files: readonly unknown[]): Promise<void> => {
+	const uris = files
+		.filter(isNativeFile)
+		.flatMap(({ uri }) => (uri.startsWith('file:') ? [uri] : []))
+	if (uris.length > 0) {
+		await invokeNative('plugin:adi-android|delete_downloads', { uris })
+	}
 }

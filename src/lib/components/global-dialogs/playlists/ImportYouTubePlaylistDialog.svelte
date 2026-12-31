@@ -17,7 +17,6 @@
 		isAbortError,
 		playlistImports,
 	} from '#lib/discovery/playlist-imports.svelte.ts'
-	import { isDesktopApp } from '#lib/platform/desktop.ts'
 
 	let { open }: ImportYouTubePlaylistDialogProps = $props()
 	let playlistUrl = $state('')
@@ -88,7 +87,7 @@
 			required
 		/>
 		<p class="text-body-sm text-onSurfaceVariant">
-			{isDesktopApp() ? m.youtubeImportExplanation() : m.androidImportExplanation()}
+			{m.youtubeImportExplanation()}
 		</p>
 		{#if sourceId !== undefined && progress}
 			{const id = sourceId}

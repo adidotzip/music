@@ -1,5 +1,9 @@
+import { isAndroid } from './ua.ts'
+
 const LOW_END_PROCESSORS = 2
 const LOW_END_MEMORY_GB = 2
+/** Phones share their memory with the system, and draw more pixels with less power. */
+const LOW_END_ANDROID_MEMORY_GB = 4
 
 declare global {
 	interface Window {
@@ -50,6 +54,7 @@ export const isLowEndDevice = (): boolean => {
 	return (
 		window.__ADI_SOFTWARE_RENDERING__ === true ||
 		(hardwareConcurrency > 0 && hardwareConcurrency <= LOW_END_PROCESSORS) ||
-		(deviceMemory !== undefined && deviceMemory <= LOW_END_MEMORY_GB)
+		(deviceMemory !== undefined &&
+			deviceMemory <= (isAndroid() ? LOW_END_ANDROID_MEMORY_GB : LOW_END_MEMORY_GB))
 	)
 }
