@@ -10,7 +10,13 @@ import android.content.pm.ServiceInfo
 import android.os.Looper
 import android.os.SystemClock
 import app.tauri.plugin.Invoke
+import android.net.Uri
 import java.io.File
+import okhttp3.mockwebserver.Dispatcher
+import okhttp3.mockwebserver.MockResponse
+import okhttp3.mockwebserver.MockWebServer
+import okhttp3.mockwebserver.RecordedRequest
+import okio.Buffer
 import kotlin.random.Random
 import org.json.JSONArray
 import org.json.JSONObject
@@ -233,6 +239,41 @@ class PlaybackServiceTest {
     }
 
     @Test
+    fun `changes from a file to a stream and back`() {
+        val audio = createWaveFile(context, "stream", 60_000).readBytes()
+        val server = MockWebServer()
+        server.dispatcher = object : Dispatcher() {
+            override fun dispatch(request: RecordedRequest): MockResponse {
+                val (start, last) = request.getHeader("Range")!!.removePrefix("bytes=").split("-").map(String::toInt)
+                val end = minOf(last, audio.size - 1)
+
+                return MockResponse()
+                    .setResponseCode(206)
+                    .addHeader("Content-Range", "bytes $start-$end/${audio.size}")
+                    .setBody(Buffer().write(audio, start, end - start + 1))
+            }
+        }
+        val url = Uri.parse(server.url("/song").toString())
+        PlaybackService.streamResolver = { StreamResolver { _, client -> StreamLocation(url, "app", client) } }
+        connect()
+        loadPaused(1)
+
+        call(
+            bridge::playItem,
+            JSONObject()
+                .put("revision", ++revision)
+                .put("item", createQueueItem(2, "adi-stream://youtube/id"))
+                .put("positionMs", 0)
+                .put("play", true),
+        )
+        waitForState("the stream") { it.optInt("entryId") == 2 && it.optBoolean("isAdvancing") }
+
+        loadPaused(3)
+        server.shutdown()
+        assertTrue(messages.none { it.getString("type") == "error" })
+    }
+
+    @Test
     fun `tells the system what plays`() {
         connect()
         playAll(createItem(1))
@@ -252,14 +293,13 @@ class PlaybackServiceTest {
     @Test
     fun `remembers queue and position for the next start`() {
         connect()
-        playAll(createItem(1), createItem(2))
-        waitForPlayback()
-        call(bridge::seek, JSONObject().put("revision", ++revision).put("positionMs", 30_000))
-        call(bridge::pause, JSONObject().put("revision", ++revision))
+        loadPaused(1)
+        sync(0, createItem(1), createItem(2))
+        call(bridge::seek, JSONObject().put("revision", ++revision).put("positionMs", 40_000))
 
         waitUntil("the saved position") {
             // Saving happens on a thread that also follows the clock of the test.
-            (PlaybackStore.get(context).readQueue()?.positionMs ?: 0) >= 30_000
+            (PlaybackStore.get(context).readQueue()?.positionMs ?: 0) >= 40_000
         }
 
         val queue = PlaybackStore.get(context).readQueue()!!

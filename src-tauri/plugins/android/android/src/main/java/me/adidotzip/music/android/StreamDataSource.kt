@@ -67,6 +67,7 @@ class StreamDataSource private constructor(
     private lateinit var dataSpec: DataSpec
     private lateinit var location: StreamLocation
     private var uri: Uri? = null
+    private var isTransferring = false
     private var position = 0L
     private var end = C.LENGTH_UNSET.toLong()
 
@@ -84,6 +85,7 @@ class StreamDataSource private constructor(
         readTotalLength()?.let { total ->
             end = if (end == C.LENGTH_UNSET.toLong()) total else minOf(end, total)
         }
+        isTransferring = true
         transferStarted(dataSpec)
 
         return if (end == C.LENGTH_UNSET.toLong()) end else end - position
@@ -169,8 +171,9 @@ class StreamDataSource private constructor(
 
     override fun close() {
         http.close()
-        if (uri != null) {
-            uri = null
+        uri = null
+        if (isTransferring) {
+            isTransferring = false
             transferEnded()
         }
     }

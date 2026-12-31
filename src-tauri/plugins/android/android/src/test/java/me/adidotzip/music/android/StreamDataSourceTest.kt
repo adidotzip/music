@@ -4,6 +4,7 @@ import android.net.Uri
 import androidx.media3.common.C
 import androidx.media3.datasource.DataSpec
 import androidx.media3.datasource.DefaultHttpDataSource
+import androidx.media3.exoplayer.upstream.DefaultBandwidthMeter
 import java.io.IOException
 import okhttp3.mockwebserver.Dispatcher
 import okhttp3.mockwebserver.MockResponse
@@ -18,6 +19,7 @@ import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
 
 @RunWith(RobolectricTestRunner::class)
 class StreamDataSourceTest {
@@ -67,6 +69,16 @@ class StreamDataSourceTest {
                 else -> null
             }
         }
+    }
+
+    @Test
+    fun `can be closed when it could not be opened`() {
+        refuseAll = true
+        val meter = DefaultBandwidthMeter.Builder(RuntimeEnvironment.getApplication()).build()
+        val source = factory.createDataSource().apply { addTransferListener(meter.transferListener) }
+
+        assertThrows(IOException::class.java) { source.open(DataSpec(Uri.parse("adi-stream://youtube/a-Video_1"))) }
+        source.close()
     }
 
     private fun load(position: Long = 0): ByteArray {

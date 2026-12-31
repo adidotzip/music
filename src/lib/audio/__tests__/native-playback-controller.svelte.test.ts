@@ -152,6 +152,19 @@ describe('NativePlaybackController', () => {
 		expect(context.player.play).toHaveBeenCalledTimes(1)
 	})
 
+	it('does not mistake the position of the previous song for the one of the next', async () => {
+		await start(1)
+		report({ entryId: 1, isAdvancing: false, isBuffering: true, positionMs: 42_000 })
+		expect(context.controller.currentTime).toBe(0)
+
+		report({ entryId: 1, positionMs: 1000 })
+		report({ entryId: 2, isAdvancing: false, isBuffering: true, positionMs: 42_000 })
+		expect(context.controller.currentTime).toBe(0)
+
+		report({ entryId: 2, positionMs: 500 })
+		expect(context.controller.currentTime).toBeCloseTo(0.5, 1)
+	})
+
 	it('tells apart repetitions, skips and the end of the queue', async () => {
 		await start(1)
 		report({ entryId: 1, transition: 'repeat' })

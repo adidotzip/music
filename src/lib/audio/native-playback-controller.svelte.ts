@@ -291,6 +291,7 @@ export class NativePlaybackController implements PlaybackBackend {
 		if (entryId !== this.#entryId) {
 			const previousPosition = this.#getPosition()
 			this.#entryId = entryId
+			this.#setAnchor(0, false)
 			this.#applyState(message)
 			this.#options.onRowChange({
 				entryId,
@@ -316,7 +317,9 @@ export class NativePlaybackController implements PlaybackBackend {
 			this.duration = state.durationMs / 1000
 		}
 		this.#anchor.speed = state.speed
-		this.#setAnchor(state.positionMs / 1000, state.isAdvancing)
+		// Until a song is loaded, the position can still be the one of the song before.
+		const position = state.isBuffering ? this.#getPosition() : state.positionMs / 1000
+		this.#setAnchor(position, state.isAdvancing)
 	}
 
 	#getPosition(): number {

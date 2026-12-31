@@ -6,6 +6,7 @@ import android.content.Intent
 import android.os.Bundle
 import android.util.Log
 import androidx.annotation.OptIn
+import androidx.annotation.VisibleForTesting
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
@@ -95,7 +96,7 @@ class PlaybackService : MediaSessionService() {
         // Opens files itself and leaves all other addresses to the streams.
         val dataSourceFactory = DefaultDataSource.Factory(
             this,
-            StreamDataSource.Factory(DefaultHttpDataSource.Factory()),
+            StreamDataSource.Factory(DefaultHttpDataSource.Factory()) { streamResolver() },
         )
         val audioAttributes = AudioAttributes.Builder()
             .setUsage(C.USAGE_MEDIA)
@@ -258,6 +259,10 @@ class PlaybackService : MediaSessionService() {
         const val ERROR_REASON = "reason"
 
         private const val TAG = "AdiPlayback"
+
+        /** Tests have no Rust library to ask. */
+        @VisibleForTesting
+        internal var streamResolver: () -> StreamResolver = { RustStreamResolver }
 
         /** The same as `RESTART_THRESHOLD_SECONDS` in `player.svelte.ts`. */
         private const val RESTART_THRESHOLD_MS = 3_000L
