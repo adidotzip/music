@@ -9,7 +9,7 @@ It plays the music on the device and streams songs from Discover. Downloading so
 ```
 Page (SvelteKit)                              Kotlin (src-tauri/plugins/android)
   PlayerStore                                   AdiAndroidPlugin   commands, listed in build.rs
-   ├─ QueueStore: the whole queue                ├─ PlayerBridge (same process)     
+   ├─ QueueStore: the whole queue                ├─ PlayerBridge ── same process
    └─ NativePlaybackController  ── commands ──►  │                       │
                                 ◄─ states ─────  │                 PlaybackService
   scan-actions/directories.ts   ── commands ──►  ├─ LibraryAccess   MediaSession + ExoPlayer
