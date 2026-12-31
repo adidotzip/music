@@ -13,7 +13,7 @@ const PACKAGE = 'me.adidotzip.music'
 const DEVTOOLS_PORT = 9333
 const TIMEOUT_MS = 60_000
 const SONG_SECONDS = 12
-const STREAMED_VIDEO = 'dQw4w9WgXcQ'
+const STREAMED_SONG = 'Rick Astley Never Gonna Give You Up'
 const SONGS = ['One', 'Two', 'Three']
 
 const NODE = /<node[^>]*>/g
@@ -26,7 +26,6 @@ const MUSIC_FOLDER = /^Music$/
 const USE_FOLDER = /^use this folder$/i
 const ALLOW = /^allow$/i
 const ANY_SONG = /Song \w+/
-const AUDIO_FOCUS = /focus/i
 
 const [apk, screenshots = 'android-screenshots'] = process.argv.slice(2)
 mkdirSync(screenshots, { recursive: true })
@@ -190,41 +189,38 @@ const createSong = (title) => {
 
 /** YouTube refuses most data centers, so this says what happens and never fails. */
 const checkStreaming = async () => {
-	const search = await evaluate(`Promise.race([
-		window.__TAURI__.core.invoke('innertube_search', { query: 'never gonna give you up' })
-			.then((songs) => songs.length + ' songs found', (error) => 'search failed: ' + error),
-		new Promise((resolve) => setTimeout(resolve, 60_000, 'search timed out')),
-	])`)
-	console.log(`- ${search}`)
-
 	shell('logcat -c')
-	await evaluate(`window.__TAURI__.core.invoke('plugin:adi-android|play_item', {
-		revision: 1_000_000, positionMs: 0, play: true, item: {
-			entryId: 1_000_000, trackId: -1, uri: 'adi-stream://youtube/${STREAMED_VIDEO}',
-			title: 'Song Streamed', durationMs: 0,
-		},
-	})`)
-	const end = Date.now() + 2 * TIMEOUT_MS
-	while (!isPlaying('Streamed') && Date.now() < end) {
-		await sleep(1000)
-	}
-	if (isPlaying('Streamed')) {
-		console.log('✓ a song streams')
+	await evaluate(`document.querySelector('nav a[href$="/discovery"]').click()`)
+	await waitFor('Discover opens', () => evaluate(`document.querySelector('form input') !== null`))
+	await evaluate(`(() => {
+		const input = document.querySelector('form input')
+		input.value = '${STREAMED_SONG}'
+		input.dispatchEvent(new Event('input', { bubbles: true }))
+		input.form.requestSubmit()
+	})()`)
+	await sleep(1000)
+	const streams = async () => {
+		await waitFor('a song is found', () =>
+			evaluate(
+				`document.querySelector('[role="listitem"] button[aria-label^="Play "]') !== null`,
+			),
+		)
+		await evaluate(
+			`document.querySelector('[role="listitem"] button[aria-label^="Play "]').click()`,
+		)
+		await waitFor('it streams', () => {
+			const { isPlaying, description } = getSession()
 
-		return
+			return isPlaying && !SONGS.some((title) => description.startsWith(`Song ${title}`))
+		})
+		await sleep(3000)
+		takeScreenshot('streaming')
 	}
-
-	const session = shell('dumpsys media_session')
-	console.log('- the song does not stream here:')
-	console.log(session.slice(session.indexOf(`package=${PACKAGE}`)).slice(0, 1500))
-	console.log(shell('logcat -d -s AdiPlayback AdiStream'))
-	console.log(
-		shell('dumpsys audio')
-			.split('\n')
-			.filter((line) => AUDIO_FOCUS.test(line))
-			.slice(-40)
-			.join('\n'),
-	)
+	await streams().catch((error) => {
+		console.log(`- Nothing streams here. ${error.message}`)
+		console.log(getSession())
+	})
+	console.log(shell('logcat -d -s AdiPlayer AdiPlayback AdiStream ExoPlayerImplInternal'))
 }
 
 const addMusic = () => {
@@ -321,16 +317,6 @@ const run = async () => {
 		await evaluate(`document.querySelector('#mini-player button[aria-label="Play"]')?.click()`)
 
 		return getSession().isPlaying
-	}).catch((error) => {
-		console.log(shell('logcat -d -s AdiPlayback'))
-		console.log(
-			shell('dumpsys audio')
-				.split('\n')
-				.filter((line) => AUDIO_FOCUS.test(line))
-				.slice(0, 60)
-				.join('\n'),
-		)
-		throw error
 	})
 	await checkStreaming()
 

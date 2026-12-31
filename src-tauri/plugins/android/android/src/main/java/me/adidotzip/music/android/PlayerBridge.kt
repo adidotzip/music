@@ -3,6 +3,7 @@ package me.adidotzip.music.android
 import android.content.ComponentName
 import android.content.Context
 import android.os.Bundle
+import android.util.Log
 import androidx.core.content.ContextCompat
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
@@ -155,6 +156,7 @@ class PlayerBridge(private val context: Context) : Player.Listener, MediaControl
 
     private fun command(invoke: Invoke, revision: Long, action: (MediaController) -> Unit) {
         withController(invoke) { controller ->
+            Log.d(TAG, "$revision: ${invoke.command}")
             this.revision = revision
             action(controller)
             invoke.resolve()
@@ -302,5 +304,9 @@ class PlayerBridge(private val context: Context) : Player.Listener, MediaControl
                 items.subList(change.start, change.start + change.added),
             )
         }
+    }
+
+    private companion object {
+        const val TAG = "AdiPlayer"
     }
 }
