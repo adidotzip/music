@@ -88,6 +88,18 @@ describe('library index', () => {
 		expect((await getLibraryIndex('artists')).size).toBe(0)
 	})
 
+	it('gives everyone who asks at the same time the current state', async () => {
+		expect(await getVisibleTracksCount()).toBe(0)
+		await dbImportTrack(createTrack(), undefined)
+
+		const [ids, count] = await Promise.all([
+			getLibraryItemIds('tracks', { sort: 'name' }),
+			getVisibleTracksCount(),
+		])
+		expect(ids).toHaveLength(1)
+		expect(count).toBe(1)
+	})
+
 	it('covers changes made after the snapshot was saved', async () => {
 		const kept = await dbImportTrack(createTrack({ name: 'Kept' }), undefined)
 		const removed = await dbImportTrack(createTrack({ name: 'Removed' }), undefined)

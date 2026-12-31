@@ -274,7 +274,8 @@ class StoreIndex<Store extends IndexedStoreName> {
 	}
 
 	getEntries(): Promise<Entries<Store>> {
-		if (this.#entries && this.#outdated.size === 0) {
+		// While a read is going on nothing is marked as outdated, but the entries still are.
+		if (this.#entries && this.#outdated.size === 0 && !this.#loading) {
 			return Promise.resolve(this.#entries)
 		}
 
