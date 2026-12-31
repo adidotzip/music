@@ -274,6 +274,27 @@ class PlaybackServiceTest {
     }
 
     @Test
+    fun `does not take a song that still loads for a finished one`() {
+        PlaybackService.streamResolver = { StreamResolver { _, _ -> throw java.io.IOException("Not now") } }
+        connect()
+        playAll(createItem(1, 1000))
+        waitForState("the end") { it.optBoolean("isFinished") }
+
+        val before = messages.size
+        call(
+            bridge::playItem,
+            JSONObject()
+                .put("revision", ++revision)
+                .put("item", createQueueItem(2, "adi-stream://youtube/id"))
+                .put("play", true),
+        )
+        sync(0, createQueueItem(2, "adi-stream://youtube/id"), createItem(3))
+        waitUntil("the error") { messages.any { it.getString("type") == "error" } }
+
+        assertTrue(messages.drop(before).none { it.optInt("entryId") == 2 && it.optBoolean("isFinished") })
+    }
+
+    @Test
     fun `tells the system what plays`() {
         connect()
         playAll(createItem(1))
