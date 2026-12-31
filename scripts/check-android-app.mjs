@@ -26,6 +26,7 @@ const MUSIC_FOLDER = /^Music$/
 const USE_FOLDER = /^use this folder$/i
 const ALLOW = /^allow$/i
 const ANY_SONG = /Song \w+/
+const AUDIO_FOCUS = /focus/i
 
 const [apk, screenshots = 'android-screenshots'] = process.argv.slice(2)
 mkdirSync(screenshots, { recursive: true })
@@ -216,7 +217,14 @@ const checkStreaming = async () => {
 	const session = shell('dumpsys media_session')
 	console.log('- the song does not stream here:')
 	console.log(session.slice(session.indexOf(`package=${PACKAGE}`)).slice(0, 1500))
-	console.log(shell(`logcat -d --pid=$(pidof ${PACKAGE}) *:I`).slice(-6000))
+	console.log(shell('logcat -d -s AdiPlayback AdiStream'))
+	console.log(
+		shell('dumpsys audio')
+			.split('\n')
+			.filter((line) => AUDIO_FOCUS.test(line))
+			.slice(-40)
+			.join('\n'),
+	)
 }
 
 const addMusic = () => {
@@ -309,6 +317,21 @@ const run = async () => {
 		return !getSession().isPlaying
 	})
 
+	await waitFor('and starts it again', async () => {
+		await evaluate(`document.querySelector('#mini-player button[aria-label="Play"]')?.click()`)
+
+		return getSession().isPlaying
+	}).catch((error) => {
+		console.log(shell('logcat -d -s AdiPlayback'))
+		console.log(
+			shell('dumpsys audio')
+				.split('\n')
+				.filter((line) => AUDIO_FOCUS.test(line))
+				.slice(0, 60)
+				.join('\n'),
+		)
+		throw error
+	})
 	await checkStreaming()
 
 	const crashes = shell('logcat -d -b crash')

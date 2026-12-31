@@ -4,6 +4,7 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.os.Bundle
+import android.util.Log
 import androidx.annotation.OptIn
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
@@ -168,6 +169,11 @@ class PlaybackService : MediaSessionService() {
             }
         }
 
+        /** Whether it was the listener, a call or unplugged headphones is not visible otherwise. */
+        override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
+            Log.i(TAG, "${if (playWhenReady) "Plays" else "Pauses"} for reason $reason")
+        }
+
         override fun onIsPlayingChanged(isPlaying: Boolean) {
             if (isPlaying) {
                 failuresInARow = 0
@@ -250,6 +256,8 @@ class PlaybackService : MediaSessionService() {
         const val COMMAND_PLAYBACK_ERROR = "me.adidotzip.music.PLAYBACK_ERROR"
         const val ERROR_TITLE = "title"
         const val ERROR_REASON = "reason"
+
+        private const val TAG = "AdiPlayback"
 
         /** The same as `RESTART_THRESHOLD_SECONDS` in `player.svelte.ts`. */
         private const val RESTART_THRESHOLD_MS = 3_000L
