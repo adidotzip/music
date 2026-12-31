@@ -6,6 +6,7 @@
 	import { isDatabaseOperationPending } from '#lib/db/lock-database.ts'
 	import { initPageQueries } from '#lib/db/query/page-query.svelte.ts'
 	import { Debounced } from '#lib/helpers/debounced.svelte.ts'
+	import { isAndroidApp } from '#lib/platform/desktop.ts'
 	import { isFileSystemAccessSupported } from '#lib/platform/file-system.ts'
 	import { getLocale, type Locale, setLocale } from '#i18n/runtime'
 	import AppearanceSection from './components/AppearanceSection.svelte'
@@ -55,7 +56,7 @@
 				<p>{m.settingsArtistArtworkPrivacy()}</p>
 			</div>
 
-			{#if !isFileSystemAccessSupported}
+			{#if !(isFileSystemAccessSupported || isAndroidApp())}
 				<MissingFsApiBanner />
 			{/if}
 			<DirectoriesList disabled={isDatabasePending} {directories} />

@@ -13,6 +13,8 @@
 - The desktop app no longer shows the menu of a web page with "Reload" and "Back".
 - Downloading a playlist asks yt-dlp for its version once instead of for every song.
 - Songs whose tags name an artist twice can be added to the library.
+- The app is available for Android. It plays music natively, also in the background and with the page closed, with controls in the notification, on the lock screen and on Bluetooth devices. Folders stay where they are and need no storage permission. The equalizer sounds the same as everywhere else.
+- Discover and streaming are part of the Android app, also in the background and with the equalizer. Downloads stay part of the desktop app.
 - The desktop app is available for Linux on x86_64, as a `.deb` package and an AppImage.
 - The desktop app starts on systems without IPv6.
 - The background of the player is blurred more, and more and more toward the lyrics without a visible edge. Lyrics fade out at the top and bottom instead of being cut off.

@@ -21,7 +21,7 @@
 </script>
 
 <script lang="ts">
-	import { isDesktopApp } from '#lib/platform/desktop.ts'
+	import { hasOnlineCatalog } from '#lib/platform/desktop.ts'
 
 	const { data, children } = $props()
 
@@ -39,7 +39,7 @@
 		{ value: 'artists', label: m.artists() },
 		{ value: 'playlists', label: m.playlists() },
 	] as const
-	const canImportYouTubePlaylist = isDesktopApp()
+	const canImportYouTubePlaylist = hasOnlineCatalog()
 
 	// Only read on the tracks slug, where `itemsIds` are track ids.
 	const allTracksRows = trackIdRows(() => itemsIds)

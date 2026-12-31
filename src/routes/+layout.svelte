@@ -2,6 +2,7 @@
 	import 'noph-ui/defaultTheme'
 	import { page } from '$app/state'
 	import { setupAppViewTransitions } from '#lib/components/view-transitions.svelte.ts'
+	import { watchNativeInsets } from '#lib/platform/native-interface.ts'
 	import { MainStore } from '#lib/stores/main/store.svelte.ts'
 	import { setMainStoreContext } from '#lib/stores/main/use-store.ts'
 
@@ -9,6 +10,8 @@
 
 	const mainStore = setMainStoreContext(new MainStore())
 	setupAppViewTransitions(() => mainStore.isReducedMotion)
+
+	watchNativeInsets()
 
 	$effect(() => {
 		if (page.data.htmlOverflow === 'auto') {

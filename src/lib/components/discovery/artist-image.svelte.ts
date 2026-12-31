@@ -1,5 +1,5 @@
 import { findArtist } from '#lib/discovery/catalog.ts'
-import { isDesktopApp } from '#lib/platform/desktop.ts'
+import { hasOnlineCatalog } from '#lib/platform/desktop.ts'
 
 const CONCURRENT_LOOKUPS = 2
 /** Artists that are only scrolled past are not worth a request. */
@@ -28,7 +28,7 @@ export const createArtistImage = (
 	$effect(() => {
 		const name = getName()
 		image = undefined
-		if (!(name && isDesktopApp())) {
+		if (!(name && hasOnlineCatalog())) {
 			return
 		}
 

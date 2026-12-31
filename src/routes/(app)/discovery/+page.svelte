@@ -98,6 +98,8 @@
 			onsubmit={(event) => {
 				event.preventDefault()
 				submitSearch()
+				// Uncovers the results on phones.
+				event.currentTarget.querySelector('input')?.blur()
 			}}
 		>
 			<IconButton
@@ -110,6 +112,9 @@
 				bind:value={searchTerm}
 				type="search"
 				name="search"
+				enterkeyhint="search"
+				autocapitalize="off"
+				autocomplete="off"
 				placeholder={m.discoverySearchPlaceholder()}
 				aria-label={m.discoverySearchPlaceholder()}
 				class="h-12 min-w-0 flex-1 bg-transparent pr-3 text-body-md text-onSurface placeholder:text-onSurface/54 outline-none!"

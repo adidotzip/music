@@ -1,7 +1,7 @@
 [package]
 name = "adi-music"
 version = "0.1.0"
-description = "Adi Music desktop application"
+description = "Adi Music for desktop and Android"
 authors = ["Adi"]
 edition = "2021"
 
@@ -14,11 +14,6 @@ tauri-build = { version = "2", features = [] }
 
 [dependencies]
 tauri = { version = "2", features = [] }
-tauri-plugin-dialog = "2"
-tauri-plugin-updater = "2"
-tauri-plugin-localhost = "2"
-discord-rich-presence = "1.1.0"
-souvlaki = "0.9.3"
 reqwest = { version = "0.12", default-features = false, features = ["rustls-tls", "json"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
@@ -26,9 +21,24 @@ base64 = "0.22"
 tokio = { version = "1", features = ["fs", "io-util", "macros", "process", "rt", "sync", "time"] }
 urlencoding = "2"
 
+[target.'cfg(not(target_os = "android"))'.dependencies]
+tauri-plugin-dialog = "2"
+tauri-plugin-updater = "2"
+tauri-plugin-localhost = "2"
+discord-rich-presence = "1.1.0"
+souvlaki = "0.9.3"
+
+[target.'cfg(target_os = "android")'.dependencies]
+tauri-plugin-adi-android = { path = "plugins/android" }
+jni = "0.21"
+lofty = "0.26"
+
 # The version Tauri uses, it only works with the web view of that one.
 [target.'cfg(target_os = "linux")'.dependencies]
 webkit2gtk = "3"
+
+[dev-dependencies]
+lofty = "0.26"
 
 [target.'cfg(target_os = "macos")'.dev-dependencies]
 objc = "0.2"

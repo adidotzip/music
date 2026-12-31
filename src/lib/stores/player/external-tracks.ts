@@ -4,7 +4,7 @@ import {
 	LEGACY_NO_NATIVE_DIRECTORY,
 	UNKNOWN_ITEM,
 } from '#lib/db/entities.ts'
-import { type DiscoverySong, getSongArtists } from '#lib/discovery/song.ts'
+import { type DiscoverySong, getSongArtists, songFromTrack } from '#lib/discovery/song.ts'
 import { getSavedYouTubeVideoId } from '#lib/library/discovery-tracks.ts'
 import type { TrackData } from '#lib/library/get/value.ts'
 
@@ -81,6 +81,22 @@ export class ExternalTrackRegistry {
 
 			return id
 		})
+	}
+
+	/** What is needed to {@link restore} tracks in another session. */
+	getSongs(ids: Iterable<number>): [id: number, song: DiscoverySong][] {
+		return [...new Set(ids)].flatMap((id) => {
+			const track = this.get(id)
+
+			return track ? [[id, songFromTrack(track, track.youtubeVideoId)] as const] : []
+		}) as [number, DiscoverySong][]
+	}
+
+	restore(songs: readonly [id: number, song: DiscoverySong][]): void {
+		for (const [id, song] of songs) {
+			this.#tracks.set(id, createExternalTrack(id, song))
+			this.#nextId = Math.min(this.#nextId, id - 1)
+		}
 	}
 
 	#removeUnreachable(): void {

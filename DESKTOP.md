@@ -1,6 +1,6 @@
 # Adi Music desktop
 
-The web app remains a local music library. Online discovery is available only in the Tauri desktop app.
+The web app remains a local music library. Online discovery is available in the installed apps, this one and the one for [Android](ANDROID.md).
 Discover searches songs, artists, albums, and YouTube Music playlists. Artists, albums and playlists have their own pages. Public playlists of any size can be added to Playlists without downloading audio.
 On macOS, closing the main window with Cmd+W minimizes it instead of stopping playback; use Cmd+Q to quit the app.
 
@@ -69,13 +69,15 @@ The app looks for a newer release when it starts and asks before installing it. 
 
 `src-tauri/src` contains:
 
+- `desktop.rs`: the app on macOS, Windows and Linux. `android.rs` is its counterpart, see [ANDROID.md](ANDROID.md)
 - `discovery.rs`: commands behind the Discover page
-- `innertube/`: YouTube Music client (`client` for requests, `page` for what all pages have in common, `parse` for search results, `playlist`, `artist` for artists and albums)
+- `online_audio.rs`: streaming and downloads
+- `innertube/`: YouTube Music client (`client` for requests, `page` for what all pages have in common, `parse` for search results, `player` for audio, `playlist`, `artist` for artists and albums)
 - `music_folder.rs`: copies of downloads in `Music/Adi Music`
 - `folder_import.rs`: folder selection on Linux
 - `itunes.rs`: fills gaps in song metadata
 - `ytdlp/`: optional use of an installed yt-dlp
-- `audio_response.rs`: format in which audio is handed to the web view, decoded by `src/lib/discovery/audio-download.ts`
+- `audio_response.rs`, `framing.rs`: format in which audio is handed to the web view, decoded by `src/lib/discovery/audio-download.ts`
 - `youtube_embed.rs`, `native_media.rs`, `discord.rs`, `updater.rs`: playback page, system media controls, Rich Presence, updates
 
 ## Playlists

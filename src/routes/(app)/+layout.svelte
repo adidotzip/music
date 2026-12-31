@@ -83,6 +83,7 @@
 	const mobileHrefs = $derived({
 		search: `${getLibraryHref('tracks')}${SEARCH_HASH}`,
 		home: getLibraryHref('tracks'),
+		discovery: resolve('/(app)/discovery'),
 		library: getLibraryHref(lastCollection),
 		settings: resolve('/(app)/settings'),
 	})
@@ -222,7 +223,7 @@
 	}
 
 	.page-overlay-container {
-		bottom: calc(env(safe-area-inset-bottom, 0px) - var(--safe-area-max-inset-bottom));
+		bottom: calc(var(--safe-area-inset-bottom) - var(--safe-area-max-inset-bottom));
 		--p-overlay-side: --spacing(4);
 		grid-template-columns: var(--p-overlay-side) 1fr minmax(0, --spacing(125)) 1fr var(
 				--p-overlay-side

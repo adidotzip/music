@@ -1,5 +1,5 @@
 import { knownOrUndefined } from '#lib/library/format.ts'
-import { isDesktopApp } from '#lib/platform/desktop.ts'
+import { hasOnlineCatalog } from '#lib/platform/desktop.ts'
 import { getInnerTubeLyrics, type InnerTubeTranscript } from './innertube.ts'
 import { UNKNOWN_ALBUM } from './song.ts'
 
@@ -260,7 +260,7 @@ const lookUpLyrics = async (query: LyricsQuery): Promise<Lyrics | undefined> => 
 		console.warn('Lyrics API lookup failed', error)
 	}
 
-	if (!(query.youtubeVideoId && isDesktopApp())) {
+	if (!(query.youtubeVideoId && hasOnlineCatalog())) {
 		return undefined
 	}
 

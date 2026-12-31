@@ -1,8 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { invokeDesktop } from '#lib/platform/desktop.ts'
+import { invokeNative } from '#lib/platform/desktop.ts'
 import { downloadInnerTubeTrack } from '../innertube.ts'
 
-vi.mock('#lib/platform/desktop.ts', () => ({ invokeDesktop: vi.fn() }))
+vi.mock('#lib/platform/desktop.ts', () => ({ invokeNative: vi.fn() }))
 
 const createAudioResponse = (): ArrayBuffer => {
 	const header = new TextEncoder().encode(
@@ -22,7 +22,7 @@ describe('InnerTube audio fallback', () => {
 	})
 
 	it('passes track tags and cover to the native audio tagger', async () => {
-		vi.mocked(invokeDesktop).mockResolvedValue(createAudioResponse())
+		vi.mocked(invokeNative).mockResolvedValue(createAudioResponse())
 
 		await downloadInnerTubeTrack({
 			videoId: 'video-123',
@@ -32,7 +32,7 @@ describe('InnerTube audio fallback', () => {
 			artwork: 'https://lh3.googleusercontent.com/album-cover=w544-h544-l90-rj',
 		})
 
-		expect(invokeDesktop).toHaveBeenCalledWith('download_track_bytes', {
+		expect(invokeNative).toHaveBeenCalledWith('download_track_bytes', {
 			videoId: 'video-123',
 			metadata: {
 				title: 'Song title',

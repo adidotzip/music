@@ -7,10 +7,10 @@ import {
 	lrcToTtml,
 	plainLyricsToTtml,
 } from '#lib/discovery/lyrics.ts'
-import { isDesktopApp } from '#lib/platform/desktop.ts'
+import { hasOnlineCatalog } from '#lib/platform/desktop.ts'
 
 vi.mock('#lib/discovery/innertube.ts', () => ({ getInnerTubeLyrics: vi.fn() }))
-vi.mock('#lib/platform/desktop.ts', () => ({ isDesktopApp: vi.fn() }))
+vi.mock('#lib/platform/desktop.ts', () => ({ hasOnlineCatalog: vi.fn() }))
 
 const query = {
 	title: 'Song',
@@ -109,7 +109,7 @@ describe('findLyrics', () => {
 	it('falls back to the YouTube transcript', async () => {
 		vi.spyOn(console, 'warn').mockImplementation(() => {})
 		mockApi(new Response(null, { status: 500 }))
-		vi.mocked(isDesktopApp).mockReturnValue(true)
+		vi.mocked(hasOnlineCatalog).mockReturnValue(true)
 		vi.mocked(getInnerTubeLyrics).mockResolvedValue({
 			videoId: 'video',
 			cues: [{ startOffsetMs: 500, text: 'Hello' }],

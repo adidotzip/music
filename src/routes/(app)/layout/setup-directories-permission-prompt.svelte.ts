@@ -1,4 +1,5 @@
 import { getDatabase } from '#lib/db/database.ts'
+import { isNativeDirectory } from '#lib/platform/native-file.ts'
 
 export interface DirectoryNeedingPermission {
 	name: string
@@ -14,8 +15,12 @@ const dbGetDirectoriesNeedingPermission = async () => {
 	const db = await getDatabase()
 	const directories = await db.getAll('directories')
 
+	// Android keeps the permission for its folders until it is taken away.
+	const browserDirectories = directories.flatMap(({ id, handle }) =>
+		isNativeDirectory(handle) ? [] : [{ id, handle }],
+	)
 	const dirsWithPermissions = await Promise.all(
-		directories.map(async (dir) => ({
+		browserDirectories.map(async (dir) => ({
 			...dir,
 			mode: await dir.handle.queryPermission({ mode: 'read' }),
 		})),

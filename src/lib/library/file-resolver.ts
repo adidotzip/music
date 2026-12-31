@@ -1,5 +1,6 @@
 import { getDatabase } from '#lib/db/database.ts'
 import type { FileEntity } from '#lib/platform/file-system.ts'
+import { isNativeDirectory, isNativeFile } from '#lib/platform/native-file.ts'
 import { isAndroid, isChromiumBased } from '#lib/platform/ua.ts'
 
 /** @public */
@@ -52,7 +53,7 @@ const resolveAndroidWorkaround = async (
 ): Promise<File | null> => {
 	const db = await getDatabase()
 	const dir = await db.get('directories', directoryId)
-	if (!dir) {
+	if (!dir || isNativeDirectory(dir.handle)) {
 		return null
 	}
 
@@ -85,6 +86,9 @@ export const resolveTrackFile = async (
 
 		if (entity instanceof File) {
 			file = entity
+		} else if (isNativeFile(entity)) {
+			// Only the native player opens these, the page never sees their audio.
+			return { status: 'error' }
 		} else if (isAndroid() && isChromiumBased()) {
 			file = await resolveAndroidWorkaround(directoryId, entity.name, askPermission)
 		} else {

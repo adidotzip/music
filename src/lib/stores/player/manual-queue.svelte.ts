@@ -11,6 +11,14 @@ export class ManualQueue implements UpcomingList {
 		return this.#entries.map((entry) => entry.trackId)
 	}
 
+	get rows(): readonly QueueItem[] {
+		return this.#entries
+	}
+
+	restore = (rows: readonly QueueItem[]): void => {
+		this.#entries = rows
+	}
+
 	get upcomingCount(): number {
 		return this.#entries.length
 	}

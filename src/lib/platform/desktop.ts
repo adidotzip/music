@@ -1,5 +1,13 @@
+import { isAndroid } from './ua.ts'
+
+/** Lets native code send messages to the page. */
+export interface NativeChannel<T> {
+	onmessage: (message: T) => void
+}
+
 interface TauriBridge {
 	core?: {
+		Channel?: new <T>(onmessage: (message: T) => void) => NativeChannel<T>
 		invoke?: <T>(command: string, args?: Record<string, unknown>) => Promise<T>
 	}
 	event?: {
@@ -12,14 +20,29 @@ const getBridge = (): TauriBridge | undefined =>
 		? undefined
 		: (window as Window & { __TAURI__?: TauriBridge }).__TAURI__
 
+/** Whether this is one of the installed apps instead of the website. */
+const isNativeApp = (): boolean => Boolean(getBridge()?.core?.invoke)
+
 /** @public */
-export const isDesktopApp = (): boolean => Boolean(getBridge()?.core?.invoke)
+export const isAndroidApp = (): boolean => isNativeApp() && isAndroid()
 
 /**
- * Calls a native command. Rejects outside of the desktop app.
+ * The app for macOS, Windows and Linux. The only one that downloads songs.
  * @public
  */
-export const invokeDesktop = <T = void>(
+export const isDesktopApp = (): boolean => isNativeApp() && !isAndroid()
+
+/**
+ * Whether songs, artists, albums and playlists can be looked up and streamed. The website
+ * plays local files only.
+ */
+export const hasOnlineCatalog = (): boolean => isNativeApp()
+
+/**
+ * Calls a native command. Rejects outside of the installed apps.
+ * @public
+ */
+export const invokeNative = <T = void>(
 	command: string,
 	args?: Record<string, unknown>,
 ): Promise<T> => {
@@ -32,10 +55,10 @@ export const invokeDesktop = <T = void>(
 }
 
 /**
- * Subscribes to a native event. Outside of the desktop app this is a no-op.
+ * Subscribes to a native event. Outside of the installed apps this is a no-op.
  * @public
  */
-export const listenDesktop = async <T>(
+export const listenNative = async <T>(
 	event: string,
 	handler: (payload: T) => void,
 ): Promise<() => void> => {
@@ -47,4 +70,14 @@ export const listenDesktop = async <T>(
 	const unlisten = await listen<T>(event, ({ payload }) => handler(payload))
 
 	return unlisten
+}
+
+/** Creates an argument for native commands that report back more than once. */
+export const createNativeChannel = <T>(onmessage: (message: T) => void): NativeChannel<T> => {
+	const Channel = getBridge()?.core?.Channel
+	if (!Channel) {
+		throw new Error(m.desktopAppRequired())
+	}
+
+	return new Channel<T>(onmessage)
 }

@@ -12,9 +12,13 @@ import {
 	searchArtists,
 } from '#lib/discovery/catalog.ts'
 import type { InnerTubeArtist, InnerTubeSearchEntity } from '#lib/discovery/innertube.ts'
-import { invokeDesktop } from '#lib/platform/desktop.ts'
+import { invokeNative } from '#lib/platform/desktop.ts'
 
-vi.mock('#lib/platform/desktop.ts', () => ({ invokeDesktop: vi.fn(), isDesktopApp: () => true }))
+vi.mock('#lib/platform/desktop.ts', () => ({
+	invokeNative: vi.fn(),
+	hasOnlineCatalog: () => true,
+	isDesktopApp: () => true,
+}))
 
 const THUMBNAIL = 'https://yt3.ggpht.com/artist=s512'
 
@@ -51,7 +55,7 @@ describe('online catalog', () => {
 	})
 
 	it('requests an artist once and answers from the cache afterwards', async () => {
-		vi.mocked(invokeDesktop).mockResolvedValue(createArtist())
+		vi.mocked(invokeNative).mockResolvedValue(createArtist())
 
 		const [first, second] = await Promise.all([
 			getArtistProfile('UC1'),
@@ -61,13 +65,13 @@ describe('online catalog', () => {
 
 		expect(first).toBe(second)
 		expect(third).toEqual(first)
-		expect(invokeDesktop).toHaveBeenCalledExactlyOnceWith('innertube_artist', {
+		expect(invokeNative).toHaveBeenCalledExactlyOnceWith('innertube_artist', {
 			artistId: 'UC1',
 		})
 	})
 
 	it('keeps missing fields empty and drops images of unknown hosts', async () => {
-		vi.mocked(invokeDesktop).mockResolvedValue(
+		vi.mocked(invokeNative).mockResolvedValue(
 			createArtist({ thumbnail: 'https://example.com/a.jpg', banner: 'http://x/y.jpg' }),
 		)
 
@@ -81,7 +85,7 @@ describe('online catalog', () => {
 
 	it('falls back to an outdated profile when it cannot be renewed', async () => {
 		vi.spyOn(console, 'warn').mockImplementation(() => {})
-		vi.mocked(invokeDesktop).mockResolvedValueOnce(createArtist())
+		vi.mocked(invokeNative).mockResolvedValueOnce(createArtist())
 		await getArtistProfile('UC1')
 		const db = await getDatabase()
 		const entry = await db.get('discoveryCache', 'artist:UC1')
@@ -89,26 +93,26 @@ describe('online catalog', () => {
 			throw new Error('Expected the profile to be cached.')
 		}
 		await db.put('discoveryCache', { ...entry, fetchedAt: 0 })
-		vi.mocked(invokeDesktop).mockRejectedValue('Offline')
+		vi.mocked(invokeNative).mockRejectedValue('Offline')
 
 		expect((await getArtistProfile('UC1')).name).toBe('Post Malone')
-		expect(invokeDesktop).toHaveBeenCalledTimes(2)
+		expect(invokeNative).toHaveBeenCalledTimes(2)
 	})
 
 	it('does not cache failures', async () => {
-		vi.mocked(invokeDesktop).mockRejectedValueOnce('Offline')
+		vi.mocked(invokeNative).mockRejectedValueOnce('Offline')
 		await expect(getArtistProfile('UC1')).rejects.toBe('Offline')
-		vi.mocked(invokeDesktop).mockResolvedValue(createArtist())
+		vi.mocked(invokeNative).mockResolvedValue(createArtist())
 
 		expect((await getArtistProfile('UC1')).name).toBe('Post Malone')
 	})
 
 	it('remembers that an artist does not exist', async () => {
-		vi.mocked(invokeDesktop).mockResolvedValue(null)
+		vi.mocked(invokeNative).mockResolvedValue(null)
 
 		expect(await findArtist('Nobody')).toBeNull()
 		expect(await findArtist(' nobody ')).toBeNull()
-		expect(invokeDesktop).toHaveBeenCalledOnce()
+		expect(invokeNative).toHaveBeenCalledOnce()
 	})
 
 	it('lists every song of a preview once', async () => {
@@ -121,7 +125,7 @@ describe('online catalog', () => {
 			thumbnail: '',
 			isExplicit: false,
 		}
-		vi.mocked(invokeDesktop).mockResolvedValue({
+		vi.mocked(invokeNative).mockResolvedValue({
 			playlistId: 'PL1234567890',
 			title: 'List',
 			description: '',
@@ -175,20 +179,20 @@ describe('artist search', () => {
 	})
 
 	it('deduplicates the results of a search', async () => {
-		vi.mocked(invokeDesktop).mockResolvedValue([
+		vi.mocked(invokeNative).mockResolvedValue([
 			createEntity('UC1', 'Nirvana'),
 			createEntity('UC2', 'Nirvana - Topic'),
 		])
 
 		expect(await searchArtists('nirvana')).toHaveLength(1)
-		expect(invokeDesktop).toHaveBeenCalledWith('innertube_search_entities', {
+		expect(invokeNative).toHaveBeenCalledWith('innertube_search_entities', {
 			query: 'nirvana',
 			kind: 'artists',
 		})
 	})
 
 	it('looks up native names that the results only contain romanized', async () => {
-		vi.mocked(invokeDesktop).mockImplementation((command) =>
+		vi.mocked(invokeNative).mockImplementation((command) =>
 			Promise.resolve(
 				command === 'innertube_find_artist'
 					? createEntity('UC1', '米津玄師')
@@ -200,9 +204,9 @@ describe('artist search', () => {
 	})
 
 	it('does not look up the artist of every song title', async () => {
-		vi.mocked(invokeDesktop).mockResolvedValue([createEntity('UC1', 'Queen')])
+		vi.mocked(invokeNative).mockResolvedValue([createEntity('UC1', 'Queen')])
 
 		expect(await findQueriedArtist('bohemian rhapsody')).toBeUndefined()
-		expect(invokeDesktop).toHaveBeenCalledOnce()
+		expect(invokeNative).toHaveBeenCalledOnce()
 	})
 })

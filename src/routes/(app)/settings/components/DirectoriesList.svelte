@@ -5,19 +5,23 @@
 	import IconButton from '#lib/components/IconButton.svelte'
 	import Icon from '#lib/components/icon/Icon.svelte'
 	import WrapTranslation from '#lib/components/WrapTranslation.svelte'
-	import type { Directory } from '#lib/db/entities.ts'
+	import type { Directory, DirectoryHandle } from '#lib/db/entities.ts'
 	import {
 		checkNewDirectoryStatus,
 		importLegacyFiles,
+		importNativeFiles,
 		importNewDirectory,
 		removeDirectory,
 		replaceDirectories,
 		rescanDirectory,
 	} from '#lib/library/scan-actions/directories.ts'
+	import { isAndroidApp } from '#lib/platform/desktop.ts'
 	import {
 		getFilesFromLegacyDirectory,
 		isFileSystemAccessSupported,
 	} from '#lib/platform/file-system.ts'
+	import { isNativeDirectory } from '#lib/platform/native-file.ts'
+	import { pickNativeDirectory } from '#lib/platform/native-library.ts'
 	import { isAndroid } from '#lib/platform/ua.ts'
 	import type { DirectoryWithCount } from '../+page.ts'
 
@@ -30,16 +34,20 @@
 
 	interface ReparentDirectory {
 		childDirs: Directory[]
-		newDirHandle: FileSystemDirectoryHandle
+		newDirHandle: DirectoryHandle
 	}
 
 	const isAndroidPlatform = isAndroid()
-	let reparentDirectory = $state<ReparentDirectory | null>(null)
+	const isNative = isAndroidApp()
+	let reparentDirectory = $state.raw<ReparentDirectory | null>(null)
 
 	const addNewDirectoryHandler = async () => {
-		const directory = await showDirectoryPicker({
-			mode: 'read',
-		})
+		const directory = isNative
+			? await pickNativeDirectory()
+			: await showDirectoryPicker({ mode: 'read' })
+		if (!directory) {
+			return
+		}
 
 		let childDirectories: Directory[] = []
 		for (const existingDir of directories) {
@@ -84,6 +92,10 @@
 		}
 	}
 
+	const addNativeDirectoryHandler = () => {
+		addNewDirectoryHandler().catch(snackbar.unexpectedError)
+	}
+
 	const importLegacyFilesHandler = async () => {
 		const files = await getFilesFromLegacyDirectory().catch((e): File[] => {
 			snackbar.unexpectedError(e)
@@ -123,7 +135,7 @@
 				dir.legacy ? 'bg-tertiaryContainer/40' : 'bg-tertiaryContainer/56',
 			]}
 		>
-			{#if dir.legacy}
+			{#if dir.legacy && !isNative}
 				<div {@attach tooltip(m.settingsTracksInAppStorageTooltip())}>
 					<Icon type="information" class="size-4 text-onTertiaryContainer/54" />
 				</div>
@@ -131,7 +143,7 @@
 
 			<div class="flex flex-col overflow-hidden">
 				<div class="truncate">
-					{dir.legacy ? m.settingsTracksInsideAppMemory() : dir.handle.name}
+					{dir.legacy ? (isNative ? m.androidPickedFiles() : m.settingsTracksInsideAppMemory()) : dir.handle.name}
 				</div>
 				<div class="text-body-sm">
 					{m.settingsDirectoriesTracksCount({ count: dir.count })}
@@ -140,7 +152,7 @@
 
 			<div class="ml-auto flex items-center gap-1">
 				<!-- Chromium on Android broke persisted handles https://issues.chromium.org/issues/499064852 -->
-				{#if !(dir.legacy || isAndroidPlatform)}
+				{#if !dir.legacy && (isNativeDirectory(dir.handle) || !isAndroidPlatform)}
 					<IconButton
 						{disabled}
 						icon="cached"
@@ -162,7 +174,10 @@
 		</li>
 	{/each}
 	<li class="contents">
-		{#if isFileSystemAccessSupported}
+		{#if isNative}
+			{@render addButton(m.androidAddFolder(), addNativeDirectoryHandler)}
+			{@render addButton(m.androidAddFiles(), () => void importNativeFiles())}
+		{:else if isFileSystemAccessSupported}
 			{@render addButton(m.settingsAddDirectory(), addNewDirectoryHandler)}
 		{:else}
 			{@render addButton(m.settingsImportDirectory(), importLegacyFilesHandler)}
