@@ -124,6 +124,7 @@
 
 		<div class="player-artwork-section relative z-1 h-full w-full px-4 [grid-area:artwork]">
 			<PlayerArtwork
+				isLarge
 				class="aspect-square h-auto max-h-90 w-full max-w-90 place-self-center rounded-3xl bg-onSecondary active-view-player:view-name-[pl-artwork]"
 			/>
 

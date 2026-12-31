@@ -20,6 +20,14 @@ export interface UpcomingList {
 }
 
 let nextEntryId = 0
+
+/** Keeps new rows apart from those of an earlier session. */
+export const reserveEntryIds = (entryIds: readonly number[]): void => {
+	for (const entryId of entryIds) {
+		nextEntryId = Math.max(nextEntryId, entryId + 1)
+	}
+}
+
 export const mintEntryId = (): number => {
 	const entryId = nextEntryId
 	nextEntryId += 1

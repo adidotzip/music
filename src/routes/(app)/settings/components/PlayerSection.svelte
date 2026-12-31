@@ -2,7 +2,7 @@
 	import Button from '#lib/components/Button.svelte'
 	import IconButton from '#lib/components/IconButton.svelte'
 	import Slider from '#lib/components/Slider.svelte'
-	import { isDesktopApp } from '#lib/platform/desktop.ts'
+	import { isAndroidApp, isDesktopApp } from '#lib/platform/desktop.ts'
 	import {
 		isDiscordPresenceEnabled,
 		setDiscordPresenceEnabled,
@@ -18,7 +18,8 @@
 	const player = usePlayer()
 	const dialogs = useDialogsStore()
 
-	const isGaplessPlaybackSupported = 'AudioDecoder' in globalThis
+	// The native player of the Android app always plays without gaps.
+	const isGaplessPlaybackSupported = 'AudioDecoder' in globalThis && !isAndroidApp()
 
 	let discordPresenceEnabled = $state(isDiscordPresenceEnabled())
 </script>

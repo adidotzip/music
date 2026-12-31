@@ -9,6 +9,7 @@ import { sha256Hex } from '#lib/helpers/hash.ts'
 import { SerialQueue } from '#lib/helpers/serial-queue.ts'
 import { dbRemoveTracks } from '#lib/library/remove.ts'
 import { type FileEntity, getFileHandlesRecursively } from '#lib/platform/file-system.ts'
+import { isNativeFile, isSameNativeFile, type NativeFile } from '#lib/platform/native-file.ts'
 import { createImageRecord } from './steps/create-image-record.ts'
 import { dbImportTrack } from './steps/import-track.ts'
 import { parseTrackMetadata } from './steps/parse-track-metadata.ts'
@@ -18,7 +19,7 @@ declare const self: DedicatedWorkerGlobalScope
 
 interface TrackEnqueueOptions {
 	scannedAt: number
-	unwrappedFile: File
+	unwrappedFile: File | NativeFile
 	file: FileEntity
 	directoryId: number
 	/** In cases when track already was imported */
@@ -208,6 +209,31 @@ const findTrackByFileHandle = async (handle: FileSystemFileHandle, tracks: Track
 	return null
 }
 
+const findTrackByNativeFile = (file: NativeFile, tracks: Track[]): Track | null =>
+	tracks.find((track) => isNativeFile(track.file) && isSameNativeFile(track.file, file)) ?? null
+
+/** Finds what the file was imported as before. */
+const findTrack = (
+	file: FileEntity,
+	directoryId: number,
+	tracks: Track[],
+): Track | null | Promise<Track | null> => {
+	if (isNativeFile(file)) {
+		return findTrackByNativeFile(file, tracks)
+	}
+
+	return directoryId === LEGACY_NO_NATIVE_DIRECTORY || file instanceof File
+		? findTrackByMixedFileEntity(file, tracks)
+		: findTrackByFileHandle(file, tracks)
+}
+
+const unwrapFile = (file: FileEntity): File | NativeFile | Promise<File> =>
+	file instanceof File || isNativeFile(file) ? file : file.getFile()
+
+/** A native file is only an address, which changes when a folder above it is added. */
+const hasMoved = (file: FileEntity, track: Track): boolean =>
+	isNativeFile(file) && isNativeFile(track.file) && file.uri !== track.file.uri
+
 const findTrackByMixedFileEntity = async (handle: FileEntity, tracks: Track[]) => {
 	for (const track of tracks) {
 		const existingFile = track.file
@@ -240,6 +266,25 @@ const findTrackByMixedFileEntity = async (handle: FileEntity, tracks: Track[]) =
 	return null
 }
 
+/** Native code reads the tags of several files at once. Others are loaded into memory whole. */
+const CONCURRENT_NATIVE_FILES = 4
+
+const forEachFile = async (
+	files: readonly FileEntity[],
+	action: (file: FileEntity) => Promise<void>,
+): Promise<void> => {
+	const pending = files.values()
+	const worker = async () => {
+		for (const file of pending) {
+			await action(file)
+		}
+	}
+	const [first] = files
+	await Promise.all(
+		Array.from({ length: isNativeFile(first) ? CONCURRENT_NATIVE_FILES : 1 }, worker),
+	)
+}
+
 const scanExistingDirectory = async (handles: FileEntity[], directoryId: number) => {
 	const db = await getDatabase()
 
@@ -251,12 +296,7 @@ const scanExistingDirectory = async (handles: FileEntity[], directoryId: number)
 
 	const scannedAt = Date.now()
 
-	const findTrackFn =
-		directoryId === LEGACY_NO_NATIVE_DIRECTORY
-			? findTrackByMixedFileEntity
-			: findTrackByFileHandle
-
-	for (const handle of handles) {
+	await forEachFile(handles, async (handle) => {
 		tracker.current += 1
 
 		try {
@@ -266,28 +306,24 @@ const scanExistingDirectory = async (handles: FileEntity[], directoryId: number)
 				directoryId,
 				handle.name,
 			])
-			const existingTrack = await findTrackFn(
-				// If `LEGACY_NO_NATIVE_DIRECTORY` is used this will be a `File` or `FileSystemFileHandle`
-				// in all other cases it will be a `FileSystemFileHandle`
-				handle as FileSystemFileHandle,
-				possibleExistingTracks,
-			)
+			const existingTrack = await findTrack(handle, directoryId, possibleExistingTracks)
 			if (existingTrack) {
 				// The file exists, so the track stays even if reading it fails below.
 				scannedTracksIds.add(existingTrack.id)
 			}
 
-			const unwrappedFile = handle instanceof File ? handle : await handle.getFile()
+			const unwrappedFile = await unwrapFile(handle)
 
 			// File was not modified since last scan
 			if (
 				existingTrack &&
 				unwrappedFile.lastModified <= existingTrack.scannedAt &&
-				existingTrack.metadataVersion === CURRENT_METADATA_VERSION
+				existingTrack.metadataVersion === CURRENT_METADATA_VERSION &&
+				!hasMoved(handle, existingTrack)
 			) {
 				tracker.sendMsg(false)
 
-				continue
+				return
 			}
 
 			await processor.parseAndEnqueue({
@@ -301,7 +337,7 @@ const scanExistingDirectory = async (handles: FileEntity[], directoryId: number)
 		} catch {
 			// we ignore errors and just move on to the next track.
 		}
-	}
+	})
 
 	await processor.drain()
 
@@ -330,11 +366,11 @@ const scanNewDirectory = async (handles: FileEntity[], directoryId: number) => {
 	const processor = new TrackProcessor(tracker)
 	const scannedAt = Date.now()
 
-	for (const handle of handles) {
+	await forEachFile(handles, async (handle) => {
 		tracker.current += 1
 
 		try {
-			const unwrappedFile = handle instanceof File ? handle : await handle.getFile()
+			const unwrappedFile = await unwrapFile(handle)
 
 			await processor.parseAndEnqueue({
 				unwrappedFile,
@@ -345,7 +381,7 @@ const scanNewDirectory = async (handles: FileEntity[], directoryId: number) => {
 		} catch {
 			// we ignore errors and just move on to the next track
 		}
-	}
+	})
 
 	await processor.drain()
 
@@ -363,6 +399,12 @@ export const workerAction = async (options: TracksScanOptions) => {
 	if (options.action === 'directory-rescan') {
 		const handles = await getFileHandlesRecursively(options.dirHandle)
 		await scanExistingDirectory(handles, options.dirId)
+
+		return
+	}
+
+	if (options.action === 'native-directory-scan') {
+		await scanExistingDirectory(options.files, options.dirId)
 
 		return
 	}

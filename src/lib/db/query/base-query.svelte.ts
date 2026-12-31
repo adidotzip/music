@@ -1,4 +1,5 @@
 import { assign } from '#lib/helpers/utils/assign.ts'
+import { wait } from '#lib/helpers/utils/wait.ts'
 import { type DatabaseChangeDetailsList, onDatabaseChange } from '../events.ts'
 
 export type QueryStatus = 'loading' | 'loaded' | 'error'
@@ -57,12 +58,18 @@ export interface QueryBaseOptions<K extends QueryKey, Result> {
 
 export type QueryStateInternal<Result> = Omit<QueryResult<Result>, 'loading'>
 
+/** Results are replaced, never modified. Tracking every item of a long list would be costly. */
+class QueryState<Result> {
+	status: QueryStatus = $state.raw('loading')
+	error: unknown = $state.raw()
+	value: Result | undefined = $state.raw()
+}
+
+/** Pause after a refetch, relative to how long it took, while changes keep coming in. */
+const REFETCH_PAUSE_FACTOR = 2
+
 export class QueryImpl<K extends QueryKey, Result> {
-	state: QueryStateInternal<Result> = $state({
-		status: 'loading',
-		error: undefined,
-		value: undefined,
-	})
+	state = new QueryState<Result>() as QueryStateInternal<Result>
 
 	resolvedKey: QueryKeyPrimitiveValue | undefined = undefined
 
@@ -134,6 +141,30 @@ export class QueryImpl<K extends QueryKey, Result> {
 		return this.#loadWithKey(key, normalizedKey)
 	}
 
+	#isRefetching = false
+	#isRefetchNeeded = false
+	#isStopped = false
+
+	/**
+	 * A scan announces every song it adds. Starting over for each of them would never finish on
+	 * a large library, so whatever changes during a refetch is covered by a single one after it.
+	 */
+	#refetch = async (): Promise<void> => {
+		this.#isRefetchNeeded = true
+		if (this.#isRefetching) {
+			return
+		}
+
+		this.#isRefetching = true
+		while (this.#isRefetchNeeded && !this.#isStopped) {
+			this.#isRefetchNeeded = false
+			const startedAt = performance.now()
+			await this.load()
+			await wait((performance.now() - startedAt) * REFETCH_PAUSE_FACTOR)
+		}
+		this.#isRefetching = false
+	}
+
 	setupListeners = (): void => {
 		$effect(() => {
 			const key = this.#getKey()
@@ -161,13 +192,14 @@ export class QueryImpl<K extends QueryKey, Result> {
 
 							this.#setLoadedState(value as Result, normalizeKey(this.#getKey()))
 						},
-						refetch: async () => {
-							await this.load()
-						},
+						refetch: this.#refetch,
 					})
 				}),
 			)
+			this.#isStopped = false
+
 			return () => {
+				this.#isStopped = true
 				stopListening()
 			}
 		})

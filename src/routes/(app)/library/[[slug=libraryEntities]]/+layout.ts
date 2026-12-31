@@ -37,13 +37,12 @@ const loadData = async <Slug extends LibraryStoreName>(
 
 	const itemsIdsQueryPromise = createLibraryItemKeysPageQuery(slug, {
 		key: () => [slug, store.sortByKey, store.order, foldForSearch(store.searchTerm.trim())],
-		fetcher: async ([name, sortKey, order, searchTerm], signal) => {
+		fetcher: async ([name, sortKey, order, searchTerm]) => {
 			const result = await getLibraryItemIds(name, {
 				sort: sortKey,
 				order,
 				searchTerm,
 				searchFn: (value) => searchFn(value, searchTerm),
-				signal,
 			})
 
 			if (slug === 'playlists') {

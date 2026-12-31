@@ -17,5 +17,6 @@
 		"type": true
 	},
 	"ignoreUnresolved": ["^\\./\\$types\\.ts$"],
+	"ignoreBinaries": ["adb"],
 	"ignoreDependencies": ["i18n"]
 }

@@ -1,6 +1,10 @@
+use std::time::Duration;
 use tauri::AppHandle;
 use tauri_plugin_dialog::{DialogExt, MessageDialogButtons};
 use tauri_plugin_updater::UpdaterExt;
+
+/// The app itself is more important while it starts.
+const CHECK_DELAY: Duration = Duration::from_secs(10);
 
 async fn confirm_update(app: &AppHandle, version: &str) -> bool {
     let (sender, receiver) = tokio::sync::oneshot::channel();
@@ -26,6 +30,7 @@ async fn offer_update(app: &AppHandle) -> tauri_plugin_updater::Result<()> {
 /// Looks for a newer release in the background and installs it if the user agrees.
 pub fn check_on_startup(app: AppHandle) {
     tauri::async_runtime::spawn(async move {
+        tokio::time::sleep(CHECK_DELAY).await;
         if let Err(error) = offer_update(&app).await {
             eprintln!("Could not update Adi Music: {error}");
         }

@@ -88,7 +88,17 @@
 		placeholder={`${m.librarySearch()} ${name.toLowerCase()}`}
 		aria-label={`${m.librarySearch()} ${name.toLowerCase()}`}
 		class="h-12 min-w-0 flex-1 rounded-xl bg-transparent pl-3 text-body-md placeholder:text-onSurface/54 focus:outline-none focus-visible:outline-none"
+		inputmode="search"
+		enterkeyhint="search"
+		autocapitalize="off"
+		autocomplete="off"
 		oninput={(e) => searchHandler(e as unknown as InputEvent)}
+		onkeydown={(e) => {
+			// The results are there already, only the keyboard of a phone is in their way.
+			if (e.key === 'Enter' && !e.isComposing) {
+				e.currentTarget.blur()
+			}
+		}}
 	>
 
 	<Separator vertical class="my-auto hidden h-6 shrink-0 @sm:flex" />

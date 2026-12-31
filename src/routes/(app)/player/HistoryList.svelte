@@ -6,7 +6,7 @@
 	import type { PlayHistoryEntry } from '#lib/db/entities.ts'
 	import { songFromSnapshot } from '#lib/discovery/song.ts'
 	import { dbRemoveFromPlayHistory } from '#lib/library/play-history-actions.ts'
-	import { isDesktopApp } from '#lib/platform/desktop.ts'
+	import { hasOnlineCatalog } from '#lib/platform/desktop.ts'
 	import EmptyListMessage from './EmptyListMessage.svelte'
 
 	interface Props {
@@ -15,7 +15,7 @@
 
 	const { items }: Props = $props()
 	const player = usePlayer()
-	const canStream = isDesktopApp()
+	const canStream = hasOnlineCatalog()
 	const localTrackIds = $derived(
 		items.filter((item) => item.trackId > 0).map((item) => item.trackId),
 	)

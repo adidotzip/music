@@ -1,5 +1,8 @@
 import { EqualizerChain, type EqualizerSettings } from './equalizer-chain.ts'
 
+/** Long enough for the next song to load, which should not have to wake up the device again. */
+const IDLE_SUSPEND_DELAY_MS = 10_000
+
 /**
  * Owns the AudioContext, the equalizer and the volume.
  * Multiple engines connect their GainNodes to `inputNode`.
@@ -13,6 +16,9 @@ export class AudioGraph {
 	#equalizer: EqualizerChain | null = null
 	#equalizerSettings: EqualizerSettings | null = null
 	#volumeNode: GainNode | null = null
+	/** The state of a context changes only after a moment, and can still say `running`. */
+	#isSuspendRequested = false
+	#idleTimer: ReturnType<typeof setTimeout> | undefined
 
 	/**
 	 * Lazily creates the AudioContext on first access.
@@ -66,12 +72,28 @@ export class AudioGraph {
 	}
 
 	resume(): Promise<void> {
+		clearTimeout(this.#idleTimer)
 		// iOS has one more state, "interrupted", which it does not always leave on its own.
-		if (!this.#context || this.#context.state === 'running') {
+		if (!this.#context || (this.#context.state === 'running' && !this.#isSuspendRequested)) {
 			return Promise.resolve()
 		}
 
+		this.#isSuspendRequested = false
+
 		return this.#context.resume()
+	}
+
+	/**
+	 * A running context renders silence, which keeps the processor and the audio device awake.
+	 * Engines call this once they no longer play, `resume` takes it back.
+	 */
+	suspendWhenIdle(): void {
+		clearTimeout(this.#idleTimer)
+		this.#idleTimer = setTimeout(() => {
+			this.suspend().catch((error: unknown) => {
+				console.warn('Could not suspend the audio context', error)
+			})
+		}, IDLE_SUSPEND_DELAY_MS)
 	}
 
 	suspend(): Promise<void> {
@@ -79,10 +101,13 @@ export class AudioGraph {
 			return Promise.resolve()
 		}
 
+		this.#isSuspendRequested = true
+
 		return this.#context.suspend()
 	}
 
 	dispose(): void {
+		clearTimeout(this.#idleTimer)
 		if (this.#context) {
 			this.#context.close()
 		}

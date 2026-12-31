@@ -1,6 +1,6 @@
-import type { Album, Track } from '#lib/db/entities.ts'
+import type { Album, ImageRecord, Track } from '#lib/db/entities.ts'
 import { getOrInsertAsync } from '#lib/helpers/get-or-insert-async.ts'
-import { dbGetImageRecord } from './images.ts'
+import { dbGetImageRecord, getMediumArtwork } from './images.ts'
 
 class Artwork {
 	cacheKey: string
@@ -59,7 +59,7 @@ const scheduleCleanup = (artwork: Artwork) => {
 	}, oneMinute)
 }
 
-type ArtworkSourceImageSize = 'full' | 'small'
+type ArtworkSourceImageSize = 'full' | 'medium' | 'small'
 
 type ArtworkSource =
 	| {
@@ -75,11 +75,14 @@ type ArtworkSource =
 			size: ArtworkSourceImageSize
 	  }
 
+const getImage = (record: ImageRecord, size: ArtworkSourceImageSize): Promise<Blob> | Blob =>
+	size === 'medium' ? getMediumArtwork(record) : record[size]
+
 const fetchArtwork = async (source: ArtworkSource): Promise<Artwork | undefined> => {
 	let blob: Blob | undefined
 	if (source.type === 'imageHash') {
 		const record = await dbGetImageRecord(source.imageHash)
-		blob = source.size === 'full' ? record?.full : record?.small
+		blob = record && (await getImage(record, source.size))
 	} else {
 		blob = source.blob
 	}
@@ -180,7 +183,7 @@ export const getTrackManagedArtworkSource = (
 			type: 'blob',
 			// For legacy images its fine to dedupe per track only
 			cacheKey: `track-${track.id}-${size}`,
-			blob: size === 'full' ? track.image.full : track.image.small,
+			blob: size === 'small' ? track.image.small : track.image.full,
 		}
 	}
 
@@ -193,7 +196,7 @@ export const getAlbumManagedArtworkSource = (album: Album | undefined): ArtworkS
 		return null
 	}
 
-	const size = 'full' as const
+	const size = 'medium' as const
 
 	if (album.imageHash) {
 		return {

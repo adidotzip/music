@@ -6,7 +6,7 @@ import { hasStoredAudio } from '#lib/library/discovery-tracks.ts'
 import { knownOrUndefined } from '#lib/library/format.ts'
 import type { TrackData } from '#lib/library/get/value.ts'
 import { toggleFavoriteTrack } from '#lib/library/playlists-actions.ts'
-import { isDesktopApp } from '#lib/platform/desktop.ts'
+import { hasOnlineCatalog } from '#lib/platform/desktop.ts'
 import { openOnlineAlbum, openOnlineArtist } from '../discovery/catalog-navigation.ts'
 import { downloadSongWithFeedback } from '../discovery/song-download.ts'
 import type { MenuActionItem, MenuItem } from '../menu/types.ts'
@@ -57,7 +57,7 @@ const joinWithSeparator = (queueItems: MenuItem[], otherItems: MenuItem[]): Menu
 
 /**
  * Opens the album or artist in the library. Streamed and imported tracks have none there,
- * so the desktop app looks them up online.
+ * so the installed apps look them up online.
  */
 const viewRelated = async (
 	store: 'albums' | 'artists',
@@ -74,7 +74,7 @@ const viewRelated = async (
 					uuid: item.uuid,
 				}),
 			)
-		} else if (isDesktopApp()) {
+		} else if (hasOnlineCatalog()) {
 			await openOnline()
 		} else {
 			snackbar({ id: 'catalog-not-found', message: m.catalogNotFound({ name }) })
@@ -140,7 +140,7 @@ export const useTrackMenuItems = (
 		// In a future we should handle ability to view multiple artists
 		const artistName = knownOrUndefined(track.artists[0])
 		const downloadableSong =
-			isDesktopApp() && !hasStoredAudio(track) ? songFromSavedTrack(track) : undefined
+			hasOnlineCatalog() && !hasStoredAudio(track) ? songFromSavedTrack(track) : undefined
 
 		const predefinedItems: UnfilteredPredefinedMenuItem[] = [
 			{

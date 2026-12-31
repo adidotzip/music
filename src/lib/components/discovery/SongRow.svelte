@@ -4,6 +4,7 @@
 	import Icon from '#lib/components/icon/Icon.svelte'
 	import { type DiscoverySong, UNKNOWN_ALBUM } from '#lib/discovery/song.ts'
 	import { formatDuration } from '#lib/helpers/utils/format-duration.ts'
+	import { getRowCoverUrl } from '#lib/helpers/utils/youtube-image.ts'
 	import ExplicitBadge from './ExplicitBadge.svelte'
 	import SongActions from './SongActions.svelte'
 	import SongArtwork from './SongArtwork.svelte'
@@ -57,7 +58,7 @@
 		{@attach ripple()}
 		onclick={play}
 	>
-		<SongArtwork src={song.artwork} iconClass="size-6" />
+		<SongArtwork src={getRowCoverUrl(song.artwork)} iconClass="size-6" />
 		<div
 			class={[
 				'absolute inset-0 flex items-center justify-center bg-scrim/40 text-white transition-opacity',

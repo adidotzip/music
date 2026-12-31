@@ -1,4 +1,5 @@
 import { resolve } from '$app/paths'
+import { isAndroidApp, isDesktopApp } from './desktop.ts'
 
 const UPDATE_CHECK_INTERVAL = 30 * 60 * 1000
 
@@ -19,13 +20,32 @@ export interface RegisterSwOptions {
 	onNeedRefresh?: (updateSw: () => void) => void
 }
 
+/** The desktop app brings its own files. A copy of them would only use up space and get outdated. */
+const removeServiceWorker = async (): Promise<void> => {
+	const registrations = await navigator.serviceWorker.getRegistrations()
+	if (registrations.length === 0) {
+		return
+	}
+
+	await Promise.all(registrations.map((registration) => registration.unregister()))
+	await Promise.all((await caches.keys()).map((key) => caches.delete(key)))
+}
+
 /** @public */
 export const registerServiceWorker = async (options: RegisterSwOptions = {}) => {
-	if (import.meta.env.DEV || !('serviceWorker' in navigator)) {
+	// The Android app contains all files itself, its web view keeps service workers away from them.
+	if (import.meta.env.DEV || isAndroidApp() || !('serviceWorker' in navigator)) {
 		return
 	}
 
 	await waitForPageToLoad()
+	if (isDesktopApp()) {
+		await removeServiceWorker().catch((error: unknown) => {
+			console.warn('[Adi Music] Could not remove the offline copy:', error)
+		})
+
+		return
+	}
 
 	const { serviceWorker } = navigator
 	const hadController = Boolean(serviceWorker.controller)

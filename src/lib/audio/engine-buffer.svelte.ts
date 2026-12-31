@@ -171,6 +171,10 @@ export class AudioBufferEngine implements AudioEngineImpl {
 		this.#resetScheduling()
 		this.#input.dispose()
 		this.#gainNode.disconnect()
+		// A song that was only prepared can be discarded while another one plays.
+		if (this.#wantsToPlay) {
+			this.#graph.suspendWhenIdle()
+		}
 	}
 
 	#startFrom(seekTo: number, scheduleAt?: number) {

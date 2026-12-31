@@ -169,10 +169,15 @@ html {
 	/* scrollbar-gutter: stable; */
 	scroll-padding-top: var(--app-header-height);
 	scroll-padding-bottom: var(--bottom-overlay-height);
-	--safe-area-inset-top: env(safe-area-inset-top, 0px);
-	--safe-area-inset-left: env(safe-area-inset-left, 0px);
-	--safe-area-inset-right: env(safe-area-inset-right, 0px);
-	--safe-area-max-inset-bottom: env(safe-area-max-inset-bottom, env(safe-area-inset-bottom, 0px));
+	/* The Android app provides `--native-inset-*`, its web view may not know the system bars. */
+	--safe-area-inset-top: max(env(safe-area-inset-top, 0px), var(--native-inset-top, 0px));
+	--safe-area-inset-left: max(env(safe-area-inset-left, 0px), var(--native-inset-left, 0px));
+	--safe-area-inset-right: max(env(safe-area-inset-right, 0px), var(--native-inset-right, 0px));
+	--safe-area-inset-bottom: max(env(safe-area-inset-bottom, 0px), var(--native-inset-bottom, 0px));
+	--safe-area-max-inset-bottom: max(
+		env(safe-area-max-inset-bottom, env(safe-area-inset-bottom, 0px)),
+		var(--native-inset-bottom, 0px)
+	);
 	--bottom-overlay-height: 0px;
 	--app-header-height: calc(--spacing(16) + var(--safe-area-inset-top));
 	--app-max-content-width: --spacing(400);
@@ -353,7 +358,7 @@ source {
 }
 
 @utility safe-area-bottom {
-	bottom: calc(env(safe-area-inset-bottom, 0px) - var(--safe-area-max-inset-bottom));
+	bottom: calc(var(--safe-area-inset-bottom) - var(--safe-area-max-inset-bottom));
 	padding-bottom: var(--safe-area-max-inset-bottom);
 }
 
@@ -527,8 +532,8 @@ source {
 
 	.virtual-item {
 		position: absolute !important;
+		/* Rows never move, a layer for each of them would only make every repaint slower. */
 		contain: strict;
-		will-change: transform;
 	}
 
 	.ripple {
@@ -552,6 +557,7 @@ div[data-netlify-deploy-id] {
 
 /* Blurring what is behind an element repeats for every frame in which that changes. */
 html[data-reduced-effects] *,
-html[data-reduced-effects] *::before {
+html[data-reduced-effects] *::before,
+html[data-reduced-effects] *::backdrop {
 	backdrop-filter: none !important;
 }

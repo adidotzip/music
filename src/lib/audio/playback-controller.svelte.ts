@@ -2,16 +2,18 @@ import { isAbortError } from '#lib/helpers/utils/errors.ts'
 import type { FileLoadFailReason } from '#lib/library/file-resolver.ts'
 import type { AudioGraph } from './audio-graph.svelte.ts'
 import type { AudioEngineOptions } from './engine.ts'
-import {
-	AudioBufferEngine,
-	createAudioBufferEngine,
-	supportsBufferEngine,
-} from './engine-buffer.svelte.ts'
+import type { AudioBufferEngine } from './engine-buffer.svelte.ts'
 import { createHTMLAudioEngine, type HTMLAudioEngine } from './engine-html.svelte.ts'
 import { createYouTubeAudioEngine, YouTubeAudioEngine } from './engine-youtube.svelte.ts'
 import type { EqualizerSettings } from './equalizer-chain.ts'
 
 type AudioEngine = AudioBufferEngine | HTMLAudioEngine | YouTubeAudioEngine
+
+/** Its decoder is large and only needed for gapless playback of lossless files. */
+const importBufferEngine = () => import('./engine-buffer.svelte.ts')
+
+const isBufferEngine = (engine: AudioEngine | null): engine is AudioBufferEngine =>
+	engine !== null && 'endTime' in engine
 
 type TrackLoaderResult =
 	| { status: 'loaded'; file: File; codec: string; duration: number }
@@ -97,24 +99,45 @@ interface TryLoadEngineOptions {
 	reason: TrackLoadReason
 }
 
-interface SwitchAndPlayOptions {
+export interface SwitchAndPlayOptions {
 	gapless?: boolean
 	fromBeginning?: boolean
 }
 
-/** Which part of the web view produces the sound, and with it a system media card. */
-export type PlaybackOutput = 'element' | 'graph' | 'stream'
+/**
+ * What produces the sound, and with it a system media card. All but `native`, the player of
+ * the Android app, are parts of the web view.
+ */
+export type PlaybackOutput = 'element' | 'graph' | 'stream' | 'native'
+
+/** What the player needs to play one track after another. */
+export interface PlaybackBackend {
+	readonly playing: boolean
+	readonly duration: number
+	readonly loading: boolean
+	readonly currentTime: number
+	readonly output: PlaybackOutput | undefined
+	play: (trackId: number, options?: SwitchAndPlayOptions) => Promise<void>
+	preloadNext: (trackId: number) => Promise<void>
+	abortNext: () => void
+	pause: () => void
+	seek: (time: number) => void
+	abort: () => void
+	setVolume: (volume: number) => void
+	setEqualizer: (settings: EqualizerSettings | null) => void
+	setPlaybackRate: (rate: number, preservePitch: boolean) => void
+}
 
 const getOutput = (engine: AudioEngine): PlaybackOutput => {
 	if (engine instanceof YouTubeAudioEngine) {
 		return 'stream'
 	}
 
-	return engine instanceof AudioBufferEngine ? 'graph' : 'element'
+	return isBufferEngine(engine) ? 'graph' : 'element'
 }
 
 /** @public */
-export class PlaybackController {
+export class PlaybackController implements PlaybackBackend {
 	readonly #graph: AudioGraph
 	readonly #options: AudioPlayerOptions
 
@@ -234,10 +257,7 @@ export class PlaybackController {
 
 		const currentEngine = current.status === 'ready' ? current.engine : null
 
-		const canTryGapless =
-			currentEngine instanceof AudioBufferEngine && this.#options.isGaplessEnabled()
-
-		if (!canTryGapless) {
+		if (!(isBufferEngine(currentEngine) && this.#options.isGaplessEnabled())) {
 			this.#next = failed(trackId, 'gapless-unavailable')
 			return
 		}
@@ -296,6 +316,8 @@ export class PlaybackController {
 
 	async #canUseBufferEngine(codec: string): Promise<boolean> {
 		if (this.#options.isGaplessEnabled()) {
+			const { supportsBufferEngine } = await importBufferEngine()
+
 			return await supportsBufferEngine(codec)
 		}
 
@@ -338,6 +360,7 @@ export class PlaybackController {
 
 			let engine: AudioEngine
 			if (await this.#canUseBufferEngine(result.codec)) {
+				const { createAudioBufferEngine } = await importBufferEngine()
 				engine = await createAudioBufferEngine(engineOptions)
 			} else if (mustBeGapless) {
 				return { status: 'failed', reason: 'error' }

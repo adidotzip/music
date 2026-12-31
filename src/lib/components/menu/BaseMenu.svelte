@@ -1,6 +1,7 @@
 <!-- biome-ignore-all lint/a11y/useValidAriaRole: false positives -->
 <script lang="ts">
 	import { ripple } from '#lib/attachments/ripple.ts'
+	import { closeOnBackButton } from '#lib/platform/native-interface.ts'
 	import type { MenuItem } from './types.ts'
 
 	type AnimationFn = (dialog: HTMLDialogElement) => unknown
@@ -82,6 +83,8 @@
 			close()
 		}
 	}
+
+	$effect(() => closeOnBackButton(close))
 
 	$effect(() => {
 		untrack(() => {

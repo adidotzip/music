@@ -1,0 +1,15 @@
+[package]
+name = "tauri-plugin-adi-android"
+version = "0.1.0"
+description = "Playback, storage access and system integration of Adi Music on Android"
+authors = ["Adi"]
+edition = "2021"
+links = "tauri-plugin-adi-android"
+publish = false
+
+[build-dependencies]
+tauri-plugin = { version = "2", features = ["build"] }
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+tauri = { version = "2", default-features = false }

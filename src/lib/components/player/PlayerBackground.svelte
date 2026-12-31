@@ -1,13 +1,18 @@
 <script lang="ts">
-	import type { Kawarp } from '@kawarp/core'
 	import { onMount } from 'svelte'
 	import { fade } from 'svelte/transition'
 	import type { LayoutMode } from '#lib/components/ListDetailsLayout.svelte'
 	import { createSlowRenderingDetector } from '#lib/helpers/frame-rate-monitor.ts'
-	import { getBackdropBrightness, getScrimOpacity } from '#lib/helpers/utils/backdrop-contrast.ts'
+	import {
+		adjustScrimOpacity,
+		getBackdropBrightness,
+		getScrimOpacity,
+	} from '#lib/helpers/utils/backdrop-contrast.ts'
+	import { isWebGlSlow } from '#lib/platform/device.ts'
 	import { loadBackdropCover } from './backdrop-cover.ts'
+	import { type BackdropRenderer, getBackdropRenderer } from './backdrop-renderer.ts'
 	import { BACKDROP_SETTINGS } from './backdrop-settings.ts'
-	import { createCanvas, createProgressiveBlur, replaceWith } from './progressive-blur.ts'
+	import { createCanvas } from './progressive-blur.ts'
 
 	interface Props {
 		/** The backdrop is blurred and darkened toward the side with the lyrics and the queue. */
@@ -20,8 +25,13 @@
 	const player = usePlayer()
 	const mainStore = useMainStore()
 
-	/** The picture moves slowly, more frames only cost power. */
+	/** For the fade between two covers, and always if the listener wants all effects. */
 	const FRAME_INTERVAL_MS = 1000 / 30
+	/**
+	 * The picture drifts so slowly that more frames look the same. Each of them makes the
+	 * browser compose the whole window anew, with the lyrics and their blur.
+	 */
+	const DRIFT_FRAME_INTERVAL_MS = 1000 / 15
 	/** Displays never hit the interval exactly, without it 60 Hz would drop to 20 frames. */
 	const FRAME_INTERVAL_TOLERANCE_MS = 4
 	const MAX_ANIMATION_STEP_MS = 100
@@ -32,16 +42,13 @@
 	const BRIGHTNESS_SAMPLE_SIZE = 8
 	/** Used when the brightness of the cover cannot be read. */
 	const FALLBACK_SCRIM_OPACITY = 0.55
-	/** The picture is so blurred that it can be stretched to any window. */
-	const PICTURE_WIDTH = 300
-	const PICTURE_HEIGHT = 150
 
 	const isStill = $derived(mainStore.isReducedMotion || mainStore.isReducedEffects)
 	const fadeDuration = $derived(isStill ? 0 : TRANSITION_DURATION_MS)
 
-	let canvas: HTMLCanvasElement
+	let picture: HTMLDivElement
 
-	let renderer = $state.raw<Kawarp | undefined>()
+	let renderer = $state.raw<BackdropRenderer | undefined>()
 	let isUnsupported = $state(false)
 	let failedSource = $state<string | undefined>()
 	/** The canvas shows the cover of the playing song, or still that of the one before. */
@@ -62,14 +69,10 @@
 
 	let sampleContext: CanvasRenderingContext2D | null = null
 
-	const sourceCanvas = createCanvas(PICTURE_WIDTH, PICTURE_HEIGHT)
-	const blur = createProgressiveBlur(PICTURE_WIDTH, PICTURE_HEIGHT)
-
 	/**
 	 * The renderer fades between two covers only. When a song is skipped during a fade, the
-	 * picture of that moment is kept here and fades out on top, otherwise it would jump.
+	 * picture of that moment is kept and fades out on top, otherwise it would jump.
 	 */
-	const interrupted = createCanvas(PICTURE_WIDTH, PICTURE_HEIGHT)
 	let interruptedUntil = 0
 
 	const getInterruptedOpacity = (): number => {
@@ -80,39 +83,23 @@
 
 	let animationSeconds = 0
 
-	const keepInterruptedFade = (current: Kawarp) => {
-		const context = interrupted.getContext('2d')
-		if (!context) {
-			return
-		}
-
-		// Drawing buffers of WebGL are only readable right after they were drawn.
-		current.renderFrame(animationSeconds)
-		context.globalAlpha = 1 - getInterruptedOpacity()
-		context.drawImage(sourceCanvas, 0, 0)
+	const keepInterruptedFade = ({ kawarp, blur }: BackdropRenderer) => {
+		kawarp.renderFrame(animationSeconds)
+		blur.keep(getInterruptedOpacity())
 		interruptedUntil = performance.now() + TRANSITION_DURATION_MS
 	}
 
-	const draw = (current: Kawarp, elapsedMs = 0) => {
+	const draw = ({ kawarp, blur }: BackdropRenderer, elapsedMs = 0) => {
 		// The time that passes while the picture stands still must not make it jump.
 		const step = Math.min(elapsedMs, MAX_ANIMATION_STEP_MS) / 1000
 		// The renderer applies its speed only to a clock of its own.
-		animationSeconds += step * current.animationSpeed
-		current.renderFrame(animationSeconds)
-		replaceWith(canvas, sourceCanvas)
-
-		const interruptedOpacity = getInterruptedOpacity()
-		const context = canvas.getContext('2d')
-		if (context && interruptedOpacity > 0) {
-			context.globalAlpha = interruptedOpacity
-			context.drawImage(interrupted, 0, 0)
-			context.globalAlpha = 1
-		}
-
-		blur.apply(canvas, layoutMode)
+		animationSeconds += step * kawarp.animationSpeed
+		kawarp.renderFrame(animationSeconds)
+		blur.apply(layoutMode, getInterruptedOpacity())
 	}
 
-	const measureBrightness = () => {
+	/** Drawing buffers of WebGL are only readable right after they were drawn. */
+	const measureBrightness = ({ canvas }: BackdropRenderer) => {
 		if (!sampleContext) {
 			sampleContext = createCanvas(BRIGHTNESS_SAMPLE_SIZE, BRIGHTNESS_SAMPLE_SIZE).getContext(
 				'2d',
@@ -124,16 +111,18 @@
 		}
 
 		const size = BRIGHTNESS_SAMPLE_SIZE
-		sampleContext.drawImage(blur.thumbnail, 0, 0, size, size)
+		sampleContext.drawImage(canvas, 0, 0, size, size)
 		const { data } = sampleContext.getImageData(0, 0, size, size)
-		measuredScrimOpacity = getScrimOpacity(getBackdropBrightness(data))
+		measuredScrimOpacity = adjustScrimOpacity(
+			measuredScrimOpacity,
+			getScrimOpacity(getBackdropBrightness(data)),
+		)
 	}
 
 	onMount(() => {
 		let disposed = false
-		let instance: Kawarp | undefined
+		let sourceCanvas: HTMLCanvasElement | undefined
 
-		// Happens when the graphics driver restarts, for example.
 		const handleContextLost = () => {
 			if (!disposed) {
 				isUnsupported = true
@@ -141,15 +130,20 @@
 				renderer = undefined
 			}
 		}
-		sourceCanvas.addEventListener('webglcontextlost', handleContextLost)
 
 		void (async () => {
-			const { Kawarp: Renderer } = await import('@kawarp/core')
+			if (mainStore.visualEffects === 'auto' && !mainStore.isReducedEffects && isWebGlSlow()) {
+				mainStore.reportSlowRendering()
+			}
+			const instance = await getBackdropRenderer()
 			if (disposed) {
 				return
 			}
 
-			instance = new Renderer(sourceCanvas, BACKDROP_SETTINGS)
+			sourceCanvas = instance.canvas
+			sourceCanvas.addEventListener('webglcontextlost', handleContextLost)
+			sourceCanvas.className = 'size-full'
+			picture.replaceChildren(sourceCanvas)
 			renderer = instance
 		})().catch((error: unknown) => {
 			console.warn('Kawarp background could not be initialized:', error)
@@ -158,13 +152,12 @@
 
 		return () => {
 			disposed = true
-			sourceCanvas.removeEventListener('webglcontextlost', handleContextLost)
-			instance?.dispose()
+			sourceCanvas?.removeEventListener('webglcontextlost', handleContextLost)
 			renderer = undefined
 		}
 	})
 
-	const showCover = async (current: Kawarp, source: string, signal: AbortSignal) => {
+	const showCover = async (current: BackdropRenderer, source: string, signal: AbortSignal) => {
 		try {
 			const cover = await loadBackdropCover(source, signal)
 			const isFading = hasPicture && !isStill
@@ -172,8 +165,8 @@
 				keepInterruptedFade(current)
 			}
 			// Without a picture the canvas itself fades in, not from an outdated cover.
-			current.transitionDuration = isFading ? TRANSITION_DURATION_MS : 0
-			current.loadImageElement(cover)
+			current.kawarp.transitionDuration = isFading ? TRANSITION_DURATION_MS : 0
+			current.kawarp.loadImageElement(cover)
 			if (cover instanceof ImageBitmap) {
 				cover.close()
 			}
@@ -221,14 +214,18 @@
 		}
 
 		if (isStill) {
-			current.transitionDuration = 0
+			current.kawarp.transitionDuration = 0
 			interruptedUntil = 0
 			draw(current)
-			measureBrightness()
+			measureBrightness(current)
 
 			return
 		}
 
+		const getFrameInterval = (timestamp: number) =>
+			timestamp < until || mainStore.visualEffects === 'full'
+				? FRAME_INTERVAL_MS
+				: DRIFT_FRAME_INTERVAL_MS
 		const isSlow = createSlowRenderingDetector()
 		let lastFrame: number | undefined
 		let lastMeasurement = 0
@@ -242,7 +239,7 @@
 			const isDone = !isMoving && performance.now() > until
 			if (
 				isDone ||
-				timestamp - (lastFrame ?? 0) >= FRAME_INTERVAL_MS - FRAME_INTERVAL_TOLERANCE_MS
+				timestamp - (lastFrame ?? 0) >= getFrameInterval(timestamp) - FRAME_INTERVAL_TOLERANCE_MS
 			) {
 				draw(current, timestamp - (lastFrame ?? timestamp))
 				lastFrame = timestamp
@@ -251,7 +248,7 @@
 				timestamp < until ? TRANSITION_BRIGHTNESS_INTERVAL_MS : BRIGHTNESS_INTERVAL_MS
 			if (isDone || timestamp - lastMeasurement >= measurementInterval) {
 				lastMeasurement = timestamp
-				measureBrightness()
+				measureBrightness(current)
 			}
 			if (!isDone) {
 				request = requestAnimationFrame(onFrame)
@@ -279,13 +276,11 @@
 			>
 		{/key}
 	{/if}
-	<canvas
-		bind:this={canvas}
-		width={PICTURE_WIDTH}
-		height={PICTURE_HEIGHT}
+	<div
+		bind:this={picture}
 		class={['picture absolute size-full', hasPicture ? 'opacity-100' : 'opacity-0']}
 		style:transition-duration="{fadeDuration}ms"
-	></canvas>
+	></div>
 	<div class="scrim absolute inset-0" style:opacity={scrimOpacity}></div>
 </div>
 

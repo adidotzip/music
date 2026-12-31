@@ -1,4 +1,4 @@
-import { invokeDesktop } from '#lib/platform/desktop.ts'
+import { invokeNative } from '#lib/platform/desktop.ts'
 import type { AudioEngineImpl } from './engine.ts'
 import type { EqualizerSettings } from './equalizer-chain.ts'
 import {
@@ -137,6 +137,7 @@ export class YouTubeAudioEngine implements AudioEngineImpl {
 				this.#currentTime = this.position
 				this.#timeUpdatedAt = performance.now()
 				this.#isAdvancing = message.state === 1
+				this.#send('time')
 				this.#buffering = message.state === 3
 				if (message.state === 0) {
 					this.#ended = true
@@ -165,8 +166,8 @@ export class YouTubeAudioEngine implements AudioEngineImpl {
 			{ once: true },
 		)
 		this.#timer = window.setInterval(() => {
-			if (!this.#disposed && this.#frame.contentWindow) {
-				this.#frame.contentWindow.postMessage({ type: 'time' }, '*')
+			if (this.#isAdvancing) {
+				this.#send('time')
 			}
 		}, 1000)
 		this.#readyTimeout = window.setTimeout(() => {
@@ -180,7 +181,7 @@ export class YouTubeAudioEngine implements AudioEngineImpl {
 
 	async #load(videoId: string, signal: AbortSignal): Promise<void> {
 		try {
-			const url = await invokeDesktop<string>('youtube_embed_url')
+			const url = await invokeNative<string>('youtube_embed_url')
 			signal.throwIfAborted()
 			const parsed = new URL(url)
 			parsed.searchParams.set('videoId', videoId)

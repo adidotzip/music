@@ -1,46 +1,81 @@
 import { getDatabase } from '#lib/db/database.ts'
-import type { Directory } from '#lib/db/entities.ts'
+import {
+	type Directory,
+	type DirectoryHandle,
+	LEGACY_NO_NATIVE_DIRECTORY,
+} from '#lib/db/entities.ts'
 import { type DatabaseChangeDetails, dispatchDatabaseChangedEvent } from '#lib/db/events.ts'
 import { lockDatabase } from '#lib/db/lock-database.ts'
 import { dbRemoveTracks } from '#lib/library/remove.ts'
 import { createUIAction } from '#lib/library/ui-action.ts'
+import { type FileEntity, supportedExtensionsWithDot } from '#lib/platform/file-system.ts'
+import {
+	getNativeDirectoryRelation,
+	isNativeDirectory,
+	isNativeFile,
+	type NativeDirectory,
+	type NativeFile,
+} from '#lib/platform/native-file.ts'
+import {
+	deleteNativeDownloads,
+	getNativeAccessError,
+	listNativeAudioFiles,
+	pickNativeDirectory,
+	pickNativeFiles,
+	releaseNativeAccess,
+} from '#lib/platform/native-library.ts'
 import { scanTracks } from './scan-tracks.ts'
 
 export interface DirectoryStatus {
 	status: 'child' | 'existing' | 'parent'
 	existingDir: Directory
-	newDirHandle: FileSystemDirectoryHandle
+	newDirHandle: DirectoryHandle
 }
 
 export const checkNewDirectoryStatus = async (
 	existingDir: Directory,
-	newDirHandle: FileSystemDirectoryHandle,
+	newDirHandle: DirectoryHandle,
 ): Promise<DirectoryStatus | undefined> => {
-	const paths = await existingDir.handle.resolve(newDirHandle)
+	const status = await getDirectoryRelation(existingDir.handle, newDirHandle)
 
-	let status: 'child' | 'existing' | 'parent' | undefined
-	if (paths) {
-		status = paths.length === 0 ? 'existing' : 'child'
-	} else {
-		const parent = await newDirHandle.resolve(existingDir.handle)
-
-		if (parent) {
-			status = 'parent'
-		}
-	}
-
-	if (status) {
-		return {
-			status,
-			existingDir,
-			newDirHandle,
-		}
-	}
-
-	return undefined
+	return status && { status, existingDir, newDirHandle }
 }
 
-const dbImportNewDirectory = async (dirHandle: FileSystemDirectoryHandle): Promise<void> => {
+const getDirectoryRelation = async (
+	existing: DirectoryHandle,
+	added: DirectoryHandle,
+): Promise<DirectoryStatus['status'] | undefined> => {
+	if (isNativeDirectory(existing) || isNativeDirectory(added)) {
+		return isNativeDirectory(existing) && isNativeDirectory(added)
+			? getNativeDirectoryRelation(existing, added)
+			: undefined
+	}
+
+	const paths = await existing.resolve(added)
+	if (paths) {
+		return paths.length === 0 ? 'existing' : 'child'
+	}
+
+	return (await added.resolve(existing)) ? 'parent' : undefined
+}
+
+const scanDirectory = async (
+	action: 'directory-add' | 'directory-rescan',
+	dirId: number,
+	dirHandle: DirectoryHandle,
+): Promise<void> => {
+	if (!isNativeDirectory(dirHandle)) {
+		await scanTracks({ action, dirId, dirHandle })
+
+		return
+	}
+
+	// Rejects when the folder cannot be read, the tracks in it must not count as deleted then.
+	const files = await listNativeAudioFiles(dirHandle, supportedExtensionsWithDot)
+	await scanTracks({ action: 'native-directory-scan', dirId, files })
+}
+
+const dbImportNewDirectory = async (dirHandle: DirectoryHandle): Promise<void> => {
 	const db = await getDatabase()
 	const id = await db.add('directories', {
 		handle: dirHandle,
@@ -52,11 +87,7 @@ const dbImportNewDirectory = async (dirHandle: FileSystemDirectoryHandle): Promi
 		operation: 'add',
 	})
 
-	await scanTracks({
-		action: 'directory-add',
-		dirId: id,
-		dirHandle,
-	})
+	await scanDirectory('directory-add', id, dirHandle)
 }
 
 export const importNewDirectory = createUIAction({
@@ -65,10 +96,13 @@ export const importNewDirectory = createUIAction({
 	successMessage: false,
 })
 
-export const rescanDirectory = async (
-	dirId: number,
-	dirHandle: FileSystemDirectoryHandle,
-): Promise<void> => {
+export const rescanDirectory = async (dirId: number, dirHandle: DirectoryHandle): Promise<void> => {
+	if (isNativeDirectory(dirHandle)) {
+		await rescanNativeDirectory(dirId, dirHandle)
+
+		return
+	}
+
 	let permission = await dirHandle.queryPermission()
 	if (permission === 'prompt') {
 		permission = await dirHandle.requestPermission()
@@ -81,20 +115,58 @@ export const rescanDirectory = async (
 	}
 
 	try {
-		await lockDatabase(() =>
-			scanTracks({
-				action: 'directory-rescan',
-				dirId,
-				dirHandle,
-			}),
-		)
+		await lockDatabase(() => scanDirectory('directory-rescan', dirId, dirHandle))
+	} catch (error) {
+		snackbar.unexpectedError(error)
+	}
+}
+
+/** Android can take the permission for a folder away, selecting it again brings it back. */
+const rescanNativeDirectory = async (dirId: number, directory: NativeDirectory): Promise<void> => {
+	try {
+		await lockDatabase(() => scanDirectory('directory-rescan', dirId, directory))
+	} catch (error) {
+		if (getNativeAccessError(error) !== 'permission-denied') {
+			snackbar.unexpectedError(error)
+
+			return
+		}
+
+		snackbar({
+			id: 'directory-access',
+			message: m.androidFolderAccessLost({ name: directory.name }),
+			duration: 10_000,
+			controls: {
+				label: m.libraryDirPromptGrant(),
+				action: () => void regainNativeAccess(dirId, directory),
+			},
+		})
+	}
+}
+
+const regainNativeAccess = async (dirId: number, directory: NativeDirectory): Promise<void> => {
+	try {
+		const picked = await pickNativeDirectory(directory.uri)
+		if (!picked) {
+			return
+		}
+
+		if (getNativeDirectoryRelation(directory, picked) === 'existing') {
+			await rescanNativeDirectory(dirId, directory)
+		} else {
+			await releaseNativeAccess([picked.uri])
+			snackbar({
+				id: 'directory-access',
+				message: m.androidFolderAccessLost({ name: directory.name }),
+			})
+		}
 	} catch (error) {
 		snackbar.unexpectedError(error)
 	}
 }
 
 const dbReplaceDirectories = async (
-	parentDirHandle: FileSystemDirectoryHandle,
+	parentDirHandle: DirectoryHandle,
 	directoriesIds: readonly number[],
 ): Promise<void> => {
 	const dirIds = [...directoriesIds]
@@ -103,6 +175,9 @@ const dbReplaceDirectories = async (
 	invariant(directoryId)
 
 	const db = await getDatabase()
+	const replacedHandles = await Promise.all(
+		directoriesIds.map(async (id) => (await db.get('directories', id))?.handle),
+	)
 	const tx = db.transaction(['directories', 'tracks'], 'readwrite')
 
 	const newDir: Directory = {
@@ -166,11 +241,8 @@ const dbReplaceDirectories = async (
 
 	dispatchDatabaseChangedEvent(changes.flat())
 
-	await scanTracks({
-		action: 'directory-rescan',
-		dirId: directoryId,
-		dirHandle: parentDirHandle,
-	})
+	await scanDirectory('directory-rescan', directoryId, parentDirHandle)
+	await releaseNativeAccess(replacedHandles.filter(isNativeDirectory).map(({ uri }) => uri))
 }
 
 export const replaceDirectories = createUIAction({
@@ -179,12 +251,30 @@ export const replaceDirectories = createUIAction({
 	successMessage: false,
 })
 
+/** Files that were picked one by one have a permission each. */
+const getPickedFileUris = async (directoryId: number): Promise<string[]> => {
+	if (directoryId !== LEGACY_NO_NATIVE_DIRECTORY) {
+		return []
+	}
+
+	const db = await getDatabase()
+	const tracks = await db.getAllFromIndex('tracks', 'directory', directoryId)
+
+	return tracks.flatMap(({ file }) => (isNativeFile(file) ? [file.uri] : []))
+}
+
 const dbRemoveDirectory = async (directoryId: number): Promise<void> => {
 	const db = await getDatabase()
 
+	const handle = (await db.get('directories', directoryId))?.handle
+	const unusedAccess = isNativeDirectory(handle)
+		? [handle.uri]
+		: await getPickedFileUris(directoryId)
+
 	const tracksToBeRemoved = await db.getAllKeysFromIndex('tracks', 'directory', directoryId)
-	await dbRemoveTracks(tracksToBeRemoved)
+	const removedFiles = await dbRemoveTracks(tracksToBeRemoved)
 	await db.delete('directories', directoryId)
+	await Promise.all([releaseNativeAccess(unusedAccess), deleteNativeDownloads(removedFiles)])
 
 	dispatchDatabaseChangedEvent({
 		key: directoryId,
@@ -200,7 +290,7 @@ export const removeDirectory = createUIAction({
 })
 
 export const importLegacyFiles = createUIAction({
-	action: async (files: File[]) => {
+	action: async (files: FileEntity[]) => {
 		await scanTracks({
 			action: 'legacy-files-add',
 			files,
@@ -209,3 +299,27 @@ export const importLegacyFiles = createUIAction({
 	lockDatabase: true,
 	successMessage: false,
 })
+
+/** Asks for files one by one, for music that is not in a folder of its own. */
+export const importNativeFiles = async (): Promise<void> => {
+	let files: NativeFile[]
+	try {
+		const picked = await pickNativeFiles()
+		files = picked.files
+		if (picked.skipped > 0) {
+			snackbar({
+				id: 'too-many-files',
+				message: m.androidTooManyFiles({ count: picked.skipped }),
+				duration: 10_000,
+			})
+		}
+	} catch (error) {
+		snackbar.unexpectedError(error)
+
+		return
+	}
+
+	if (files.length > 0) {
+		await importLegacyFiles(files)
+	}
+}

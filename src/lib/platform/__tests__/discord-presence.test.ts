@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { invokeDesktop } from '#lib/platform/desktop.ts'
+import { invokeNative } from '#lib/platform/desktop.ts'
 import {
 	clearDiscordPresence,
 	isDiscordPresenceEnabled,
@@ -8,7 +8,7 @@ import {
 	updateDiscordPresence,
 } from '#lib/platform/discord-presence.ts'
 
-vi.mock('#lib/platform/desktop.ts', () => ({ invokeDesktop: vi.fn(() => Promise.resolve()) }))
+vi.mock('#lib/platform/desktop.ts', () => ({ invokeNative: vi.fn(() => Promise.resolve()) }))
 
 const state = {
 	title: 'Song',
@@ -37,7 +37,7 @@ describe('discord presence', () => {
 		updateDiscordPresence({ ...state, title: 'Next' })
 		await vi.advanceTimersByTimeAsync(0)
 
-		expect(invokeDesktop).toHaveBeenCalledTimes(2)
+		expect(invokeNative).toHaveBeenCalledTimes(2)
 	})
 
 	it('limits position updates and sends only the newest', async () => {
@@ -46,29 +46,29 @@ describe('discord presence', () => {
 		updateDiscordPresence({ ...state, positionSeconds: 1 })
 		updateDiscordPresence({ ...state, positionSeconds: 2 })
 		await vi.advanceTimersByTimeAsync(14_000)
-		expect(invokeDesktop).toHaveBeenCalledTimes(1)
+		expect(invokeNative).toHaveBeenCalledTimes(1)
 
 		await vi.advanceTimersByTimeAsync(1000)
-		expect(invokeDesktop).toHaveBeenCalledTimes(2)
-		expect(invokeDesktop).toHaveBeenLastCalledWith('discord_presence_update', {
+		expect(invokeNative).toHaveBeenCalledTimes(2)
+		expect(invokeNative).toHaveBeenLastCalledWith('discord_presence_update', {
 			payload: { ...state, positionSeconds: 2 },
 		})
 	})
 
 	it('survives Discord not running', async () => {
 		vi.spyOn(console, 'debug').mockImplementation(() => {})
-		vi.mocked(invokeDesktop).mockRejectedValueOnce(new Error('not running'))
+		vi.mocked(invokeNative).mockRejectedValueOnce(new Error('not running'))
 		updateDiscordPresence(state)
 		await vi.advanceTimersByTimeAsync(0)
 		clearDiscordPresence()
 		await vi.advanceTimersByTimeAsync(0)
 
-		expect(invokeDesktop).toHaveBeenLastCalledWith('discord_presence_clear')
+		expect(invokeNative).toHaveBeenLastCalledWith('discord_presence_clear')
 	})
 
 	it('retries artwork updates during playback after an RPC failure', async () => {
 		vi.spyOn(console, 'debug').mockImplementation(() => {})
-		vi.mocked(invokeDesktop).mockRejectedValueOnce(new Error('temporary RPC failure'))
+		vi.mocked(invokeNative).mockRejectedValueOnce(new Error('temporary RPC failure'))
 		const withArtwork = {
 			...state,
 			artworkUrl: 'https://example.com/cover.jpg',
@@ -79,8 +79,8 @@ describe('discord presence', () => {
 		updateDiscordPresence({ ...withArtwork, positionSeconds: 1 })
 		await vi.advanceTimersByTimeAsync(0)
 
-		expect(invokeDesktop).toHaveBeenCalledTimes(2)
-		expect(invokeDesktop).toHaveBeenLastCalledWith('discord_presence_update', {
+		expect(invokeNative).toHaveBeenCalledTimes(2)
+		expect(invokeNative).toHaveBeenLastCalledWith('discord_presence_update', {
 			payload: { ...withArtwork, positionSeconds: 1 },
 		})
 	})

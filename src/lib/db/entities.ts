@@ -1,4 +1,5 @@
 import type { FileEntity } from '#lib/platform/file-system.ts'
+import type { NativeDirectory } from '#lib/platform/native-file.ts'
 
 export type LibraryStoreName = 'tracks' | 'albums' | 'artists' | 'playlists'
 
@@ -97,6 +98,9 @@ export interface ImageRecord {
 	hash: string
 	optimized: boolean
 	full: Blob
+	/** Sharp enough for grids and the player. Missing if the cover is small or was saved earlier. */
+	medium?: Blob
+	/** For rows of lists. */
 	small: Blob
 	primaryColor?: number
 }
@@ -175,7 +179,10 @@ export interface SongSignal {
 	updatedAt: number
 }
 
+export type DirectoryHandle = FileSystemDirectoryHandle | NativeDirectory
+
 export interface Directory {
 	id: number
-	handle: FileSystemDirectoryHandle
+	/** A {@link NativeDirectory} in the Android app. */
+	handle: DirectoryHandle
 }

@@ -4,6 +4,7 @@ import { getDatabase } from '#lib/db/database.ts'
 import { clearDatabaseStores } from '#lib/db/test-helpers.ts'
 import {
 	getDiscoveryTrackStates,
+	getSavedDiscoveryTrack,
 	type SongAudio,
 	saveDiscoverySong,
 } from '#lib/discovery/save-track.ts'
@@ -13,6 +14,7 @@ import {
 	dbGetArtistTracksIdsByName,
 	getLibraryItemIds,
 } from '#lib/library/get/ids.ts'
+import { clearLibraryIndexMemory } from '#lib/library/get/library-index.ts'
 import { toggleFavoriteTrack } from '#lib/library/playlists-actions.ts'
 import type { FileEntity } from '#lib/platform/file-system.ts'
 
@@ -36,6 +38,7 @@ const createAudio = (): SongAudio => ({
 describe('saveDiscoverySong', () => {
 	beforeEach(async () => {
 		await clearDatabaseStores()
+		clearLibraryIndexMemory()
 	})
 
 	it('refreshes metadata and album membership for an already-saved Discovery track', async () => {
@@ -155,5 +158,23 @@ describe('saveDiscoverySong', () => {
 		expect(state?.isDownloaded).toBe(true)
 		expect(state?.isFavorite).toBe(true)
 		expect(states.has('missing-id')).toBe(false)
+	})
+
+	it('keeps the address of a song that the Android app downloaded', async () => {
+		await saveDiscoverySong(createSong(), {
+			audio: {
+				kind: 'native-file',
+				uri: 'file:///data/songs/a.m4a',
+				name: 'a',
+				size: 9,
+				lastModified: 1,
+			},
+			extension: 'm4a',
+		})
+
+		const track = await getSavedDiscoveryTrack('youtube-video-123')
+		expect(track?.file).toMatchObject({ kind: 'native-file', uri: 'file:///data/songs/a.m4a' })
+		expect(track?.fileName).toContain('.m4a')
+		expect(await getLibraryItemIds('tracks', { sort: 'name' })).toEqual([track?.id])
 	})
 })

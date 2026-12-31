@@ -30,6 +30,7 @@
 		setupDirectoriesPermissionPrompt,
 	} from './layout/setup-directories-permission-prompt.svelte.ts'
 	import { setupTheme } from './layout/setup-theme.svelte.ts'
+	import { suppressBrowserMenu } from './layout/suppress-browser-menu.svelte.ts'
 
 	// These context are in different files from their implementation
 	// to allow better trees shaking and inlining
@@ -48,6 +49,7 @@
 	}
 
 	setupTheme()
+	suppressBrowserMenu()
 	setupGlobalMenu()
 	setupAppInstallPromptListeners()
 
@@ -81,6 +83,7 @@
 	const mobileHrefs = $derived({
 		search: `${getLibraryHref('tracks')}${SEARCH_HASH}`,
 		home: getLibraryHref('tracks'),
+		discovery: resolve('/(app)/discovery'),
 		library: getLibraryHref(lastCollection),
 		settings: resolve('/(app)/settings'),
 	})
@@ -220,7 +223,7 @@
 	}
 
 	.page-overlay-container {
-		bottom: calc(env(safe-area-inset-bottom, 0px) - var(--safe-area-max-inset-bottom));
+		bottom: calc(var(--safe-area-inset-bottom) - var(--safe-area-max-inset-bottom));
 		--p-overlay-side: --spacing(4);
 		grid-template-columns: var(--p-overlay-side) 1fr minmax(0, --spacing(125)) 1fr var(
 				--p-overlay-side

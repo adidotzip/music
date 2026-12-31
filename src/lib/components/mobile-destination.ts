@@ -1,6 +1,6 @@
 import type { RouteId } from '$app/types'
 
-export type MobileDestination = 'search' | 'home' | 'library' | 'settings'
+export type MobileDestination = 'search' | 'home' | 'discovery' | 'library' | 'settings'
 
 /** Opens the songs with the focus on their search field. */
 export const SEARCH_HASH = '#search'
@@ -39,7 +39,7 @@ export const getMobileDestination = ({
 		return 'library'
 	}
 
-	return routeId.startsWith('/(app)/discovery') ? 'home' : undefined
+	return routeId.startsWith('/(app)/discovery') ? 'discovery' : undefined
 }
 
 export const focusLibrarySearch = (): void => {

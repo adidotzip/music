@@ -1,4 +1,4 @@
-import { invokeDesktop, isDesktopApp, listenDesktop } from './desktop.ts'
+import { invokeNative, isDesktopApp, listenNative } from './desktop.ts'
 import { blobToBase64, canDecodeImage } from './image.ts'
 
 interface NativeMediaPayload {
@@ -27,7 +27,8 @@ type NativeOperation =
 	  }
 
 const MAX_ARTWORK_BYTES = 12 * 1024 * 1024
-const MAX_CACHED_ARTWORKS = 100
+/** Covers are held as text here and can be large, so only those of recent songs are kept. */
+const MAX_CACHED_ARTWORKS = 10
 
 // Position updates can temporarily arrive without an artwork source,
 // they must not erase the cover already resolved for the same track.
@@ -56,7 +57,7 @@ let deliveredArtwork: Artwork | undefined
 
 const sendOperation = async (operation: NativeOperation): Promise<void> => {
 	if (operation.command === 'native_media_clear') {
-		await invokeDesktop(operation.command, operation.args)
+		await invokeNative(operation.command, operation.args)
 		return
 	}
 
@@ -64,7 +65,7 @@ const sendOperation = async (operation: NativeOperation): Promise<void> => {
 	const isDelivered = artwork !== undefined && artwork === deliveredArtwork
 	const undelivered = isDelivered ? undefined : artwork
 	deliveredArtwork = undefined
-	await invokeDesktop(operation.command, {
+	await invokeNative(operation.command, {
 		payload: {
 			...operation.payload,
 			keepArtwork: isDelivered,
@@ -218,4 +219,4 @@ export const clearNativeMediaSession = async (): Promise<void> => {
 
 export const listenNativeMediaControls = (
 	handler: (action: NativeMediaAction) => void,
-): Promise<() => void> => listenDesktop('native-media-control', handler)
+): Promise<() => void> => listenNative('native-media-control', handler)

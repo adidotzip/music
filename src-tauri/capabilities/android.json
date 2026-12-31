@@ -1,0 +1,8 @@
+{
+	"$schema": "../gen/schemas/mobile-schema.json",
+	"identifier": "android",
+	"description": "Permissions for Adi Music on Android",
+	"platforms": ["android"],
+	"windows": ["main"],
+	"permissions": ["core:default", "adi-android:default"]
+}

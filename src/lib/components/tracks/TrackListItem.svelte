@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { formatDuration } from '#lib/helpers/utils/format-duration.ts'
 	import { getItemLanguage } from '#lib/helpers/utils/text.ts'
+	import { getRowCoverUrl } from '#lib/helpers/utils/youtube-image.ts'
 	import {
 		createManagedArtwork,
 		getTrackManagedArtworkSource,
@@ -72,6 +73,11 @@
 	const loading = $derived(!externalTrack && query.loading)
 
 	const artworkSrc = createManagedArtwork(() => getTrackManagedArtworkSource(track, 'small'))
+
+	/** The online cover is not worth a request while the stored one is still being read. */
+	const coverSrc = $derived(
+		artworkSrc() ?? (artworkSrc.isCurrent() ? getRowCoverUrl(track?.artworkUrl) : undefined),
+	)
 
 	/** Only tracks with an online source can be in the library without their audio. */
 	const onlineState = $derived.by(() => {
@@ -147,7 +153,7 @@
 
 	<div role="gridcell">
 		<Artwork
-			src={artworkSrc() ?? track?.artworkUrl}
+			src={coverSrc}
 			alt={track?.name}
 			class={['mr-4 hidden! h-10 w-10 rounded-sm @xs:flex!', loading && 'opacity-50']}
 		>
@@ -301,7 +307,20 @@
 		}
 	}
 
+	/*
+	 * Where no graphics card helps, every change repaints the whole window. In steps the bars
+	 * change together ten times a second, as a level meter does, instead of with every frame.
+	 */
 	.playing-bar {
-		animation: playing-bar 0.8s ease-in-out infinite var(--ani-delay, 0s) backwards;
+		animation: playing-bar 0.8s steps(4) infinite var(--ani-delay, 0s) backwards;
+	}
+
+	:global(html:is([data-reduced-effects], [data-reduced-motion])) .playing-bar {
+		animation: none;
+		transform: scaleY(0.7);
+
+		&:nth-child(2) {
+			transform: scaleY(0.4);
+		}
 	}
 </style>

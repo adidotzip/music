@@ -1,7 +1,7 @@
 import type { PlayHistorySnapshot } from '#lib/db/entities.ts'
 import { type ListeningOutcome, recordListening } from '#lib/discovery/recommendations/signals.ts'
 import { dbAddToPlayHistory } from '#lib/library/play-history-actions.ts'
-import { isDesktopApp } from '#lib/platform/desktop.ts'
+import { hasOnlineCatalog } from '#lib/platform/desktop.ts'
 
 const TIME_THRESHOLD_SECONDS = 30
 const PERCENT_THRESHOLD = 0.5
@@ -64,10 +64,10 @@ export class PlayHistoryTracker {
 		this.#trackId = null
 	}
 
-	/** Recommendations exist in the desktop app only, so nothing else collects data for them. */
+	/** Recommendations exist in the installed apps only, so nothing else collects data for them. */
 	#recordOutcome(): void {
 		const trackId = this.#trackId
-		if (trackId === null || this.#duration <= 0 || !isDesktopApp()) {
+		if (trackId === null || this.#duration <= 0 || !hasOnlineCatalog()) {
 			return
 		}
 

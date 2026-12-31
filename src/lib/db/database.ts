@@ -59,6 +59,17 @@ export interface AppDB extends DBSchema {
 			operations: DbStandardChange<'images'>
 		}
 	}
+	/**
+	 * Smaller versions of covers that were saved without one. They are not added to the image
+	 * itself, because WebKit deletes the files of a record that is replaced, although the
+	 * covers read from it are still shown.
+	 */
+	scaledImages: {
+		key: string
+		value: { hash: string; medium: Blob }
+		indexes: Record<string, never>
+		meta: { operations: never }
+	}
 	artists: {
 		key: number
 		value: Artist
@@ -118,6 +129,20 @@ export interface AppDB extends DBSchema {
 		indexes: { updatedAt: number }
 		meta: { operations: { storeName: 'songSignals' } }
 	}
+	/** What lists sort and filter by, one record per store. See `library-index.ts`. */
+	libraryIndex: {
+		key: 'tracks' | 'albums' | 'artists'
+		value: { version: number; entries: unknown[] }
+		indexes: Record<string, never>
+		meta: { operations: never }
+	}
+	/** Records that changed since the snapshot in `libraryIndex` was taken. */
+	libraryIndexChanges: {
+		key: [storeName: 'tracks' | 'albums' | 'artists', id: number]
+		value: 1
+		indexes: Record<string, never>
+		meta: { operations: never }
+	}
 }
 
 export type AppStoreNames = StoreNames<AppDB>
@@ -143,7 +168,7 @@ const createStore = <DBTypes extends DBSchema | unknown, Name extends StoreNames
 	})
 
 const openAppDatabase = () =>
-	openDB<AppDB>('snae-app-data', 6, {
+	openDB<AppDB>('snae-app-data', 7, {
 		blocked() {
 			console.warn('Database upgrade is waiting for other tabs to close their connection')
 		},
@@ -282,6 +307,12 @@ const openAppDatabase = () =>
 			if (!objectStoreNames.contains('songSignals')) {
 				const store = db.createObjectStore('songSignals', { keyPath: 'key' })
 				store.createIndex('updatedAt', 'updatedAt')
+			}
+
+			if (!objectStoreNames.contains('libraryIndex')) {
+				db.createObjectStore('libraryIndex')
+				db.createObjectStore('libraryIndexChanges')
+				db.createObjectStore('scaledImages', { keyPath: 'hash' })
 			}
 		},
 	})

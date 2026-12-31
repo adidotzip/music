@@ -175,7 +175,7 @@ describe('remove functions', () => {
 
 		it('should handle removing non-existent track gracefully', async () => {
 			// Try to remove a track that doesn't exist
-			await expect(dbRemoveTracks([999])).resolves.toBeUndefined()
+			await expect(dbRemoveTracks([999])).resolves.toEqual([])
 		})
 
 		it('should ignore duplicate track ids in one removal request', async () => {
@@ -241,7 +241,7 @@ describe('remove functions', () => {
 		})
 
 		it('should return early for empty input', async () => {
-			await expect(dbRemoveTracks([])).resolves.toBeUndefined()
+			await expect(dbRemoveTracks([])).resolves.toEqual([])
 		})
 	})
 
@@ -342,7 +342,7 @@ describe('remove functions', () => {
 
 		it('should handle removing non-existent album gracefully', async () => {
 			// Try to remove an album that doesn't exist
-			await expect(dbRemoveAlbum(999)).resolves.toBeUndefined()
+			await expect(dbRemoveAlbum(999)).resolves.toEqual([])
 		})
 
 		it('should clear playlists and play history for removed album tracks only', async () => {
@@ -430,7 +430,7 @@ describe('remove functions', () => {
 		})
 
 		it('should handle removing non-existent artist gracefully', async () => {
-			await expect(dbRemoveArtist(999)).resolves.toBeUndefined()
+			await expect(dbRemoveArtist(999)).resolves.toEqual([])
 		})
 
 		it('should remove tracks with multiple artists correctly', async () => {

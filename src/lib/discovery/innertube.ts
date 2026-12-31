@@ -1,4 +1,4 @@
-import { invokeDesktop } from '#lib/platform/desktop.ts'
+import { invokeNative } from '#lib/platform/desktop.ts'
 import { type AudioDownload, decodeAudioDownload } from './audio-download.ts'
 
 export interface InnerTubeSong {
@@ -128,56 +128,56 @@ export interface YtdlpDownloadOptions {
 }
 
 export const searchInnerTube = (query: string): Promise<InnerTubeSong[]> =>
-	invokeDesktop('innertube_search', { query })
+	invokeNative('innertube_search', { query })
 
 export const searchInnerTubeEntities = (
 	query: string,
 	kind: InnerTubeEntitySearchKind,
-): Promise<InnerTubeSearchEntity[]> => invokeDesktop('innertube_search_entities', { query, kind })
+): Promise<InnerTubeSearchEntity[]> => invokeNative('innertube_search_entities', { query, kind })
 
 export const getInnerTubePlaylist = (playlistId: string): Promise<InnerTubePlaylist> =>
-	invokeDesktop('innertube_playlist', { playlistId })
+	invokeNative('innertube_playlist', { playlistId })
 
 export const getInnerTubePlaylistPage = (continuation: string): Promise<InnerTubeTrackPage> =>
-	invokeDesktop('innertube_playlist_page', { continuation })
+	invokeNative('innertube_playlist_page', { continuation })
 
 /** Finds the artist with exactly this name. */
 export const findInnerTubeArtist = (artistName: string): Promise<InnerTubeSearchEntity | null> =>
-	invokeDesktop('innertube_find_artist', { artistName })
+	invokeNative('innertube_find_artist', { artistName })
 
 export const getInnerTubeArtist = (artistId: string): Promise<InnerTubeArtist> =>
-	invokeDesktop('innertube_artist', { artistId })
+	invokeNative('innertube_artist', { artistId })
 
 export const getInnerTubeArtistReleases = ({
 	browseId,
 	params,
 }: InnerTubeBrowseTarget): Promise<InnerTubeRelease[]> =>
-	invokeDesktop('innertube_artist_releases', { browseId, params })
+	invokeNative('innertube_artist_releases', { browseId, params })
 
 export const getInnerTubeAlbum = (albumId: string): Promise<InnerTubeAlbum> =>
-	invokeDesktop('innertube_album', { albumId })
+	invokeNative('innertube_album', { albumId })
 
 export const getInnerTubeRelatedSongs = (videoId: string): Promise<InnerTubeSong[]> =>
-	invokeDesktop('innertube_related_songs', { videoId })
+	invokeNative('innertube_related_songs', { videoId })
 
 export const getInnerTubeLyrics = (videoId: string): Promise<InnerTubeTranscript> =>
-	invokeDesktop('innertube_lyrics', { videoId })
+	invokeNative('innertube_lyrics', { videoId })
 
 export const resolveInnerTubeMetadata = (
 	videoId: string,
 	titleHint: string,
 	artistHint: string,
 ): Promise<ResolvedInnerTubeSong> =>
-	invokeDesktop('innertube_resolve_metadata', { videoId, titleHint, artistHint })
+	invokeNative('innertube_resolve_metadata', { videoId, titleHint, artistHint })
 
-export const getYtdlpStatus = (): Promise<YtdlpStatus> => invokeDesktop('ytdlp_status')
+export const getYtdlpStatus = (): Promise<YtdlpStatus> => invokeNative('ytdlp_status')
 
 export const downloadWithYtdlp = async (options: YtdlpDownloadOptions): Promise<AudioDownload> =>
-	decodeAudioDownload(await invokeDesktop<ArrayBuffer>('ytdlp_download', { options }))
+	decodeAudioDownload(await invokeNative<ArrayBuffer>('ytdlp_download', { options }))
 
 /** The audio of a song for playing it now. Nothing is saved to the Music folder. */
 export const fetchInnerTubeAudio = async (videoId: string): Promise<AudioDownload> =>
-	decodeAudioDownload(await invokeDesktop<ArrayBuffer>('stream_track_bytes', { videoId }))
+	decodeAudioDownload(await invokeNative<ArrayBuffer>('stream_track_bytes', { videoId }))
 
 export const downloadInnerTubeTrack = async (song: {
 	videoId: string
@@ -189,7 +189,7 @@ export const downloadInnerTubeTrack = async (song: {
 	artwork: string
 }): Promise<AudioDownload> =>
 	decodeAudioDownload(
-		await invokeDesktop<ArrayBuffer>('download_track_bytes', {
+		await invokeNative<ArrayBuffer>('download_track_bytes', {
 			videoId: song.videoId,
 			metadata: {
 				title: song.title,

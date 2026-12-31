@@ -7,6 +7,7 @@ import { functionsMixins } from 'vite-plugin-functions-mixins'
 import { createI18n } from './lib/vite-i18n/create-i18n.ts'
 import { imageMetadataPlugin } from './lib/vite-image-metadata.ts'
 import { logChunkSizePlugin } from './lib/vite-log-chunk-size.ts'
+import { splitClientChunksPlugin } from './lib/vite-split-client-chunks.ts'
 
 const env = loadEnv('production', process.cwd(), 'PUBLIC_')
 
@@ -93,13 +94,6 @@ export default defineConfig(async ({ command, isPreview }): Promise<UserConfig> 
 								minModuleSize: 0,
 								priority: 100,
 							},
-							{
-								// Merge smaller chunks together
-								name: 'small-chunks',
-								// SvelteKit needs a separate chunk for its dynamically loaded runtime.
-								test: (id) => !id.includes('/runtime/client/'),
-								maxModuleSize: 2 * 1024,
-							},
 						],
 					},
 				},
@@ -171,6 +165,7 @@ export default defineConfig(async ({ command, isPreview }): Promise<UserConfig> 
 			imageMetadataPlugin(),
 			getAutoImportPlugin('./.generated/types/auto-imports.d.ts'),
 			logChunkSizePlugin(),
+			splitClientChunksPlugin(),
 		],
 	}
 })

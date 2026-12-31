@@ -1,6 +1,7 @@
 import type { DialogsStore } from '#lib/components/global-dialogs/store.svelte.ts'
 import type { MenuActionItem, MenuItem } from '#lib/components/menu/types.ts'
 import { type DiscoverySong, getSongArtists } from '#lib/discovery/song.ts'
+import { hasOnlineCatalog } from '#lib/platform/desktop.ts'
 import { openOnlineArtist } from './catalog-navigation.ts'
 import type { SongsController } from './songs-controller.svelte.ts'
 
@@ -46,7 +47,7 @@ export const createSongMenuItems = (
 			label: m.libraryAddToPlaylist(),
 			action: () => void addSongToPlaylist(song, store, dialogs),
 		},
-		...(state?.isDownloaded
+		...(state?.isDownloaded || !hasOnlineCatalog()
 			? []
 			: [{ label: m.youtubeTrackDownload(), action: () => void store.download(song) }]),
 		{ separator: true },

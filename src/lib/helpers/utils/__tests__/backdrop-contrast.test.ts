@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { getBackdropBrightness, getScrimOpacity } from '../backdrop-contrast.ts'
+import { adjustScrimOpacity, getBackdropBrightness, getScrimOpacity } from '../backdrop-contrast.ts'
 
 type Rgb = [r: number, g: number, b: number]
 
@@ -51,5 +51,26 @@ describe('getScrimOpacity', () => {
 
 	it('accepts missing pixels', () => {
 		expect(getScrimOpacity(getBackdropBrightness([]))).toBe(0)
+	})
+})
+
+describe('adjustScrimOpacity', () => {
+	it('is always dark enough and ignores small changes', () => {
+		let current = 0
+		let changes = 0
+		for (let index = 0; index < 200; index += 1) {
+			const needed = 0.4 + Math.sin(index / 10) * 0.03
+			const next = adjustScrimOpacity(current, needed)
+			changes += next === current ? 0 : 1
+			current = next
+			expect(current).toBeGreaterThanOrEqual(needed)
+		}
+
+		expect(changes).toBeLessThanOrEqual(2)
+	})
+
+	it('follows a different cover', () => {
+		expect(adjustScrimOpacity(0.5, 0)).toBe(0)
+		expect(adjustScrimOpacity(0, 0.41)).toBeCloseTo(0.45)
 	})
 })

@@ -66,6 +66,29 @@ export class SourceQueue implements UpcomingList {
 		return this.#entries.map((entry) => entry.trackId)
 	}
 
+	/** All rows in playback order, `nextIndex` is the one after the gap. */
+	get rows(): readonly QueueItem[] {
+		return this.#entries
+	}
+
+	get nextIndex(): number {
+		return this.#nextIndex
+	}
+
+	get rowsBeforeShuffle(): readonly QueueItem[] | null {
+		return this.#orderBeforeShuffle
+	}
+
+	restore = (
+		rows: readonly QueueItem[],
+		nextIndex: number,
+		rowsBeforeShuffle: readonly QueueItem[] | null,
+		origin: QueueOrigin | null,
+	): void => {
+		this.#orderBeforeShuffle = rowsBeforeShuffle
+		this.#replace(rows, nextIndex, origin)
+	}
+
 	get upcomingCount(): number {
 		return this.#entries.length - this.#nextIndex
 	}

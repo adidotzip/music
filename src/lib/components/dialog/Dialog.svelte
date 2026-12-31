@@ -2,6 +2,7 @@
 	import type { AnimationConfig } from 'svelte/animate'
 	import Icon, { type IconType } from '#lib/components/icon/Icon.svelte'
 	import { type AnimationSequence, animateBackdrop, timeline } from '#lib/helpers/animations.ts'
+	import { closeOnBackButton } from '#lib/platform/native-interface.ts'
 
 	export interface DialogOpenAccessor<S> {
 		get: () => S | null
@@ -77,6 +78,8 @@
 			open = false as Open
 		}
 	}
+
+	$effect(() => (state.isOpen ? closeOnBackButton(close) : undefined))
 
 	const getParts = (dialog: HTMLDialogElement) => {
 		const dialogHeader = dialog.querySelector<HTMLElement>('[data-dialog-header]')
