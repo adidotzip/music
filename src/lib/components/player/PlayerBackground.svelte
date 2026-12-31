@@ -3,17 +3,16 @@
 	import { fade } from 'svelte/transition'
 	import type { LayoutMode } from '#lib/components/ListDetailsLayout.svelte'
 	import { createSlowRenderingDetector } from '#lib/helpers/frame-rate-monitor.ts'
-	import { getBackdropBrightness, getScrimOpacity } from '#lib/helpers/utils/backdrop-contrast.ts'
+	import {
+		adjustScrimOpacity,
+		getBackdropBrightness,
+		getScrimOpacity,
+	} from '#lib/helpers/utils/backdrop-contrast.ts'
 	import { isWebGlSlow } from '#lib/platform/device.ts'
 	import { loadBackdropCover } from './backdrop-cover.ts'
-	import {
-		type BackdropRenderer,
-		getBackdropRenderer,
-		PICTURE_HEIGHT,
-		PICTURE_WIDTH,
-	} from './backdrop-renderer.ts'
+	import { type BackdropRenderer, getBackdropRenderer } from './backdrop-renderer.ts'
 	import { BACKDROP_SETTINGS } from './backdrop-settings.ts'
-	import { createCanvas, replaceWith } from './progressive-blur.ts'
+	import { createCanvas } from './progressive-blur.ts'
 
 	interface Props {
 		/** The backdrop is blurred and darkened toward the side with the lyrics and the queue. */
@@ -26,8 +25,13 @@
 	const player = usePlayer()
 	const mainStore = useMainStore()
 
-	/** The picture moves slowly, more frames only cost power. */
+	/** For the fade between two covers, and always if the listener wants all effects. */
 	const FRAME_INTERVAL_MS = 1000 / 30
+	/**
+	 * The picture drifts so slowly that more frames look the same. Each of them makes the
+	 * browser compose the whole window anew, with the lyrics and their blur.
+	 */
+	const DRIFT_FRAME_INTERVAL_MS = 1000 / 15
 	/** Displays never hit the interval exactly, without it 60 Hz would drop to 20 frames. */
 	const FRAME_INTERVAL_TOLERANCE_MS = 4
 	const MAX_ANIMATION_STEP_MS = 100
@@ -42,7 +46,7 @@
 	const isStill = $derived(mainStore.isReducedMotion || mainStore.isReducedEffects)
 	const fadeDuration = $derived(isStill ? 0 : TRANSITION_DURATION_MS)
 
-	let canvas: HTMLCanvasElement
+	let picture: HTMLDivElement
 
 	let renderer = $state.raw<BackdropRenderer | undefined>()
 	let isUnsupported = $state(false)
@@ -67,9 +71,8 @@
 
 	/**
 	 * The renderer fades between two covers only. When a song is skipped during a fade, the
-	 * picture of that moment is kept here and fades out on top, otherwise it would jump.
+	 * picture of that moment is kept and fades out on top, otherwise it would jump.
 	 */
-	const interrupted = createCanvas(PICTURE_WIDTH, PICTURE_HEIGHT)
 	let interruptedUntil = 0
 
 	const getInterruptedOpacity = (): number => {
@@ -80,39 +83,23 @@
 
 	let animationSeconds = 0
 
-	const keepInterruptedFade = ({ kawarp, canvas: source }: BackdropRenderer) => {
-		const context = interrupted.getContext('2d')
-		if (!context) {
-			return
-		}
-
-		// Drawing buffers of WebGL are only readable right after they were drawn.
+	const keepInterruptedFade = ({ kawarp, blur }: BackdropRenderer) => {
 		kawarp.renderFrame(animationSeconds)
-		context.globalAlpha = 1 - getInterruptedOpacity()
-		context.drawImage(source, 0, 0)
+		blur.keep(getInterruptedOpacity())
 		interruptedUntil = performance.now() + TRANSITION_DURATION_MS
 	}
 
-	const draw = ({ kawarp, canvas: source, blur }: BackdropRenderer, elapsedMs = 0) => {
+	const draw = ({ kawarp, blur }: BackdropRenderer, elapsedMs = 0) => {
 		// The time that passes while the picture stands still must not make it jump.
 		const step = Math.min(elapsedMs, MAX_ANIMATION_STEP_MS) / 1000
 		// The renderer applies its speed only to a clock of its own.
 		animationSeconds += step * kawarp.animationSpeed
 		kawarp.renderFrame(animationSeconds)
-		replaceWith(canvas, source)
-
-		const interruptedOpacity = getInterruptedOpacity()
-		const context = canvas.getContext('2d')
-		if (context && interruptedOpacity > 0) {
-			context.globalAlpha = interruptedOpacity
-			context.drawImage(interrupted, 0, 0)
-			context.globalAlpha = 1
-		}
-
-		blur.apply(canvas, layoutMode)
+		blur.apply(layoutMode, getInterruptedOpacity())
 	}
 
-	const measureBrightness = ({ blur }: BackdropRenderer) => {
+	/** Drawing buffers of WebGL are only readable right after they were drawn. */
+	const measureBrightness = ({ canvas }: BackdropRenderer) => {
 		if (!sampleContext) {
 			sampleContext = createCanvas(BRIGHTNESS_SAMPLE_SIZE, BRIGHTNESS_SAMPLE_SIZE).getContext(
 				'2d',
@@ -124,9 +111,12 @@
 		}
 
 		const size = BRIGHTNESS_SAMPLE_SIZE
-		sampleContext.drawImage(blur.thumbnail, 0, 0, size, size)
+		sampleContext.drawImage(canvas, 0, 0, size, size)
 		const { data } = sampleContext.getImageData(0, 0, size, size)
-		measuredScrimOpacity = getScrimOpacity(getBackdropBrightness(data))
+		measuredScrimOpacity = adjustScrimOpacity(
+			measuredScrimOpacity,
+			getScrimOpacity(getBackdropBrightness(data)),
+		)
 	}
 
 	onMount(() => {
@@ -152,6 +142,8 @@
 
 			sourceCanvas = instance.canvas
 			sourceCanvas.addEventListener('webglcontextlost', handleContextLost)
+			sourceCanvas.className = 'size-full'
+			picture.replaceChildren(sourceCanvas)
 			renderer = instance
 		})().catch((error: unknown) => {
 			console.warn('Kawarp background could not be initialized:', error)
@@ -230,6 +222,10 @@
 			return
 		}
 
+		const getFrameInterval = (timestamp: number) =>
+			timestamp < until || mainStore.visualEffects === 'full'
+				? FRAME_INTERVAL_MS
+				: DRIFT_FRAME_INTERVAL_MS
 		const isSlow = createSlowRenderingDetector()
 		let lastFrame: number | undefined
 		let lastMeasurement = 0
@@ -243,7 +239,7 @@
 			const isDone = !isMoving && performance.now() > until
 			if (
 				isDone ||
-				timestamp - (lastFrame ?? 0) >= FRAME_INTERVAL_MS - FRAME_INTERVAL_TOLERANCE_MS
+				timestamp - (lastFrame ?? 0) >= getFrameInterval(timestamp) - FRAME_INTERVAL_TOLERANCE_MS
 			) {
 				draw(current, timestamp - (lastFrame ?? timestamp))
 				lastFrame = timestamp
@@ -280,13 +276,11 @@
 			>
 		{/key}
 	{/if}
-	<canvas
-		bind:this={canvas}
-		width={PICTURE_WIDTH}
-		height={PICTURE_HEIGHT}
+	<div
+		bind:this={picture}
 		class={['picture absolute size-full', hasPicture ? 'opacity-100' : 'opacity-0']}
 		style:transition-duration="{fadeDuration}ms"
-	></canvas>
+	></div>
 	<div class="scrim absolute inset-0" style:opacity={scrimOpacity}></div>
 </div>
 

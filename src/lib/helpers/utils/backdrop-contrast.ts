@@ -39,3 +39,14 @@ export const getScrimOpacity = (brightness: number): number =>
 	brightness <= MAX_READABLE_BRIGHTNESS
 		? 0
 		: Math.min(1 - MAX_READABLE_BRIGHTNESS / brightness, MAX_SCRIM_OPACITY)
+
+const SCRIM_OPACITY_STEP = 0.05
+
+/**
+ * The scrim covers the window and fades to every new opacity at the full frame rate, so it does
+ * not follow each small change. It is never lighter than needed, and barely darker.
+ */
+export const adjustScrimOpacity = (current: number, needed: number): number =>
+	needed > current || needed < current - 2 * SCRIM_OPACITY_STEP
+		? Math.ceil(needed / SCRIM_OPACITY_STEP) * SCRIM_OPACITY_STEP
+		: current

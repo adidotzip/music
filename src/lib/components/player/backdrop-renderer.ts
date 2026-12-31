@@ -3,12 +3,12 @@ import { BACKDROP_SETTINGS } from './backdrop-settings.ts'
 import { createCanvas, createProgressiveBlur, type ProgressiveBlur } from './progressive-blur.ts'
 
 /** The picture is so blurred that it can be stretched to any window. */
-export const PICTURE_WIDTH = 300
-export const PICTURE_HEIGHT = 150
+const PICTURE_WIDTH = 300
+const PICTURE_HEIGHT = 150
 
 export interface BackdropRenderer {
 	kawarp: Kawarp
-	/** What the renderer draws on. */
+	/** What the renderer draws on, to be shown by the player that is open. */
 	canvas: HTMLCanvasElement
 	blur: ProgressiveBlur
 }
@@ -23,10 +23,15 @@ const createBackdropRenderer = async (): Promise<BackdropRenderer> => {
 		shared = undefined
 	})
 
+	const kawarp = new Renderer(canvas, BACKDROP_SETTINGS)
+	// The one the renderer has just created, a canvas has only one.
+	const context = canvas.getContext('webgl')
+	invariant(context, 'The renderer draws with WebGL')
+
 	return {
-		kawarp: new Renderer(canvas, BACKDROP_SETTINGS),
+		kawarp,
 		canvas,
-		blur: createProgressiveBlur(PICTURE_WIDTH, PICTURE_HEIGHT),
+		blur: createProgressiveBlur(context, PICTURE_WIDTH, PICTURE_HEIGHT),
 	}
 }
 
