@@ -90,6 +90,8 @@ Stores self-persist via the `persist()` helper inside their constructors (localS
 IndexedDB via `idb`, with change events (`#lib/db/events.ts`) driving reactive queries (`#lib/db/query/`). Entity interfaces and special constants (`FAVORITE_PLAYLIST_ID`, `UNKNOWN_ITEM` sentinel for unknown artist/album/year, `LEGACY_NO_NATIVE_DIRECTORY`) live in `#lib/db/entities.ts` — read them there.
 
 - **Every DB write must dispatch `dispatchDatabaseChangedEvent`** (`#lib/db/events.ts`) — it is what updates reactive queries, other tabs, and the player queue. Writing to `idb` without it silently leaves the UI stale.
+- **Every transaction that writes `tracks`, `albums` or `artists` must call `recordLibraryChanges`** (`#lib/library/get/library-index.ts`) before it ends. Lists are sorted and searched in that index, because WebKit needs seconds to walk a large store. Read the ids of a list with `getLibraryItemIds`, never with a cursor.
+- Do not replace records whose blobs may be in use, such as `images`: WebKit deletes the files behind blobs that were already read. Add to a store of its own instead (`scaledImages`).
 - Route data: queries are created in `+page.ts` / `+layout.ts` loaders and the component must call `initPageQueries(() => data)` before reading their `.value`.
 
 ## Development Workflow

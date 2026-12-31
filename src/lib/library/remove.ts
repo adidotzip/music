@@ -1,15 +1,36 @@
 import type { IDBPTransaction } from 'idb'
-import { type AppDB, getDatabase } from '#lib/db/database.ts'
+import { type AppDB, type AppStoreNames, getDatabase } from '#lib/db/database.ts'
 import type { Track } from '#lib/db/entities.ts'
 import { type DatabaseChangeDetails, dispatchDatabaseChangedEvent } from '#lib/db/events.ts'
 import { keyRangeOnly } from '#lib/db/key-range.ts'
 import { dbDeleteOrphanedImagesWithTx } from '#lib/library/artwork/images.ts'
+import { recordLibraryChanges } from '#lib/library/get/library-index.ts'
 
 export type TrackOperationsTransaction = IDBPTransaction<
 	AppDB,
-	('tracks' | 'albums' | 'artists' | 'playlistEntries' | 'playHistory' | 'images')[],
+	(
+		| 'tracks'
+		| 'albums'
+		| 'artists'
+		| 'playlistEntries'
+		| 'playHistory'
+		| 'images'
+		| 'scaledImages'
+		| 'libraryIndexChanges'
+	)[],
 	'readwrite'
 >
+
+export const TRACK_OPERATIONS_STORES = [
+	'tracks',
+	'albums',
+	'artists',
+	'playlistEntries',
+	'playHistory',
+	'images',
+	'scaledImages',
+	'libraryIndexChanges',
+] as const satisfies readonly AppStoreNames[]
 
 const dedupe = <T>(values: readonly T[]): readonly T[] => {
 	if (values.length < 2) {
@@ -141,10 +162,7 @@ export const dbRemoveTracks = async (trackIds: readonly number[]): Promise<void>
 	}
 
 	const db = await getDatabase()
-	const tx = db.transaction(
-		['tracks', 'albums', 'artists', 'playlistEntries', 'playHistory', 'images'],
-		'readwrite',
-	)
+	const tx = db.transaction(TRACK_OPERATIONS_STORES, 'readwrite')
 
 	const tracksStore = tx.objectStore('tracks')
 	const existingTracks = (
@@ -178,6 +196,7 @@ export const dbRemoveTracks = async (trackIds: readonly number[]): Promise<void>
 			tracksByImage: tx.objectStore('tracks').index('imageHash'),
 			albumsByImage: tx.objectStore('albums').index('imageHash'),
 			imagesStore: tx.objectStore('images'),
+			scaledImagesStore: tx.objectStore('scaledImages'),
 		},
 		[...existingTracks.map((track) => track.imageHash), ...albumResult.imageHashes],
 	)
@@ -196,6 +215,7 @@ export const dbRemoveTracks = async (trackIds: readonly number[]): Promise<void>
 		...playlistChanges,
 		...imageGcChanges,
 	]
+	await recordLibraryChanges(tx, changes)
 
 	await tx.done
 

@@ -97,6 +97,9 @@ export interface ImageRecord {
 	hash: string
 	optimized: boolean
 	full: Blob
+	/** Sharp enough for grids and the player. Missing if the cover is small or was saved earlier. */
+	medium?: Blob
+	/** For rows of lists. */
 	small: Blob
 	primaryColor?: number
 }

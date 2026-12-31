@@ -32,3 +32,11 @@ webkit2gtk = "3"
 
 [target.'cfg(target_os = "macos")'.dev-dependencies]
 objc = "0.2"
+
+# The app mostly waits for the network and the web view, so a small binary that loads quickly
+# is worth more than the fastest code. Panics still unwind, one must not end the playback.
+[profile.release]
+opt-level = "s"
+lto = true
+codegen-units = 1
+strip = true

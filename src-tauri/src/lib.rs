@@ -28,6 +28,16 @@ fn speed_up_plugin_scan() {
     }
 }
 
+/// Without a graphics card WebKit draws every frame on the processor, but tells the page that
+/// it uses one. Proprietary drivers do not always come with a render node.
+#[cfg(target_os = "linux")]
+fn has_graphics_card() -> bool {
+    let has_render_node = std::fs::read_dir("/dev/dri").is_ok_and(|entries| {
+        entries.flatten().any(|entry| entry.file_name().to_string_lossy().starts_with("renderD"))
+    });
+    has_render_node || std::path::Path::new("/dev/nvidia0").exists()
+}
+
 pub fn run() {
     // Before any thread is started, the environment must not change while it is read.
     #[cfg(target_os = "linux")]
@@ -85,6 +95,12 @@ pub fn run() {
             // The WebKit of macOS does not let scripts process the audio of the frame, see `engine-youtube.svelte.ts`.
             #[cfg(not(target_os = "macos"))]
             let window = window.initialization_script_for_all_frames(include_str!("youtube-equalizer.js"));
+            #[cfg(target_os = "linux")]
+            let window = if has_graphics_card() {
+                window
+            } else {
+                window.initialization_script("window.__ADI_SOFTWARE_RENDERING__ = true")
+            };
             let window = window.build()?;
             #[cfg(target_os = "linux")]
             folder_import::handle_requests(&window)?;

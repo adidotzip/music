@@ -27,7 +27,8 @@ type NativeOperation =
 	  }
 
 const MAX_ARTWORK_BYTES = 12 * 1024 * 1024
-const MAX_CACHED_ARTWORKS = 100
+/** Covers are held as text here and can be large, so only those of recent songs are kept. */
+const MAX_CACHED_ARTWORKS = 10
 
 // Position updates can temporarily arrive without an artwork source,
 // they must not erase the cover already resolved for the same track.

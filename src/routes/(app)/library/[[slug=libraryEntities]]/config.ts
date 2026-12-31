@@ -1,7 +1,6 @@
-import type { DbValue } from '#lib/db/database.ts'
 import { type LibraryStoreName, UNKNOWN_ITEM } from '#lib/db/entities.ts'
 import { foldForSearch } from '#lib/helpers/utils/text.ts'
-import type { LibraryItemSortKey } from '#lib/library/get/ids.ts'
+import type { LibraryItemSortKey, LibrarySearchValue } from '#lib/library/get/ids.ts'
 
 export type LibrarySearchFn<Value> = (value: Value, searchTerm: string) => boolean
 
@@ -14,7 +13,7 @@ export interface LibraryRouteConfig<Slug extends LibraryStoreName> {
 	slug: Slug
 	singularTitle: () => string
 	pluralTitle: () => string
-	search?: LibrarySearchFn<DbValue<Slug>>
+	search?: LibrarySearchFn<LibrarySearchValue<Slug>>
 	sortOptions: () => SortOption<Slug>[]
 }
 

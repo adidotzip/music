@@ -52,3 +52,15 @@ export const keyRangePrefix = <
 	// so [...prefix, []] is an exclusive upper bound for all longer keys
 	// sharing this prefix, no matter the type of the remaining components.
 	IDBKeyRange.bound(prefix, [...prefix, []], false, true)
+
+/** Every key above the given one. */
+export const keyRangeAfter = (key: number): IDBKeyRange => IDBKeyRange.lowerBound(key, true)
+
+/** Every noted change of one store, see `libraryIndexChanges`. */
+export const keyRangeIndexChanges = (
+	storeName: AppDB['libraryIndexChanges']['key'][0],
+): IDBKeyRange => IDBKeyRange.bound([storeName], [storeName, []], false, true)
+
+/** Every string key that starts with the prefix. */
+export const keyRangeStartsWith = (prefix: string): IDBKeyRange =>
+	IDBKeyRange.bound(prefix, `${prefix}\uffff`, false, true)

@@ -85,6 +85,7 @@ const makeBufferGraph = () => {
 		inputNode: { connect: vi.fn() },
 		resume: vi.fn(() => Promise.resolve()),
 		suspend: vi.fn(() => Promise.resolve()),
+		suspendWhenIdle: vi.fn(),
 		gainNode,
 	}
 }
@@ -266,6 +267,19 @@ describe('AudioBufferEngine', () => {
 
 			expect(engine.ended).toBe(false)
 			controller.abort()
+		})
+	})
+
+	describe('disposal', () => {
+		it('lets the graph fall asleep only if this engine was playing', () => {
+			const prepared = makeEngine({ scheduleAt: 5 })
+			prepared.controller.abort()
+			expect(prepared.graph.suspendWhenIdle).not.toHaveBeenCalled()
+
+			const playing = makeEngine()
+			void playing.engine.play()
+			playing.controller.abort()
+			expect(playing.graph.suspendWhenIdle).toHaveBeenCalledOnce()
 		})
 	})
 

@@ -3,6 +3,7 @@ import { type AppDB, getDatabase } from '#lib/db/database.ts'
 import type { Playlist, PlaylistEntry, PlaylistSource, Track } from '#lib/db/entities.ts'
 import { type DatabaseChangeDetails, dispatchDatabaseChangedEvent } from '#lib/db/events.ts'
 import { hasStoredAudio } from '#lib/library/discovery-tracks.ts'
+import { recordLibraryChanges } from '#lib/library/get/library-index.ts'
 import { createMetadataTrack, songUuid } from './save-track.ts'
 import type { DiscoverySong } from './song.ts'
 
@@ -17,7 +18,7 @@ interface PlaylistToSave {
 
 type SaveTransaction = IDBPTransaction<
 	AppDB,
-	('tracks' | 'playlists' | 'playlistEntries')[],
+	('tracks' | 'playlists' | 'playlistEntries' | 'libraryIndexChanges')[],
 	'readwrite'
 >
 
@@ -127,12 +128,16 @@ export const saveSongsAsPlaylist = async (
 	playlist: PlaylistToSave,
 ): Promise<{ playlistId: number; name: string }> => {
 	const db = await getDatabase()
-	const tx = db.transaction(['tracks', 'playlists', 'playlistEntries'], 'readwrite')
+	const tx = db.transaction(
+		['tracks', 'playlists', 'playlistEntries', 'libraryIndexChanges'],
+		'readwrite',
+	)
 	const changes: DatabaseChangeDetails[] = []
 	try {
 		const trackIds = await saveTracks(tx, playlist.songs, changes)
 		const { id, name } = await savePlaylistRecord(tx, playlist, changes)
 		await saveEntries(tx, id, trackIds, playlist.source?.isComplete !== false, changes)
+		await recordLibraryChanges(tx, changes)
 		await tx.done
 		dispatchDatabaseChangedEvent(changes)
 

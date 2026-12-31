@@ -8,6 +8,7 @@ import {
 	UNKNOWN_ITEM,
 	type UnknownTrack,
 } from '#lib/db/entities.ts'
+import { keyRangeStartsWith } from '#lib/db/key-range.ts'
 import { sha256Hex } from '#lib/helpers/hash.ts'
 import { discoveryTrackUuid, hasStoredAudio } from '#lib/library/discovery-tracks.ts'
 import { createImageRecord } from '#lib/library/scan-actions/scanner/steps/create-image-record.ts'
@@ -198,19 +199,19 @@ export const getSavedDiscoveryTrack = async (videoId: string): Promise<Track | u
 /** Songs the listener liked or downloaded, not every song of an imported playlist. */
 export const getSavedDiscoveryTracks = async (): Promise<Track[]> => {
 	const db = await getDatabase()
-	const prefix = songUuid('')
 	const tx = db.transaction(['tracks', 'playlistEntries'])
 	const favorites = await tx
 		.objectStore('playlistEntries')
 		.index('playlistId')
 		.getAll(FAVORITE_PLAYLIST_ID)
 	const favoriteIds = new Set(favorites.map(({ trackId }) => trackId))
-	const tracks: Track[] = []
-	for await (const { value: track } of tx.objectStore('tracks')) {
-		if (track.uuid.startsWith(prefix) && (favoriteIds.has(track.id) || hasStoredAudio(track))) {
-			tracks.push(track)
-		}
-	}
+	const onlineTracks = await tx
+		.objectStore('tracks')
+		.index('uuid')
+		.getAll(keyRangeStartsWith(songUuid('')))
+	const tracks = onlineTracks.filter(
+		(track) => favoriteIds.has(track.id) || hasStoredAudio(track),
+	)
 
 	return tracks.sort((a, b) => b.scannedAt - a.scannedAt)
 }

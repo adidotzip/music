@@ -10,6 +10,11 @@ const YOUTUBE_ALBUM_ARTWORK_HOSTS = ['googleusercontent.com', 'ggpht.com']
 const YOUTUBE_AVATAR_PATH = /^\/(?:a(?:-|\/)|ytc\/)/
 const YOUTUBE_AVATAR_SIZE = /(?:^|[=])s\d+-c(?:-|$)/
 
+const GOOGLE_IMAGE_SIZE = /=w\d+-h\d+(?=-|$)/
+const APPLE_IMAGE_SIZE = /\/\d+x\d+(?=bb\.\w+$)/
+/** Rows show covers in up to 56 pixels, at twice the density. */
+const ROW_COVER_SIZE = 120
+
 const isHostedBy = (url: string, hosts: readonly string[]): boolean => {
 	let hostname: string
 	try {
@@ -62,3 +67,9 @@ export const isYouTubeAlbumArtworkUrl = (url: string): boolean => {
 /** YouTube video frames, avatars, and other non-cover image endpoints are not album art. */
 export const isRejectedYouTubeArtworkUrl = (url: string): boolean =>
 	isYouTubeImageUrl(url) && !isYouTubeAlbumArtworkUrl(url)
+
+/** The hosts of online covers scale them on request, a row needs a fraction of the original. */
+export const getRowCoverUrl = <Url extends string | undefined>(url: Url): Url =>
+	url
+		?.replace(GOOGLE_IMAGE_SIZE, `=w${ROW_COVER_SIZE}-h${ROW_COVER_SIZE}`)
+		.replace(APPLE_IMAGE_SIZE, `/${ROW_COVER_SIZE}x${ROW_COVER_SIZE}`) as Url

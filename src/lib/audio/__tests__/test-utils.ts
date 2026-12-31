@@ -12,4 +12,5 @@ export const makeGraph = () =>
 		},
 		inputNode: { connect: vi.fn() },
 		resume: vi.fn(() => Promise.resolve()),
+		suspendWhenIdle: vi.fn(),
 	}) as unknown as AudioGraph

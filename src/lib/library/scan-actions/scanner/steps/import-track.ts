@@ -10,9 +10,11 @@ import {
 import { type DatabaseChangeDetails, dispatchDatabaseChangedEvent } from '#lib/db/events.ts'
 import { dbDeleteOrphanedImagesWithTx } from '#lib/library/artwork/images.ts'
 import { isMetadataOnlyTrack } from '#lib/library/discovery-tracks.ts'
+import { recordLibraryChanges } from '#lib/library/get/library-index.ts'
 import {
 	dbRemoveUnusedAlbumsWithTx,
 	dbRemoveUnusedArtistsWithTx,
+	TRACK_OPERATIONS_STORES,
 	type TrackOperationsTransaction,
 } from '#lib/library/remove.ts'
 
@@ -95,7 +97,8 @@ const dbImportArtist = async (tx: TrackOperationsTransaction, artistName: string
 }
 
 const dbImportArtists = (tx: TrackOperationsTransaction, artistNames: string[]) =>
-	Promise.all(artistNames.map(async (artist) => dbImportArtist(tx, artist)))
+	// Tags can name an artist twice, but artists are unique.
+	Promise.all([...new Set(artistNames)].map(async (artist) => dbImportArtist(tx, artist)))
 
 const dbPutImageIfAbsentWithTx = async (
 	tx: TrackOperationsTransaction,
@@ -124,10 +127,7 @@ export const dbImportTrack = async (
 	imageRecord?: ImageRecord,
 ): Promise<number> => {
 	const db = await getDatabase()
-	const tx = db.transaction(
-		['tracks', 'albums', 'artists', 'playlistEntries', 'playHistory', 'images'],
-		'readwrite',
-	)
+	const tx = db.transaction(TRACK_OPERATIONS_STORES, 'readwrite')
 
 	const tracksStore = tx.objectStore('tracks')
 
@@ -173,25 +173,29 @@ export const dbImportTrack = async (
 				tracksByImage: tx.objectStore('tracks').index('imageHash'),
 				albumsByImage: tx.objectStore('albums').index('imageHash'),
 				imagesStore: tx.objectStore('images'),
+				scaledImagesStore: tx.objectStore('scaledImages'),
 			},
 			[previousTrack.imageHash, ...removedAlbums.imageHashes],
 		)
 		orphanChanges.push(...removedAlbums.changes, ...removedArtists, ...removedImages)
 	}
 
-	await tx.done
-
-	dispatchDatabaseChangedEvent([
+	const changes = [
 		{
 			storeName: 'tracks',
 			key: trackId,
 			operation: existingTrackId === undefined ? 'add' : 'update',
-		},
+		} as const,
 		albumChange,
 		...artistsChanges,
 		imageChange,
 		...orphanChanges,
-	])
+	]
+	await recordLibraryChanges(tx, changes)
+
+	await tx.done
+
+	dispatchDatabaseChangedEvent(changes)
 
 	return trackId
 }

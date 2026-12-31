@@ -10,6 +10,9 @@ import {
 interface HTMLAudioEngineOptions {
 	audioGraph: AudioGraph
 	audio: HTMLAudioElement
+	sourceNode: MediaElementAudioSourceNode
+	/** Known from the tags, for when the element cannot tell yet. */
+	duration: number
 	signal: AbortSignal
 	preservePitch: boolean
 	playbackRate: number
@@ -46,9 +49,11 @@ export class HTMLAudioEngine implements AudioEngineImpl {
 		this.#audio = options.audio
 		this.#playbackRate = options.playbackRate
 		this.#preservePitch = options.preservePitch
-		this.duration = options.audio.duration
+		// WebKit on Linux reports 0 until it has read more than the metadata.
+		const { duration } = options.audio
+		this.duration = Number.isFinite(duration) && duration > 0 ? duration : options.duration
 		this.#setupElement()
-		this.#setupGraphConnection()
+		this.#setupGraphConnection(options.sourceNode)
 
 		this.#signal.addEventListener('abort', () => this.#dispose())
 	}
@@ -80,10 +85,9 @@ export class HTMLAudioEngine implements AudioEngineImpl {
 		audio.addEventListener('timeupdate', handleTimeUpdate, { signal })
 	}
 
-	#setupGraphConnection(): void {
-		const ctx = this.#graph.context
-		this.#gainNode = ctx.createGain()
-		this.#sourceNode = ctx.createMediaElementSource(this.#audio)
+	#setupGraphConnection(sourceNode: MediaElementAudioSourceNode): void {
+		this.#gainNode = this.#graph.context.createGain()
+		this.#sourceNode = sourceNode
 		this.#sourceNode.connect(this.#gainNode)
 		this.#gainNode.connect(this.#graph.inputNode)
 	}
@@ -102,6 +106,7 @@ export class HTMLAudioEngine implements AudioEngineImpl {
 
 	pause(): void {
 		this.#audio.pause()
+		this.#graph.suspendWhenIdle()
 	}
 
 	seek(time: number): void {
@@ -115,6 +120,7 @@ export class HTMLAudioEngine implements AudioEngineImpl {
 		this.#sourceNode?.disconnect()
 		this.#gainNode = null
 		this.#sourceNode = null
+		this.#graph.suspendWhenIdle()
 	}
 
 	#updateAudioRate(): void {
@@ -166,6 +172,9 @@ const loadAudio = (audio: HTMLAudioElement, signal: AbortSignal) => {
 export const createHTMLAudioEngine = async (options: AudioEngineOptions) => {
 	const { signal } = options
 	const audio = new Audio()
+	// Before anything is loaded: WebKit on Linux plays an element that is connected later
+	// only once it was paused and started again.
+	const sourceNode = options.audioGraph.context.createMediaElementSource(audio)
 
 	audio.src = URL.createObjectURL(options.blob)
 	audio.playbackRate = options.playbackRate
@@ -175,6 +184,7 @@ export const createHTMLAudioEngine = async (options: AudioEngineOptions) => {
 		await loadAudio(audio, signal)
 	} catch (error) {
 		cleanupAudioElement(audio)
+		sourceNode.disconnect()
 		throw error
 	}
 
@@ -182,6 +192,8 @@ export const createHTMLAudioEngine = async (options: AudioEngineOptions) => {
 		audioGraph: options.audioGraph,
 		signal,
 		audio,
+		sourceNode,
+		duration: options.duration,
 		playbackRate: options.playbackRate,
 		preservePitch: options.preservePitch,
 	})

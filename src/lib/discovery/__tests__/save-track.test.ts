@@ -13,6 +13,7 @@ import {
 	dbGetArtistTracksIdsByName,
 	getLibraryItemIds,
 } from '#lib/library/get/ids.ts'
+import { clearLibraryIndexMemory } from '#lib/library/get/library-index.ts'
 import { toggleFavoriteTrack } from '#lib/library/playlists-actions.ts'
 import type { FileEntity } from '#lib/platform/file-system.ts'
 
@@ -36,6 +37,7 @@ const createAudio = (): SongAudio => ({
 describe('saveDiscoverySong', () => {
 	beforeEach(async () => {
 		await clearDatabaseStores()
+		clearLibraryIndexMemory()
 	})
 
 	it('refreshes metadata and album membership for an already-saved Discovery track', async () => {

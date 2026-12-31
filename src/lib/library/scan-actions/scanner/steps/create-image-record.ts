@@ -1,4 +1,5 @@
 import type { ImageRecord } from '#lib/db/entities.ts'
+import { createMediumArtwork } from '#lib/library/artwork/scale-image.ts'
 import { getPrimaryColor, SMALL_ARTWORK_IMAGE_WIDTH } from './image-primary-color.ts'
 
 /**
@@ -8,9 +9,11 @@ import { getPrimaryColor, SMALL_ARTWORK_IMAGE_WIDTH } from './image-primary-colo
  * @public
  */
 export const createImageRecord = async (imageBlob: Blob, hash: string): Promise<ImageRecord> => {
+	let original: ImageBitmap | undefined
 	let bitmap: ImageBitmap | undefined
 	try {
-		bitmap = await createImageBitmap(imageBlob, {
+		original = await createImageBitmap(imageBlob)
+		bitmap = await createImageBitmap(original, {
 			// Browser will keep aspect ratio. Most artworks are squares
 			// and cases where ratios are extremely different should be rare.
 			resizeWidth: SMALL_ARTWORK_IMAGE_WIDTH,
@@ -34,6 +37,7 @@ export const createImageRecord = async (imageBlob: Blob, hash: string): Promise<
 			hash,
 			optimized: true,
 			full: imageBlob,
+			medium: await createMediumArtwork(imageBlob, original),
 			small: await canvas.convertToBlob({
 				type: 'image/webp',
 			}),
@@ -50,6 +54,7 @@ export const createImageRecord = async (imageBlob: Blob, hash: string): Promise<
 			primaryColor: undefined,
 		}
 	} finally {
+		original?.close()
 		bitmap?.close()
 	}
 }

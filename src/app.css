@@ -527,8 +527,8 @@ source {
 
 	.virtual-item {
 		position: absolute !important;
+		/* Rows never move, a layer for each of them would only make every repaint slower. */
 		contain: strict;
-		will-change: transform;
 	}
 
 	.ripple {
@@ -552,6 +552,7 @@ div[data-netlify-deploy-id] {
 
 /* Blurring what is behind an element repeats for every frame in which that changes. */
 html[data-reduced-effects] *,
-html[data-reduced-effects] *::before {
+html[data-reduced-effects] *::before,
+html[data-reduced-effects] *::backdrop {
 	backdrop-filter: none !important;
 }

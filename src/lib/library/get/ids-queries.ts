@@ -36,6 +36,7 @@ const keysListDatabaseChangeHandler = <Store extends LibraryStoreName>(
 	{ mutate, refetch }: DbChangeActions<number[]>,
 ): void => {
 	let needRefetch = false
+	const deletedKeys = new Set<number>()
 	for (const change of changes) {
 		if (change.storeName !== storeName) {
 			continue
@@ -53,25 +54,14 @@ const keysListDatabaseChangeHandler = <Store extends LibraryStoreName>(
 		}
 
 		if (change.operation === 'delete' && change.key !== undefined) {
-			mutate((value) => {
-				if (!value) {
-					return []
-				}
-
-				const index = value.indexOf(change.key)
-				if (index === -1) {
-					return value
-				}
-
-				value.splice(index, 1)
-
-				return value
-			})
+			deletedKeys.add(change.key)
 		}
 	}
 
 	if (needRefetch) {
 		refetch()
+	} else if (deletedKeys.size > 0) {
+		mutate((value) => value?.filter((key) => !deletedKeys.has(key)) ?? [])
 	}
 }
 

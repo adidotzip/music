@@ -88,6 +88,26 @@ describe('createHTMLAudioEngine', () => {
 		expect(URL.createObjectURL).toHaveBeenCalled()
 	})
 
+	it('connects the element to the graph before it loads anything', () => {
+		const graph = makeGraph()
+		let sourceWhenConnected: string | undefined
+		vi.mocked(graph.context.createMediaElementSource).mockImplementation((audio) => {
+			sourceWhenConnected = audio.src
+
+			return { connect: vi.fn(), disconnect: vi.fn() } as never
+		})
+		void createHTMLAudioEngine({
+			audioGraph: graph,
+			blob: new Blob(['audio']),
+			signal: new AbortController().signal,
+			playbackRate: 1,
+			preservePitch: true,
+			duration: 180,
+		})
+
+		expect(sourceWhenConnected).toBe('')
+	})
+
 	it('sets playbackRate on the audio element before loading', async () => {
 		await makeEngine({ playbackRate: 1.5 })
 		expect(mockAudio.playbackRate).toBe(1.5)
@@ -140,6 +160,22 @@ describe('HTMLAudioEngine', () => {
 		it('duration is taken from audio.duration at construction time', async () => {
 			const { engine } = await makeEngine({ duration: 300 })
 			expect(engine.duration).toBe(300)
+		})
+
+		it('uses the duration from the tags while the element reports none', async () => {
+			const graph = makeGraph()
+			const promise = createHTMLAudioEngine({
+				audioGraph: graph,
+				blob: new Blob(['audio']),
+				signal: new AbortController().signal,
+				playbackRate: 1,
+				preservePitch: true,
+				duration: 240,
+			})
+			mockAudio.duration = 0
+			mockAudio.onloadedmetadata?.()
+
+			expect((await promise).duration).toBe(240)
 		})
 
 		it('buffering is always false', async () => {

@@ -137,6 +137,7 @@ export class YouTubeAudioEngine implements AudioEngineImpl {
 				this.#currentTime = this.position
 				this.#timeUpdatedAt = performance.now()
 				this.#isAdvancing = message.state === 1
+				this.#send('time')
 				this.#buffering = message.state === 3
 				if (message.state === 0) {
 					this.#ended = true
@@ -165,8 +166,8 @@ export class YouTubeAudioEngine implements AudioEngineImpl {
 			{ once: true },
 		)
 		this.#timer = window.setInterval(() => {
-			if (!this.#disposed && this.#frame.contentWindow) {
-				this.#frame.contentWindow.postMessage({ type: 'time' }, '*')
+			if (this.#isAdvancing) {
+				this.#send('time')
 			}
 		}, 1000)
 		this.#readyTimeout = window.setTimeout(() => {

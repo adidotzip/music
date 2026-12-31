@@ -1,7 +1,8 @@
 use serde::Serialize;
 use std::path::{Path, PathBuf};
 use std::process::Stdio;
-use std::time::Duration;
+use std::sync::Mutex;
+use std::time::{Duration, SystemTime};
 use tokio::process::Command;
 
 #[cfg(windows)]
@@ -37,10 +38,35 @@ fn supports_js_runtimes(version: &str) -> bool {
     parts.as_slice() >= JS_RUNTIMES_VERSION.as_slice()
 }
 
+struct KnownVersion {
+    path: PathBuf,
+    modified: SystemTime,
+    version: String,
+}
+
+static KNOWN_VERSION: Mutex<Option<KnownVersion>> = Mutex::new(None);
+
+/// Starting yt-dlp only to ask for its version takes seconds of processor time, which a
+/// playlist would repeat for every song. An update of the file is noticed.
+async fn ytdlp_version(bin: &Path) -> Option<String> {
+    let modified = tokio::fs::metadata(bin).await.and_then(|metadata| metadata.modified()).ok();
+    if let Ok(known) = KNOWN_VERSION.lock() {
+        if let Some(known) = known.as_ref().filter(|known| known.path == bin && Some(known.modified) == modified) {
+            return Some(known.version.clone());
+        }
+    }
+
+    let version = probe_version(bin, "--version").await?;
+    if let (Some(modified), Ok(mut known)) = (modified, KNOWN_VERSION.lock()) {
+        *known = Some(KnownVersion { path: bin.to_path_buf(), modified, version: version.clone() });
+    }
+    Some(version)
+}
+
 /// yt-dlp needs a JavaScript runtime to read YouTube's audio formats, but by itself only
 /// looks for Deno, and only on a `PATH` that desktop apps often do not receive.
 pub async fn js_runtime_args(ytdlp: &Path) -> Vec<String> {
-    if !probe_version(ytdlp, "--version").await.is_some_and(|version| supports_js_runtimes(&version)) {
+    if !ytdlp_version(ytdlp).await.is_some_and(|version| supports_js_runtimes(&version)) {
         return Vec::new();
     }
     ["deno", "node", "bun"]
@@ -147,9 +173,10 @@ pub async fn status() -> YtdlpStatus {
     let ytdlp_bin = find_binary("yt-dlp");
     let ffmpeg_bin = find_binary("ffmpeg");
 
-    let probe = |bin: Option<PathBuf>, arg: &'static str| async move { probe_version(&bin?, arg).await };
-    let (version, ffmpeg_version) =
-        tokio::join!(probe(ytdlp_bin.clone(), "--version"), probe(ffmpeg_bin.clone(), "-version"));
+    let (version, ffmpeg_version) = tokio::join!(
+        async { ytdlp_version(ytdlp_bin.as_deref()?).await },
+        async { probe_version(ffmpeg_bin.as_deref()?, "-version").await },
+    );
 
     YtdlpStatus {
         available: ytdlp_bin.is_some() && version.is_some(),
@@ -170,5 +197,29 @@ mod tests {
         assert!(supports_js_runtimes("2026.12.06.232512"));
         assert!(!supports_js_runtimes("2025.10.22"));
         assert!(!supports_js_runtimes("unknown"));
+    }
+
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn asks_for_the_version_only_once_per_file() {
+        use std::os::unix::fs::PermissionsExt;
+        let dir = std::env::temp_dir().join(format!("adi-music-version-test-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let bin = dir.join("yt-dlp");
+        let install = |version: &str| {
+            std::fs::write(&bin, format!("#!/bin/sh\necho run >> '{}/runs'\necho {version}\n", dir.display())).unwrap();
+            std::fs::set_permissions(&bin, std::fs::Permissions::from_mode(0o755)).unwrap();
+        };
+        install("2026.01.01");
+        for _ in 0..3 {
+            assert_eq!(ytdlp_version(&bin).await.as_deref(), Some("2026.01.01"));
+        }
+        assert_eq!(std::fs::read_to_string(dir.join("runs")).unwrap().lines().count(), 1);
+
+        install("2026.02.02");
+        let updated = SystemTime::now() + Duration::from_secs(5);
+        std::fs::File::options().write(true).open(&bin).unwrap().set_modified(updated).unwrap();
+        assert_eq!(ytdlp_version(&bin).await.as_deref(), Some("2026.02.02"));
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 }

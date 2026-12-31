@@ -30,6 +30,7 @@
 		setupDirectoriesPermissionPrompt,
 	} from './layout/setup-directories-permission-prompt.svelte.ts'
 	import { setupTheme } from './layout/setup-theme.svelte.ts'
+	import { suppressBrowserMenu } from './layout/suppress-browser-menu.svelte.ts'
 
 	// These context are in different files from their implementation
 	// to allow better trees shaking and inlining
@@ -48,6 +49,7 @@
 	}
 
 	setupTheme()
+	suppressBrowserMenu()
 	setupGlobalMenu()
 	setupAppInstallPromptListeners()
 

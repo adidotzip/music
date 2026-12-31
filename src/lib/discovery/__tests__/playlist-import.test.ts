@@ -17,6 +17,7 @@ import {
 	parseYouTubeMusicPlaylistId,
 } from '#lib/discovery/playlist-import.ts'
 import { getLibraryItemIds } from '#lib/library/get/ids.ts'
+import { clearLibraryIndexMemory } from '#lib/library/get/library-index.ts'
 
 vi.mock('#lib/discovery/innertube.ts', () => ({
 	getInnerTubePlaylist: vi.fn(),
@@ -119,6 +120,7 @@ describe('playlist links', () => {
 describe('playlist import', () => {
 	beforeEach(async () => {
 		await clearDatabaseStores()
+		clearLibraryIndexMemory()
 	})
 
 	afterEach(() => {

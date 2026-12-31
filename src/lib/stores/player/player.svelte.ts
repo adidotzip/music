@@ -210,7 +210,7 @@ export class PlayerStore {
 	})
 
 	readonly #artwork = createManagedArtwork(() =>
-		getTrackManagedArtworkSource(this.activeTrack, 'full'),
+		getTrackManagedArtworkSource(this.activeTrack, 'medium'),
 	)
 	readonly artworkSrc = $derived.by(() => {
 		if (this.#activeExternalTrack) {

@@ -2,16 +2,18 @@ import { isAbortError } from '#lib/helpers/utils/errors.ts'
 import type { FileLoadFailReason } from '#lib/library/file-resolver.ts'
 import type { AudioGraph } from './audio-graph.svelte.ts'
 import type { AudioEngineOptions } from './engine.ts'
-import {
-	AudioBufferEngine,
-	createAudioBufferEngine,
-	supportsBufferEngine,
-} from './engine-buffer.svelte.ts'
+import type { AudioBufferEngine } from './engine-buffer.svelte.ts'
 import { createHTMLAudioEngine, type HTMLAudioEngine } from './engine-html.svelte.ts'
 import { createYouTubeAudioEngine, YouTubeAudioEngine } from './engine-youtube.svelte.ts'
 import type { EqualizerSettings } from './equalizer-chain.ts'
 
 type AudioEngine = AudioBufferEngine | HTMLAudioEngine | YouTubeAudioEngine
+
+/** Its decoder is large and only needed for gapless playback of lossless files. */
+const importBufferEngine = () => import('./engine-buffer.svelte.ts')
+
+const isBufferEngine = (engine: AudioEngine | null): engine is AudioBufferEngine =>
+	engine !== null && 'endTime' in engine
 
 type TrackLoaderResult =
 	| { status: 'loaded'; file: File; codec: string; duration: number }
@@ -110,7 +112,7 @@ const getOutput = (engine: AudioEngine): PlaybackOutput => {
 		return 'stream'
 	}
 
-	return engine instanceof AudioBufferEngine ? 'graph' : 'element'
+	return isBufferEngine(engine) ? 'graph' : 'element'
 }
 
 /** @public */
@@ -234,10 +236,7 @@ export class PlaybackController {
 
 		const currentEngine = current.status === 'ready' ? current.engine : null
 
-		const canTryGapless =
-			currentEngine instanceof AudioBufferEngine && this.#options.isGaplessEnabled()
-
-		if (!canTryGapless) {
+		if (!(isBufferEngine(currentEngine) && this.#options.isGaplessEnabled())) {
 			this.#next = failed(trackId, 'gapless-unavailable')
 			return
 		}
@@ -296,6 +295,8 @@ export class PlaybackController {
 
 	async #canUseBufferEngine(codec: string): Promise<boolean> {
 		if (this.#options.isGaplessEnabled()) {
+			const { supportsBufferEngine } = await importBufferEngine()
+
 			return await supportsBufferEngine(codec)
 		}
 
@@ -338,6 +339,7 @@ export class PlaybackController {
 
 			let engine: AudioEngine
 			if (await this.#canUseBufferEngine(result.codec)) {
+				const { createAudioBufferEngine } = await importBufferEngine()
 				engine = await createAudioBufferEngine(engineOptions)
 			} else if (mustBeGapless) {
 				return { status: 'failed', reason: 'error' }

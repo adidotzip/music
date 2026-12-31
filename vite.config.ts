@@ -4,6 +4,7 @@ import tailwindcss from '@tailwindcss/vite'
 import AutoImport from 'unplugin-auto-import/vite'
 import { defineConfig, loadEnv, type UserConfig } from 'vite'
 import { functionsMixins } from 'vite-plugin-functions-mixins'
+import { LOCALE_MODULE_ID } from './lib/vite-i18n/constants.ts'
 import { createI18n } from './lib/vite-i18n/create-i18n.ts'
 import { imageMetadataPlugin } from './lib/vite-image-metadata.ts'
 import { logChunkSizePlugin } from './lib/vite-log-chunk-size.ts'
@@ -94,11 +95,20 @@ export default defineConfig(async ({ command, isPreview }): Promise<UserConfig> 
 								priority: 100,
 							},
 							{
-								// Merge smaller chunks together
-								name: 'small-chunks',
-								// SvelteKit needs a separate chunk for its dynamically loaded runtime.
-								test: (id) => !id.includes('/runtime/client/'),
-								maxModuleSize: 2 * 1024,
+								/*
+								 * Modules that the same pages need share a chunk, so opening the app does not
+								 * load all of it. Chunks below the threshold are merged with similar ones.
+								 */
+								name: 'shared',
+								entriesAware: true,
+								entriesAwareMergeThreshold: 12 * 1024,
+								// SvelteKit needs a separate chunk for its dynamically loaded runtime, and
+								// only the chosen language is loaded.
+								test: (id) =>
+									!(
+										id.includes('/runtime/client/') ||
+										id.includes(LOCALE_MODULE_ID)
+									),
 							},
 						],
 					},
