@@ -3,13 +3,11 @@ package me.adidotzip.music.android
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
-import android.os.Bundle
 import android.util.Log
 import androidx.annotation.OptIn
 import androidx.annotation.VisibleForTesting
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
-import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.PlaybackParameters
 import androidx.media3.common.Player
@@ -25,7 +23,6 @@ import androidx.media3.extractor.DefaultExtractorsFactory
 import androidx.media3.session.DefaultMediaNotificationProvider
 import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSessionService
-import androidx.media3.session.SessionCommand
 import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
 
@@ -47,6 +44,7 @@ class PlaybackService : MediaSessionService() {
         store = PlaybackStore.get(this)
         player = createPlayer()
         player.addListener(PlayerListener())
+        Companion.player = player
         session = createSession()
         setMediaNotificationProvider(
             DefaultMediaNotificationProvider.Builder(this).build().apply {
@@ -75,6 +73,7 @@ class PlaybackService : MediaSessionService() {
         store.onEqualizerChange = null
         store.onOptionsChange = null
         saveQueue()
+        Companion.player = null
         session.release()
         player.release()
         super.onDestroy()
@@ -183,12 +182,9 @@ class PlaybackService : MediaSessionService() {
 
         /** A missing file must not silence the rest of the queue. */
         override fun onPlayerError(error: PlaybackException) {
-            session.broadcastCustomCommand(
-                SessionCommand(COMMAND_PLAYBACK_ERROR, Bundle.EMPTY),
-                Bundle().apply {
-                    putString(ERROR_TITLE, player.currentMediaItem?.mediaMetadata?.title?.toString())
-                    putString(ERROR_REASON, getErrorReason(error))
-                },
+            onError?.invoke(
+                player.currentMediaItem?.mediaMetadata?.title?.toString(),
+                getErrorReason(error),
             )
 
             failuresInARow += 1
@@ -221,17 +217,6 @@ class PlaybackService : MediaSessionService() {
                 .build()
         }
 
-        override fun onAddMediaItems(
-            mediaSession: MediaSession,
-            controller: MediaSession.ControllerInfo,
-            mediaItems: List<MediaItem>,
-        ): ListenableFuture<List<MediaItem>> =
-            if (controller.packageName == packageName) {
-                Futures.immediateFuture(mediaItems.map(::withAddress))
-            } else {
-                Futures.immediateFailedFuture(UnsupportedOperationException())
-            }
-
         /** A media button was pressed while the app was closed. */
         override fun onPlaybackResumption(
             mediaSession: MediaSession,
@@ -242,21 +227,21 @@ class PlaybackService : MediaSessionService() {
 
             return Futures.immediateFuture(
                 MediaSession.MediaItemsWithStartPosition(
-                    queue.items.map { withAddress(it.toMediaItem()) },
+                    queue.items.map(QueueItem::toMediaItem),
                     queue.index,
                     queue.positionMs,
                 ),
             )
         }
-
-        private fun withAddress(item: MediaItem): MediaItem =
-            item.buildUpon().setUri(item.requestMetadata.mediaUri).build()
     }
 
     companion object {
-        const val COMMAND_PLAYBACK_ERROR = "me.adidotzip.music.PLAYBACK_ERROR"
-        const val ERROR_TITLE = "title"
-        const val ERROR_REASON = "reason"
+        /** The player while the service exists, for the interface in the same process. */
+        internal var player: ExoPlayer? = null
+            private set
+
+        /** Called with the title of a song that could not be played, and the reason. */
+        internal var onError: ((String?, String) -> Unit)? = null
 
         private const val TAG = "AdiPlayback"
 

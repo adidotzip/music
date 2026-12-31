@@ -295,6 +295,27 @@ class PlaybackServiceTest {
     }
 
     @Test
+    fun `starts another song at the moment one ends`() {
+        connect()
+        for (round in 0 until 12) {
+            val ending = 100 + round * 2
+            playAll(createItem(ending, 200))
+            // A little later in each round, until the end was reported.
+            repeat(round) {
+                ShadowSystemClock.advanceBy(java.time.Duration.ofMillis(10))
+                Thread.sleep(3)
+                if (it % 2 == 0) shadowOf(Looper.getMainLooper()).idle()
+            }
+            load(createItem(ending + 1), positionMs = 1000)
+            waitUntil("the next song") {
+                messages.last().let { it.optInt("entryId") == ending + 1 && it.optInt("durationMs") == 60_000 && !it.optBoolean("isBuffering") }
+            }
+            assertEquals(1000, connect().getInt("positionMs"))
+            assertTrue(messages.none { it.optInt("entryId") == ending + 1 && it.optBoolean("isFinished") })
+        }
+    }
+
+    @Test
     fun `tells the system what plays`() {
         connect()
         playAll(createItem(1))

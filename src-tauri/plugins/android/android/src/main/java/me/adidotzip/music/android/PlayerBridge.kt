@@ -2,15 +2,13 @@ package me.adidotzip.music.android
 
 import android.content.ComponentName
 import android.content.Context
-import android.os.Bundle
 import android.util.Log
 import androidx.core.content.ContextCompat
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
+import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.session.MediaController
-import androidx.media3.session.SessionCommand
-import androidx.media3.session.SessionResult
 import androidx.media3.session.SessionToken
 import app.tauri.annotation.InvokeArg
 import app.tauri.plugin.Channel
@@ -57,26 +55,30 @@ class SeekArgs {
  * Connects the interface to [PlaybackService]. States are sent when something changes and
  * never on a timer, the interface calculates the position in between.
  *
- * Everything happens on the main thread.
+ * It uses the player itself. A [MediaController] keeps a copy of its state that lags behind, so
+ * a new song could look like it had ended together with the one before. Here it only keeps the
+ * service connected. Everything happens on the main thread.
  */
-class PlayerBridge(private val context: Context) : Player.Listener, MediaController.Listener {
+class PlayerBridge(private val context: Context) : Player.Listener {
     private var channel: Channel? = null
     private var connection: ListenableFuture<MediaController>? = null
+    private var player: ExoPlayer? = null
     private var revision = 0L
 
     fun connect(invoke: Invoke) {
         channel = invoke.parseArgs(ConnectPlayerArgs::class.java).channel
-        withController(invoke) { controller ->
-            val live = List(controller.mediaItemCount) { QueueItem.from(controller.getMediaItemAt(it)) }
+        PlaybackService.onError = ::sendError
+        withPlayer(invoke) { player ->
+            val live = List(player.mediaItemCount) { QueueItem.from(player.getMediaItemAt(it)) }
             val saved = if (live.isEmpty()) PlaybackStore.get(context).readQueue() else null
             val items = JSArray()
             (saved?.items ?: live).forEach { items.put(it.toJson()) }
 
             invoke.resolve(
-                createState(controller).apply {
+                createState(player).apply {
                     put("isLoaded", live.isNotEmpty())
                     put("items", items)
-                    put("index", saved?.index ?: controller.currentMediaItemIndex)
+                    put("index", saved?.index ?: player.currentMediaItemIndex)
                     if (saved != null) {
                         put("positionMs", saved.positionMs)
                     }
@@ -87,52 +89,52 @@ class PlayerBridge(private val context: Context) : Player.Listener, MediaControl
 
     fun playItem(invoke: Invoke) {
         val args = invoke.parseArgs(PlayItemArgs::class.java)
-        command(invoke, args.revision) { controller ->
-            val index = controller.indexOf(args.item.entryId)
+        command(invoke, args.revision) { player ->
+            val index = player.indexOf(args.item.entryId)
             if (index == C.INDEX_UNSET) {
-                controller.setMediaItem(args.item.toMediaItem(), args.positionMs)
+                player.setMediaItem(args.item.toMediaItem(), args.positionMs)
             } else {
-                controller.seekTo(index, args.positionMs)
+                player.seekTo(index, args.positionMs)
             }
-            controller.prepare()
-            controller.playWhenReady = args.play
+            player.prepare()
+            player.playWhenReady = args.play
         }
     }
 
     /** Replaces what surrounds the current song without interrupting it. */
     fun syncQueue(invoke: Invoke) {
         val args = invoke.parseArgs(SyncQueueArgs::class.java)
-        withController(invoke) { controller ->
+        withPlayer(invoke) { player ->
             val current = args.items.getOrNull(args.index)
             // Another song started in the meantime, the interface learns about it and tries again.
-            if (current != null && controller.currentMediaItem?.mediaId == current.entryId.toString()) {
-                val index = controller.currentMediaItemIndex
-                val currentIds = controller.mediaIds()
+            if (current != null && player.currentMediaItem?.mediaId == current.entryId.toString()) {
+                val index = player.currentMediaItemIndex
+                val currentIds = player.mediaIds()
                 val items = args.items.map(QueueItem::toMediaItem)
                 // Back to front, so that the indexes of what comes earlier stay valid.
-                controller.replaceDifference(
+                player.replaceDifference(
                     currentIds.drop(index + 1), items.drop(args.index + 1), index + 1,
                 )
-                controller.replaceDifference(currentIds.take(index), items.take(args.index), 0)
+                player.replaceDifference(currentIds.take(index), items.take(args.index), 0)
             }
             invoke.resolve()
         }
     }
 
     fun play(invoke: Invoke) {
-        command(invoke, invoke.parseArgs(RevisionArgs::class.java).revision) { controller ->
-            if (controller.playbackState == Player.STATE_IDLE) {
-                controller.prepare()
+        command(invoke, invoke.parseArgs(RevisionArgs::class.java).revision) { player ->
+            if (player.playbackState == Player.STATE_IDLE) {
+                player.prepare()
             }
-            if (controller.playbackState == Player.STATE_ENDED) {
-                controller.seekTo(0)
+            if (player.playbackState == Player.STATE_ENDED) {
+                player.seekTo(0)
             }
-            controller.play()
+            player.play()
         }
     }
 
     fun pause(invoke: Invoke) {
-        command(invoke, invoke.parseArgs(RevisionArgs::class.java).revision, MediaController::pause)
+        command(invoke, invoke.parseArgs(RevisionArgs::class.java).revision, ExoPlayer::pause)
     }
 
     fun seek(invoke: Invoke) {
@@ -141,36 +143,41 @@ class PlayerBridge(private val context: Context) : Player.Listener, MediaControl
     }
 
     fun stop(invoke: Invoke) {
-        command(invoke, invoke.parseArgs(RevisionArgs::class.java).revision) { controller ->
-            controller.stop()
-            controller.clearMediaItems()
+        command(invoke, invoke.parseArgs(RevisionArgs::class.java).revision) { player ->
+            player.stop()
+            player.clearMediaItems()
         }
     }
 
     /** The interface goes away. The service lives on if it plays. */
     fun disconnect() {
         channel = null
+        PlaybackService.onError = null
+        follow(null)
         connection?.let(MediaController::releaseFuture)
         connection = null
     }
 
-    private fun command(invoke: Invoke, revision: Long, action: (MediaController) -> Unit) {
-        withController(invoke) { controller ->
+    private fun command(invoke: Invoke, revision: Long, action: (ExoPlayer) -> Unit) {
+        withPlayer(invoke) { player ->
             Log.d(TAG, "$revision: ${invoke.command}")
             this.revision = revision
-            action(controller)
+            action(player)
             invoke.resolve()
             // Also when nothing changed, the interface might have assumed something else.
-            send(createState(controller))
+            send(createState(player))
         }
     }
 
-    private fun withController(invoke: Invoke, action: (MediaController) -> Unit) {
+    private fun withPlayer(invoke: Invoke, action: (ExoPlayer) -> Unit) {
         val connection = connection ?: createConnection().also { connection = it }
         connection.addListener(
             {
                 try {
-                    action(Futures.getDone(connection))
+                    Futures.getDone(connection)
+                    val player = checkNotNull(PlaybackService.player) { "The service has ended" }
+                    follow(player)
+                    action(player)
                 } catch (error: Exception) {
                     if (this.connection === connection) {
                         this.connection = null
@@ -184,35 +191,35 @@ class PlayerBridge(private val context: Context) : Player.Listener, MediaControl
 
     private fun createConnection(): ListenableFuture<MediaController> {
         val token = SessionToken(context, ComponentName(context, PlaybackService::class.java))
-        val connection = MediaController.Builder(context, token).setListener(this).buildAsync()
-        connection.addListener(
-            { runCatching { Futures.getDone(connection) }.onSuccess { it.addListener(this) } },
-            ContextCompat.getMainExecutor(context),
-        )
 
-        return connection
-    }
-
-    override fun onDisconnected(controller: MediaController) {
-        connection = null
-    }
-
-    override fun onCustomCommand(
-        controller: MediaController,
-        command: SessionCommand,
-        args: Bundle,
-    ): ListenableFuture<SessionResult> {
-        if (command.customAction == PlaybackService.COMMAND_PLAYBACK_ERROR) {
-            send(
-                JSObject().apply {
-                    put("type", "error")
-                    put("title", args.getString(PlaybackService.ERROR_TITLE))
-                    put("reason", args.getString(PlaybackService.ERROR_REASON))
+        return MediaController.Builder(context, token)
+            .setListener(
+                object : MediaController.Listener {
+                    override fun onDisconnected(controller: MediaController) {
+                        connection = null
+                        follow(null)
+                    }
                 },
             )
-        }
+            .buildAsync()
+    }
 
-        return Futures.immediateFuture(SessionResult(SessionResult.RESULT_SUCCESS))
+    private fun follow(next: ExoPlayer?) {
+        if (next !== player) {
+            player?.removeListener(this)
+            next?.addListener(this)
+            player = next
+        }
+    }
+
+    private fun sendError(title: String?, reason: String) {
+        send(
+            JSObject().apply {
+                put("type", "error")
+                put("title", title)
+                put("reason", reason)
+            },
+        )
     }
 
     private var transition: String? = null

@@ -40,10 +40,7 @@ class QueueItem {
 
         return MediaItem.Builder()
             .setMediaId(entryId.toString())
-            // The address in `setUri` never leaves a process, so a media controller drops it.
-            .setRequestMetadata(
-                MediaItem.RequestMetadata.Builder().setMediaUri(Uri.parse(uri)).build(),
-            )
+            .setUri(uri)
             .setMediaMetadata(metadata)
             .build()
     }
@@ -69,7 +66,7 @@ class QueueItem {
                 entryId = item.mediaId.toLongOrNull() ?: -1
                 trackId = metadata.extras?.getLong(TRACK_ID) ?: -1
                 durationMs = metadata.extras?.getLong(DURATION) ?: 0
-                uri = item.requestMetadata.mediaUri?.toString().orEmpty()
+                uri = item.localConfiguration?.uri?.toString().orEmpty()
                 title = metadata.title?.toString().orEmpty()
                 artist = metadata.artist?.toString()
                 album = metadata.albumTitle?.toString()

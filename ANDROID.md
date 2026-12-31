@@ -9,7 +9,7 @@ It plays the music on the device and streams songs from Discover. Downloading so
 ```
 Page (SvelteKit)                              Kotlin (src-tauri/plugins/android)
   PlayerStore                                   AdiAndroidPlugin   commands, listed in build.rs
-   ├─ QueueStore: the whole queue                ├─ PlayerBridge ── MediaController
+   ├─ QueueStore: the whole queue                ├─ PlayerBridge (same process)     
    └─ NativePlaybackController  ── commands ──►  │                       │
                                 ◄─ states ─────  │                 PlaybackService
   scan-actions/directories.ts   ── commands ──►  ├─ LibraryAccess   MediaSession + ExoPlayer
@@ -28,7 +28,7 @@ Page (SvelteKit)                              Kotlin (src-tauri/plugins/android)
 
 ### Playback
 
-- `PlaybackService` owns the only player. On Android, no audio engine of the page is ever created.
+- `PlaybackService` owns the only player. `PlayerBridge` uses it directly, as both are in the same process. On Android, no audio engine of the page is ever created.
 - The page owns the queue. It sends the current song first, so that it starts right away, and then up to 20 songs before and 200 after it. The service continues with these without the page.
 - The service sends a state when something changes. The page calculates the position in between, nothing polls. In the background it does not even do that.
 - Every command has a number and every state names the last one it includes. States from before a command are ignored, so buttons do not jump back.
