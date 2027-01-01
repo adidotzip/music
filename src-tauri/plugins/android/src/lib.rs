@@ -33,7 +33,48 @@ struct Secret {
     value: Option<String>,
 }
 
+#[derive(Serialize)]
+struct LyricsPageArgs<'a> {
+    url: &'a str,
+    script: &'a str,
+}
+
+#[derive(Deserialize)]
+struct ScriptResult {
+    result: String,
+}
+
+#[derive(Serialize)]
+struct ShowLyricsPageArgs {
+    visible: bool,
+}
+
 impl<R: Runtime> AdiAndroid<R> {
+    /// Opens the page if needed and returns the result of the script as JSON. Like the others, it
+    /// must not be called on the main thread.
+    pub fn run_in_lyrics_page(&self, url: &str, script: &str) -> Result<String, String> {
+        let ScriptResult { result } = self
+            .0
+            .run_mobile_plugin("runInLyricsPage", LyricsPageArgs { url, script })
+            .map_err(|error| error.to_string())?;
+
+        Ok(result)
+    }
+
+    pub fn show_lyrics_page(&self, visible: bool) -> Result<(), String> {
+        self.0
+            .run_mobile_plugin::<serde::de::IgnoredAny>("showLyricsPage", ShowLyricsPageArgs { visible })
+            .map(|_| ())
+            .map_err(|error| error.to_string())
+    }
+
+    pub fn close_lyrics_page(&self) -> Result<(), String> {
+        self.0
+            .run_mobile_plugin::<serde::de::IgnoredAny>("closeLyricsPage", ())
+            .map(|_| ())
+            .map_err(|error| error.to_string())
+    }
+
     /// Reads what was encrypted with a key of the Android Keystore. Like writing, it must not be
     /// called on the main thread.
     pub fn read_secret(&self, name: &str) -> Result<Option<String>, String> {

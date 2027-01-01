@@ -6,9 +6,14 @@ import {
 	isSpicyLyricsError,
 	type SearchQuery,
 } from '@spicylyrics/client-sdk'
+import { hasOnlineCatalog } from '#lib/platform/desktop.ts'
+import { requestSpicyLyricsPage } from '#lib/platform/spicy-lyrics-page.ts'
 import { LyricsRequestError, type LyricsRequestErrorKind } from './request.ts'
 
-/** Public by design. It only works through the SDK and on the sites registered for it. */
+/**
+ * Public by design. It only works through the SDK and on the sites registered for it. The page for
+ * the installed apps has it as well, see `static/spicy-lyrics.js`.
+ */
 const CLIENT_KEY = 'sl_pk_u9avuT-N-Am14Jc-g9FjuhYV-gDCySoaGNZ7t9Ede18'
 const HOST = 'api.spicylyrics.org'
 /** The SDK itself waits longer, so that a visitor can still pass the check for the next song. */
@@ -55,6 +60,8 @@ const handleChallenge = (isVisible: boolean): void => {
 	}
 }
 
+type LyricsClient = Pick<Client, 'getLyrics' | 'search'>
+
 let client: Client | undefined
 
 /** Holds the verified session of the visitor, so there must only be one. */
@@ -66,6 +73,24 @@ const getClient = (): Client => {
 	})
 
 	return client
+}
+
+/**
+ * Remote code must not get near the native commands, so the installed apps run the SDK in a web
+ * view of its own, which shows the check by itself.
+ */
+const callPage = async <T>(method: 'getLyrics' | 'search', argument: unknown): Promise<T> => {
+	try {
+		return await requestSpicyLyricsPage<T>(method, argument, m.playerLyricsSpicyLyricsCheck())
+	} catch (error) {
+		const code = typeof error === 'string' ? error : 'internal_error'
+		throw Object.assign(new Error(code), { name: 'SpicyLyricsError', code })
+	}
+}
+
+const pageClient: LyricsClient = {
+	getLyrics: (id) => callPage('getLyrics', id),
+	search: (query) => callPage('search', query),
 }
 
 /** Where the check appears when it needs a click, in a corner of the page if there is no target. */
@@ -82,13 +107,16 @@ const untilAborted = <T>(call: Promise<T>, signal: AbortSignal): Promise<T> =>
 
 /** Behaves like `requestJson`: undefined when there is nothing, otherwise `LyricsRequestError`. */
 const request = async <T>(
-	call: (sdk: Client) => Promise<T>,
+	call: (sdk: LyricsClient) => Promise<T>,
 	signal: AbortSignal,
 ): Promise<T | undefined> => {
 	signal.throwIfAborted()
 	const timeout = AbortSignal.timeout(REQUEST_TIMEOUT_MS)
 	try {
-		return await untilAborted(call(getClient()), AbortSignal.any([signal, timeout]))
+		return await untilAborted(
+			call(hasOnlineCatalog() ? pageClient : getClient()),
+			AbortSignal.any([signal, timeout]),
+		)
 	} catch (error) {
 		signal.throwIfAborted()
 		if (timeout.aborted) {

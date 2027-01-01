@@ -5,6 +5,7 @@ import {
 	getSpicyLyricsKeyStatus,
 	invalidateSpicyLyricsKeyStatus,
 } from '#lib/platform/spicy-lyrics-key.ts'
+import { requestSpicyLyricsPage } from '#lib/platform/spicy-lyrics-page.ts'
 import { getInnerTubeLyrics } from '../../innertube.ts'
 import { adiLyrics } from '../providers/adi-lyrics.ts'
 import { betterLyrics } from '../providers/better-lyrics.ts'
@@ -37,6 +38,7 @@ vi.mock('@spicylyrics/client-sdk', () => ({
 	isSpicyLyricsError: (error: unknown) =>
 		error instanceof Error && error.name === 'SpicyLyricsError',
 }))
+vi.mock('#lib/platform/spicy-lyrics-page.ts', () => ({ requestSpicyLyricsPage: vi.fn() }))
 vi.mock('../../innertube.ts', () => ({ getInnerTubeLyrics: vi.fn() }))
 
 const query: LyricsQuery = {
@@ -300,30 +302,67 @@ describe('Spicy Lyrics', () => {
 		expect(requestLyricsService).toHaveBeenCalledTimes(1)
 	})
 
-	it('needs a key that works in the apps, but none on the website', async () => {
-		expect(await spicyLyrics.isAvailable(query)).toBe(true)
-		vi.mocked(getSpicyLyricsKeyStatus).mockResolvedValue({
-			state: 'invalid',
-			isPersistent: true,
-		})
-		expect(await spicyLyrics.isAvailable(query)).toBe(false)
-		vi.mocked(getSpicyLyricsKeyStatus).mockResolvedValue({
-			state: 'missing',
-			isPersistent: true,
-		})
-		expect(await spicyLyrics.isAvailable(query)).toBe(false)
-		vi.mocked(hasOnlineCatalog).mockReturnValue(false)
-		vi.mocked(getSpicyLyricsKeyStatus).mockClear()
-		expect(await spicyLyrics.isAvailable(query)).toBe(true)
-		expect(getSpicyLyricsKeyStatus).not.toHaveBeenCalled()
-	})
+	describe('in the apps without a key that works', () => {
+		const answerPage = () =>
+			vi
+				.mocked(requestSpicyLyricsPage)
+				.mockImplementation((method) =>
+					Promise.resolve((method === 'search' ? { results: [track] } : body) as never),
+				)
 
-	it('reads the status of the key again once it was refused', async () => {
-		serve({ '/v1/tracks/search': { status: 401, body: {} } })
+		beforeEach(() => {
+			vi.spyOn(console, 'warn').mockImplementation(() => {})
+		})
 
-		await expect(find(spicyLyrics)).rejects.toMatchObject({ kind: 'unauthorized' })
-		expect(invalidateSpicyLyricsKeyStatus).toHaveBeenCalledTimes(1)
-		expect(requestLyricsService).toHaveBeenCalledTimes(1)
+		it.each(['missing', 'invalid'] as const)('uses the SDK when it is %s', async (state) => {
+			vi.mocked(getSpicyLyricsKeyStatus).mockResolvedValue({ state, isPersistent: true })
+			answerPage()
+
+			expect(await find(spicyLyrics)).toMatchObject({ source: { name: 'Spicy Lyrics' } })
+			expect(vi.mocked(requestSpicyLyricsPage).mock.calls.map((call) => call[1])).toEqual([
+				{ title: 'Lantern', artist: 'The Harbors', album: 'Tides', duration: 60, limit: 5 },
+				'spotify1',
+			])
+			expect(requestLyricsService).not.toHaveBeenCalled()
+			expect(sdk.search).not.toHaveBeenCalled()
+		})
+
+		it('uses the SDK when the credential store is locked', async () => {
+			vi.mocked(getSpicyLyricsKeyStatus).mockRejectedValue('locked')
+			answerPage()
+
+			expect(await find(spicyLyrics)).toMatchObject({ sync: 'word' })
+		})
+
+		it('goes on with the SDK once the key was refused', async () => {
+			serve({ '/v1/tracks/search': { status: 401, body: {} } })
+			answerPage()
+
+			expect(await find(spicyLyrics)).toMatchObject({ sync: 'word' })
+			expect(invalidateSpicyLyricsKeyStatus).toHaveBeenCalledTimes(1)
+			expect(requestLyricsService).toHaveBeenCalledTimes(1)
+		})
+
+		it('keeps to the key during an outage', async () => {
+			serve({ '/v1/tracks/search': { status: 429, body: {} } })
+
+			await expect(find(spicyLyrics)).rejects.toMatchObject({ kind: 'rate-limited' })
+			expect(requestSpicyLyricsPage).not.toHaveBeenCalled()
+		})
+
+		it.each([
+			['frame_blocked', 'network'],
+			['origin_not_allowed', 'unauthorized'],
+			[new Error('broken'), 'server'],
+		])('reports %s of the page as %s', async (error, kind) => {
+			vi.mocked(getSpicyLyricsKeyStatus).mockResolvedValue({
+				state: 'missing',
+				isPersistent: true,
+			})
+			vi.mocked(requestSpicyLyricsPage).mockRejectedValue(error)
+
+			await expect(find(spicyLyrics)).rejects.toMatchObject({ kind })
+		})
 	})
 
 	describe('on the website', () => {

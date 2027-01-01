@@ -56,19 +56,17 @@
 			<div class="mt-1 mb-4 text-body-sm text-onSurfaceVariant">
 				<p>{m.settingsAllDataLocal()}</p>
 				<p>{m.settingsLyricsPrivacy({ services: lyricsServices })}</p>
-				{#if !hasOnlineCatalog()}
-					<p>
-						{m.settingsSpicyLyricsSdkPrivacy()}
-						<a
-							href="https://developers.spicylyrics.org/privacy/sdk"
-							target="_blank"
-							rel="noopener noreferrer"
-							class="underline"
-						>
-							{m.settingsSpicyLyricsSdkPrivacyNotice()}
-						</a>
-					</p>
-				{/if}
+				<p>
+					{m.settingsSpicyLyricsSdkPrivacy()}
+					<a
+						href="https://developers.spicylyrics.org/privacy/sdk"
+						target="_blank"
+						rel="noopener noreferrer"
+						class="underline"
+					>
+						{m.settingsSpicyLyricsSdkPrivacyNotice()}
+					</a>
+				</p>
 				<p>{m.settingsLyricsPicturesPrivacy()}</p>
 				<p>{m.settingsLyricsTranslationPrivacy()}</p>
 				<p>{m.settingsArtistArtworkPrivacy()}</p>

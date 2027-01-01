@@ -46,6 +46,7 @@ class AdiAndroidPlugin(private val activity: Activity) : Plugin(activity) {
     private val library = LibraryAccess(activity.applicationContext)
     private val downloads = SongDownloads(activity.applicationContext)
     private val system = SystemInterface()
+    private val lyricsPage = LyricsPage { system.activity }
     private val secrets by lazy { SecretStore(activity.applicationContext) }
     private val secretsWorker = Executors.newSingleThreadExecutor()
 
@@ -57,6 +58,7 @@ class AdiAndroidPlugin(private val activity: Activity) : Plugin(activity) {
 
     override fun onDestroy(activity: AppCompatActivity) {
         if (activity === system.activity) {
+            lyricsPage.close()
             system.detach(activity)
             player.disconnect()
         }
@@ -165,6 +167,19 @@ class AdiAndroidPlugin(private val activity: Activity) : Plugin(activity) {
         } catch (error: Exception) {
             invoke.reject("The Android Keystore is not available: ${error.javaClass.simpleName}")
         }
+    }
+
+    /** Not listed as a command, only the Rust side calls it. */
+    @Command
+    fun runInLyricsPage(invoke: Invoke) = lyricsPage.run(invoke)
+
+    @Command
+    fun showLyricsPage(invoke: Invoke) = lyricsPage.show(invoke)
+
+    @Command
+    fun closeLyricsPage(invoke: Invoke) {
+        lyricsPage.close()
+        invoke.resolve()
     }
 
     @Command

@@ -76,6 +76,7 @@ The app looks for a newer release when it starts and asks before installing it. 
 - `music_folder.rs`: copies of downloads in `Music/Adi Music`
 - `folder_import.rs`: folder selection on Linux
 - `lyrics_service.rs`: requests to lyrics services
+- `spicy_lyrics_page.rs`: the window that runs the Spicy Lyrics SDK
 - `spicy_lyrics_key.rs`, `secret_store.rs`: the API key for Spicy Lyrics, in the credential store of the system
 - `itunes.rs`: fills gaps in song metadata
 - `ytdlp/`: optional use of an installed yt-dlp
@@ -93,7 +94,7 @@ The app looks for a newer release when it starts and asks before installing it. 
 
 | Service | Lyrics | Access |
 |---|---|---|
-| Spicy Lyrics | By word, with credits | SDK on the website, key of the listener in the apps |
+| Spicy Lyrics | By word, with credits | SDK, in the apps also with the key of the listener |
 | Unison | By word, with credits | Open. Free for people and open-source projects, [not for companies](https://github.com/better-lyrics/unison/blob/master/LICENSE-DATA.md) |
 | Adi Lyrics | Also searches NetEase Cloud Music, QQ Music, Musixmatch and others | Open |
 | LRC.red | By word | Open |
@@ -108,16 +109,22 @@ NetEase Cloud Music, QQ Music, Musixmatch, Deezer, KuGou and Genius have no lyri
 
 It answers with lyrics from its community, or else with those of Apple Music. `source` in each answer says which, and with it the credits change.
 
-On the website, `spicy-lyrics-sdk.ts` uses the [client SDK](https://developers.spicylyrics.org/docs/sdk):
+`spicy-lyrics-sdk.ts` uses the [client SDK](https://developers.spicylyrics.org/docs/sdk):
 
 - Its client key (`sl_pk_…`) is public. Spicy Lyrics only accepts it from approved apps and the sites in the list of the app, so lyrics from it are missing on other addresses, such as those of a development server.
 - The SDK loads from `cdn.spicylyrics.org` and checks the visitor with Cloudflare Turnstile. When that needs a click, its box appears over the lyrics.
 - The terms require a privacy notice, which is in the settings.
-- The installed apps do not use it. It only runs on `http` and `https` pages, and remote scripts must not reach the native commands. `scripts/build-app.mjs` therefore leaves its hosts out of the content security policy.
 
-In the installed apps:
+In the installed apps, the SDK cannot run in the page of the app: its frame only accepts the website as the page around it, and remote scripts must not reach the native commands. `scripts/build-app.mjs` therefore leaves its hosts out of the content security policy. Instead:
 
-- Everyone needs a key of their own (`sl_sk_…`). Its [terms](https://developers.spicylyrics.org/terms) let an app that is given to others register a template, from which each listener gets a key. Without it, keys are only given to invited developers.
+- `spicy_lyrics_page.rs` opens `https://music.adi.rest/spicy-lyrics.html` in a hidden window when lyrics are first looked up. On Android, `LyricsPage.kt` has a web view for it.
+- That page has no permission for native commands. The app evaluates `window.spicyLyrics.request(…)` in it until the answer is there, the page cannot call the app.
+- The window only appears when the check needs a click. Once it was closed, it does not appear again until the next start.
+- The page comes from `static/spicy-lyrics.html` and `static/spicy-lyrics.js` of the deployed website. A new client key therefore needs no update of the apps, but changes have to work with every released version.
+
+Listeners with a key of their own (`sl_sk_…`) can enter it in the settings of the installed apps. Spicy Lyrics is then asked directly, without the SDK and its check:
+
+- Spicy Lyrics gives keys to invited developers. When it refuses the key, the SDK is used again.
 - The key is checked with one request when it is saved. The result is stored with it, so nothing checks it again until the service refuses it. It is not sent anymore then.
 - It is kept in the Keychain on macOS, the Credential Manager on Windows, the Secret Service on Linux and encrypted with the Keystore on Android. Where there is none, it is forgotten when the app is closed, and the settings say so.
 

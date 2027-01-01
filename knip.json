@@ -9,7 +9,8 @@
 		"src/lib/components/global-dialogs/use-store.ts",
 		".generated/types/auto-imports.d.ts",
 		"src-tauri/src/youtube-equalizer.js",
-		"src-tauri/src/youtube-media.js"
+		"src-tauri/src/youtube-media.js",
+		"static/spicy-lyrics.js"
 	],
 	"project": ["**/*", "!static/supported-browser-check.js"],
 	"ignoreExportsUsedInFile": {

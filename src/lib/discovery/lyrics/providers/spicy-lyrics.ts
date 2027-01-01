@@ -155,41 +155,66 @@ const readTrack = (value: unknown): LyricsSongMetadata & { id: string | undefine
 	}
 }
 
-/**
- * The installed apps ask natively with the key of the listener. The SDK is not for them: it only
- * runs on web pages, and it is remote code that must not get near the native commands.
- */
-const requestTracks = (query: LyricsQuery, signal: AbortSignal): Promise<unknown> => {
-	const { title, album } = query
-	const artist = getQueryArtists(query)[0]
-	const duration = toDurationParam(query.durationSeconds)
-	if (hasOnlineCatalog()) {
-		return requestJson(
-			`${API_URL}/tracks/search`,
-			{ title, artist, album, duration, limit: String(MAX_RESULTS) },
-			signal,
-		)
-	}
-
-	return searchSdkTracks(
-		{
-			title,
-			...(artist ? { artist } : {}),
-			...(album ? { album } : {}),
-			...(duration ? { duration: Number(duration) } : {}),
-			limit: MAX_RESULTS,
-		},
-		signal,
-	)
+/** One way to reach Spicy Lyrics. Both answer the same. */
+interface SpicyLyricsAccess {
+	searchTracks: (query: LyricsQuery, signal: AbortSignal) => Promise<unknown>
+	getLyrics: (id: string, signal: AbortSignal) => Promise<unknown>
 }
 
-const requestLyrics = (id: string, signal: AbortSignal): Promise<unknown> =>
-	hasOnlineCatalog()
-		? requestJson(`${API_URL}/lyrics/${encodeURIComponent(id)}`, {}, signal)
-		: getSdkLyrics(id, signal)
+const sdkAccess: SpicyLyricsAccess = {
+	searchTracks: (query, signal) => {
+		const { title, album } = query
+		const artist = getQueryArtists(query)[0]
+		const duration = toDurationParam(query.durationSeconds)
 
-const findTrack = async (query: LyricsQuery, signal: AbortSignal) => {
-	const response = await requestTracks(query, signal)
+		return searchSdkTracks(
+			{
+				title,
+				...(artist ? { artist } : {}),
+				...(album ? { album } : {}),
+				...(duration ? { duration: Number(duration) } : {}),
+				limit: MAX_RESULTS,
+			},
+			signal,
+		)
+	},
+	getLyrics: getSdkLyrics,
+}
+
+/** Only in the installed apps. */
+const ownKeyAccess: SpicyLyricsAccess = {
+	searchTracks: (query, signal) =>
+		requestJson(
+			`${API_URL}/tracks/search`,
+			{
+				title: query.title,
+				artist: getQueryArtists(query)[0],
+				album: query.album,
+				duration: toDurationParam(query.durationSeconds),
+				limit: String(MAX_RESULTS),
+			},
+			signal,
+		),
+	getLyrics: (id, signal) =>
+		requestJson(`${API_URL}/lyrics/${encodeURIComponent(id)}`, {}, signal),
+}
+
+const hasOwnKey = async (): Promise<boolean> => {
+	if (!hasOnlineCatalog()) {
+		return false
+	}
+
+	try {
+		return (await getSpicyLyricsKeyStatus()).state === 'valid'
+	} catch (error) {
+		console.warn('Could not read the status of the Spicy Lyrics key', error)
+
+		return false
+	}
+}
+
+const findTrack = async (access: SpicyLyricsAccess, query: LyricsQuery, signal: AbortSignal) => {
+	const response = await access.searchTracks(query, signal)
 	// The other tiers are covers, other versions, and songs that only look similar.
 	const tracks = asArray(readBody(response).results)
 		.filter((track) => TRUSTED_TIERS.has(asString(asObject(track).tier) ?? ''))
@@ -199,11 +224,12 @@ const findTrack = async (query: LyricsQuery, signal: AbortSignal) => {
 }
 
 const find = async (
+	access: SpicyLyricsAccess,
 	query: LyricsQuery,
 	signal: AbortSignal,
 ): Promise<ProviderLyrics | undefined> => {
 	const loadLyrics = async (id: string) =>
-		parseSpicyLyrics(await requestLyrics(id, signal), query.durationSeconds)
+		parseSpicyLyrics(await access.getLyrics(id, signal), query.durationSeconds)
 	if (query.isrc) {
 		const lyrics = await loadLyrics(normalizeIsrc(query.isrc))
 		if (lyrics) {
@@ -211,7 +237,7 @@ const find = async (
 		}
 	}
 
-	const track = await findTrack(query, signal)
+	const track = await findTrack(access, query, signal)
 	const lyrics = track?.id ? await loadLyrics(track.id) : undefined
 
 	return lyrics && { ...lyrics, metadata: track }
@@ -220,21 +246,20 @@ const find = async (
 export const spicyLyrics: LyricsProvider = {
 	id: 'spicy-lyrics',
 	isPreferred: true,
-	isAvailable: async () =>
-		!hasOnlineCatalog() || (await getSpicyLyricsKeyStatus()).state === 'valid',
+	isAvailable: () => true,
 	find: async (query, signal) => {
-		try {
-			return await find(query, signal)
-		} catch (error) {
-			if (
-				hasOnlineCatalog() &&
-				error instanceof LyricsRequestError &&
-				error.kind === 'unauthorized'
-			) {
+		if (await hasOwnKey()) {
+			try {
+				return await find(ownKeyAccess, query, signal)
+			} catch (error) {
+				if (!(error instanceof LyricsRequestError && error.kind === 'unauthorized')) {
+					throw error
+				}
 				// The native side remembers that the key was refused and does not send it again.
 				invalidateSpicyLyricsKeyStatus()
 			}
-			throw error
 		}
+
+		return find(sdkAccess, query, signal)
 	},
 }
