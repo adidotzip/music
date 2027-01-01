@@ -29,9 +29,14 @@
 	/**
 	 * Lines scroll in and out through a soft edge instead of being cut off by the container.
 	 * The mask sits on the scroller, so that the time shown while scrolling is not faded.
+	 *
+	 * The browser arranges its layers anew whenever a word starts or stops moving, and goes through
+	 * every line for it, unless it is hidden. The renderer marks lines as far while they are well out
+	 * of view. They have to keep their place, `content-visibility` would break jumps to them.
 	 */
 	const COMPONENT_CSS = `
 		.lyrics-footer .source-info, .version-info { display: none !important; }
+		.lyrics-line[data-lyric-viewport='far'] { visibility: hidden; }
 		.lyrics-container {
 			mask-image: linear-gradient(
 				to bottom,
