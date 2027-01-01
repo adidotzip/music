@@ -1,6 +1,7 @@
 import { getDatabase } from '#lib/db/database.ts'
 import { keyRangeUpTo } from '#lib/db/key-range.ts'
 import { DAY_MS } from '../remote-cache.ts'
+import { normalizeIsrc } from './match.ts'
 import type { Lyrics, LyricsQuery, LyricsSync } from './types.ts'
 
 /** Changes when lyrics are stored differently, older ones are not read then. */
@@ -26,13 +27,17 @@ export interface CachedLyrics {
 
 const normalize = (value: string): string => value.normalize('NFKC').trim().toLowerCase()
 
-/** Copies of a song share their lyrics, no matter where it is played from. */
+/**
+ * Copies of a song share their lyrics, no matter where it is played from. Recordings that are
+ * known to differ do not, such as the clean and the explicit version.
+ */
 export const getLyricsKey = (query: LyricsQuery): string =>
 	JSON.stringify([
 		FORMAT,
 		normalize(query.title),
 		normalize(query.artist),
 		Math.round(query.durationSeconds),
+		...(query.isrc ? [normalizeIsrc(query.isrc)] : []),
 	])
 
 // Nothing queries this store reactively, so its writes need no change event.

@@ -245,6 +245,17 @@ describe('cached lyrics', () => {
 		expect(provider.find).toHaveBeenCalledTimes(1)
 	})
 
+	it('are not shared by recordings that are known to differ', async () => {
+		const provider = createProvider('word', createLyrics('word'))
+		use(provider)
+		await settle(findLyrics({ ...query, isrc: 'USABC1234567' }))
+		await settle(findLyrics({ ...query, isrc: 'us-abc-12-34567' }))
+		expect(provider.find).toHaveBeenCalledTimes(1)
+
+		await settle(findLyrics({ ...query, isrc: 'USABC7654321' }))
+		expect(provider.find).toHaveBeenCalledTimes(2)
+	})
+
 	it('are shown at once when outdated, and renewed for the next time', async () => {
 		use(createProvider('old', createLyrics('word')))
 		await settle(findLyrics(query))
