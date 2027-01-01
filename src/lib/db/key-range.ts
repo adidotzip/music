@@ -64,3 +64,6 @@ export const keyRangeIndexChanges = (
 /** Every string key that starts with the prefix. */
 export const keyRangeStartsWith = (prefix: string): IDBKeyRange =>
 	IDBKeyRange.bound(prefix, `${prefix}\uffff`, false, true)
+
+/** Every key up to and including the given one. */
+export const keyRangeUpTo = (key: number): IDBKeyRange => IDBKeyRange.upperBound(key)

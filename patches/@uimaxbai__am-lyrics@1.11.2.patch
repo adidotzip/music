@@ -1,8 +1,17 @@
 diff --git a/dist/src/AmLyrics.d.ts b/dist/src/AmLyrics.d.ts
-index b0af9f5ffd7eac99170743651171204a312416ea..c4cccbcfa763fe8565bef96858db065d172b87e6 100644
+index b0af9f5ffd7eac99170743651171204a312416ea..6566e41bfbeeb92c2d148a39a17da4b103ccd117 100644
 --- a/dist/src/AmLyrics.d.ts
 +++ b/dist/src/AmLyrics.d.ts
-@@ -35,6 +35,9 @@ export declare class AmLyrics extends LitElement {
+@@ -16,6 +16,8 @@ export declare class AmLyrics extends LitElement {
+     fontFamily: string | undefined;
+     autoScroll: boolean;
+     interpolate: boolean;
++    /** Speed of the song, 1 is normal. */
++    playbackRate: number;
+     /** Freeze the playback clock and timed effects while the player is paused. */
+     paused: boolean;
+     /** Use supplied alternates only; disable Google generation, including button actions. */
+@@ -35,6 +37,9 @@ export declare class AmLyrics extends LitElement {
      focusStyle: 'default' | 'bright' | 'dark';
      /** Translation presentation mode: inline subtitle or replacement. */
      translationMode: 'subtitle' | 'replace';
@@ -13,7 +22,7 @@ index b0af9f5ffd7eac99170743651171204a312416ea..c4cccbcfa763fe8565bef96858db065d
      layoutPreset: 'default' | 'ipad' | 'vision' | 'tv';
      /** Disable tap-to-seek interactions when true (iOS ignoreTaps). */
 diff --git a/dist/src/am-lyrics.js b/dist/src/am-lyrics.js
-index 810a15ef7bcb7e2d0c11fdfdb29c942326c9b48d..c21d5455f74438815dddf7cc611e0f8ee92bec9e 100644
+index 810a15ef7bcb7e2d0c11fdfdb29c942326c9b48d..ac6b87fc69e633b4ab18b10f00015a4112b75d37 100644
 --- a/dist/src/am-lyrics.js
 +++ b/dist/src/am-lyrics.js
 @@ -816,8 +816,14 @@ class GoogleService {
@@ -77,17 +86,30 @@ index 810a15ef7bcb7e2d0c11fdfdb29c942326c9b48d..c21d5455f74438815dddf7cc611e0f8e
          }
        }
      }
-@@ -1477,6 +1481,9 @@ class AmLyrics extends i$2 {
+@@ -1416,7 +1420,7 @@ async function fetchSpicyLyricsViaSdk(params) {
+ }
+ 
+ const VERSION = '1.11.2';
+-const SPICY_LYRICS_CLIENT_KEY = 'sl_pk_zC3j1Se73z8vI4fD8e6NKO-BlAsCQ0J9SvStRWQHZRM';
++const SPICY_LYRICS_CLIENT_KEY = '';
+ const SPOTIFY_TOKEN_URL = 'https://flxgjwpkztgpdywkgckk.supabase.co/functions/v1/spotify-token';
+ const FETCH_TIMEOUT_MS = 8000; // Default timeout for lyrics fetch requests
+ const LRC_RED_TIMEOUT_MS = 3000;
+@@ -1477,6 +1481,13 @@ class AmLyrics extends i$2 {
      this.focusStyle = 'default';
      /** Translation presentation mode: inline subtitle or replacement. */
      this.translationMode = 'subtitle';
 +    this.translationLanguage = 'en';
 +    /** Translates the lines instead of the built-in service. Rejects if it cannot. */
 +    this.translator = undefined;
++    this._playbackRate = 1;
++    /** Who provided the lyrics in `ttml`, which decides whether they may be downloaded. */
++    this.ttmlSource = undefined;
++    AmLyrics.animationRate = 1;
      /** Viewport/platform typographic preset matching iOS LyricsSpecs. */
      this.layoutPreset = 'default';
      /** Disable tap-to-seek interactions when true (iOS ignoreTaps). */
-@@ -1691,6 +1698,14 @@ class AmLyrics extends i$2 {
+@@ -1691,6 +1702,14 @@ class AmLyrics extends i$2 {
          } catch (e) {
            // eslint-disable-next-line no-console
            console.error('Romanization failed', e);
@@ -102,7 +124,7 @@ index 810a15ef7bcb7e2d0c11fdfdb29c942326c9b48d..c21d5455f74438815dddf7cc611e0f8e
          } finally {
            this.updatingAlternates = false;
            this.isLoading = false;
-@@ -1726,7 +1741,10 @@ class AmLyrics extends i$2 {
+@@ -1726,7 +1745,10 @@ class AmLyrics extends i$2 {
              this.isLoading = false;
              return;
            }
@@ -114,7 +136,7 @@ index 810a15ef7bcb7e2d0c11fdfdb29c942326c9b48d..c21d5455f74438815dddf7cc611e0f8e
            const translations = Array.isArray(result) ? result : [result];
            const newLyrics = this.lyrics.map((line, index) => {
              if (line.translation) return line;
-@@ -1741,6 +1759,15 @@ class AmLyrics extends i$2 {
+@@ -1741,6 +1763,15 @@ class AmLyrics extends i$2 {
          } catch (e) {
            // eslint-disable-next-line no-console
            console.error('Translation failed', e);
@@ -130,7 +152,158 @@ index 810a15ef7bcb7e2d0c11fdfdb29c942326c9b48d..c21d5455f74438815dddf7cc611e0f8e
          } finally {
            this.updatingAlternates = false;
            this.isLoading = false;
-@@ -8403,6 +8430,10 @@ __decorate([n({
+@@ -1772,7 +1803,7 @@ class AmLyrics extends i$2 {
+     return AmLyrics.clamp(this.hostCadence * 2.5, 750, 5000);
+   }
+   estimatedPlaybackTime(now = performance.now()) {
+-    return this.clockAdvancing && this.interpolate && !this.paused ? this.playbackAnchor + Math.min(Math.max(0, now - this.playbackStamp), this.playbackHorizon) : this._currentTime;
++    return this.clockAdvancing && this.interpolate && !this.paused ? this.playbackAnchor + Math.min(Math.max(0, now - this.playbackStamp), this.playbackHorizon) * this.playbackRate : this._currentTime;
+   }
+   cancelPlaybackTick() {
+     clearTimeout(this.playbackTimer);
+@@ -1788,7 +1819,7 @@ class AmLyrics extends i$2 {
+     const eventIdx = time === this._currentTime && this.playbackEventIndex >= 0 ? this.playbackEventIndex : this.playbackEventAt(time);
+     const next = this.playbackEvents[eventIdx] ?? Infinity;
+     const remaining = this.playbackStamp + this.playbackHorizon - now;
+-    const delay = Math.max(1, Math.min(next - time, remaining));
++    const delay = Math.max(1, Math.min((next - time) / this.playbackRate, remaining));
+     // A pending earlier wake can recheck the host clock. Replace it only if
+     // the new timestamp needs an earlier lyric boundary.
+     if (this.playbackTimer !== undefined && this.playbackDeadline <= now + delay + 1) return;
+@@ -1934,12 +1965,31 @@ class AmLyrics extends i$2 {
+   getEffectiveSpatialOffset() {
+     return this.isPlayingSpatial && Number.isFinite(this.spatialOffset) ? this.spatialOffset : 0;
+   }
++  get playbackRate() {
++    return this._playbackRate;
++  }
++  set playbackRate(value) {
++    if (!(value > 0) || !Number.isFinite(value) || value === this._playbackRate) return;
++    const now = performance.now();
++    const time = this.estimatedPlaybackTime(now);
++    this._playbackRate = value;
++    AmLyrics.animationRate = value;
++    if (this.clockAdvancing) {
++      this.playbackAnchor = time;
++      this.playbackStamp = now;
++    }
++    for (const animation of this.lyricsContainer?.getAnimations({ subtree: true }) ?? []) {
++      if (AmLyrics.anchoredAnimations.has(animation)) animation.updatePlaybackRate(value);
++    }
++    this.cancelPlaybackTick();
++    this.schedulePlaybackTick();
++  }
+   set currentTime(rawValue) {
+     if (!Number.isFinite(rawValue)) return;
+     const value = rawValue - this.getEffectiveSpatialOffset();
+     const now = performance.now();
+     const previousHost = this.lastHostTime;
+-    const expected = previousHost !== undefined && this.interpolate && !this.paused ? this.playbackAnchor + Math.min(Math.max(0, now - this.playbackStamp), 5000) : this._currentTime;
++    const expected = previousHost !== undefined && this.interpolate && !this.paused ? this.playbackAnchor + Math.min(Math.max(0, now - this.playbackStamp), 5000) * this.playbackRate : this._currentTime;
+     const isSeek = previousHost !== undefined && (this.paused && value !== previousHost || value < previousHost - 32 || Math.abs(value - expected) > SEEK_THRESHOLD_MS);
+     const advances = previousHost !== undefined && value > previousHost;
+     const duplicateWhileMoving = previousHost === value && this.clockAdvancing && now - this.lastAdvanceStamp < Math.max(200, Math.min(1000, this.hostCadence * 1.5));
+@@ -2137,7 +2187,7 @@ class AmLyrics extends i$2 {
+         const parseResult = AmLyrics.parseTTML(this.ttml);
+         if (parseResult && parseResult.lines.length > 0) {
+           this.lyrics = parseResult.lines;
+-          this.lyricsSource = 'Local';
++          this.lyricsSource = this.ttmlSource || 'Local';
+           if (parseResult.songwriters) {
+             this.songwriters = parseResult.songwriters;
+           }
+@@ -2151,8 +2201,10 @@ class AmLyrics extends i$2 {
+           this.hasFetchedAllProviders = true;
+           this._updateFooter();
+           await this.onLyricsLoaded();
+-          return;
+         }
++        // The app looks for lyrics itself, this component must not ask other services.
++        this.hasFetchedAllProviders = true;
++        return;
+       }
+       const lrcRedResult = await AmLyrics.fetchLyricsFromLrcRed(this.songTitle?.trim() || '', this.songArtist?.trim() || '', this.isrc?.trim(), {
+         album: this.songAlbum?.trim(),
+@@ -5176,7 +5228,7 @@ class AmLyrics extends i$2 {
+       motion = createInstrumentalMotion(layer, Array.from(gap.querySelectorAll('.lyrics-syllable')), duration, collapseLeadMs, exitLeadMs, this.shouldReduceMotion);
+       for (const effect of motion.animations) {
+         const timelineTime = AmLyrics.getAnimationAnchorTime();
+-        if (typeof timelineTime === 'number') effect.startTime = timelineTime - elapsed;else effect.currentTime = elapsed;
++        if (typeof timelineTime === 'number') AmLyrics.anchorAnimation(effect, timelineTime, elapsed);else effect.currentTime = elapsed;
+       }
+       this.gapAnimations.set(gap, motion);
+     } else if (isSeek || Math.min(elapsed, motion.end) - Number(motion.animations[0].currentTime) > 200 || elapsed < motion.exitStart && Number(motion.animations[0].currentTime) - elapsed > 200) {
+@@ -6517,6 +6569,13 @@ class AmLyrics extends i$2 {
+     });
+     return wordSyllables;
+   }
++  /** Words are lit up as fast as they are sung, which depends on the speed of the song. */
++  static anchorAnimation(animation, timelineTime, elapsed) {
++    const rate = AmLyrics.animationRate;
++    if (rate !== 1) animation.playbackRate = rate;
++    animation.startTime = timelineTime - elapsed / rate;
++    AmLyrics.anchoredAnimations.add(animation);
++  }
+   static getAnimationAnchorTime() {
+     const timelineTime = document.timeline?.currentTime;
+     if (typeof timelineTime !== 'number') return null;
+@@ -6925,7 +6984,7 @@ class AmLyrics extends i$2 {
+         animation.currentTime = elapsed;
+         // Anchor every fragment to one document frame. Pending play tasks can
+         // otherwise start early glyphs late, then jump when playback catches up.
+-        if (hasTimeline) animation.startTime = timelineTime - elapsed;
++        if (hasTimeline) AmLyrics.anchorAnimation(animation, timelineTime, elapsed);
+         AmLyrics.wipeClocks.set(animation, startEpoch);
+         wipe.animations.push(animation);
+         animation.onfinish = () => {
+@@ -7228,7 +7287,7 @@ class AmLyrics extends i$2 {
+           fill: 'both'
+         });
+         animation.currentTime = elapsed;
+-        if (hasTimeline) animation.startTime = timelineTime - elapsed;
++        if (hasTimeline) AmLyrics.anchorAnimation(animation, timelineTime, elapsed);
+         AmLyrics.normalRiseClocks.set(animation, normalMotion.start);
+         return animation;
+       });
+@@ -7502,7 +7561,7 @@ class AmLyrics extends i$2 {
+           easing: 'linear'
+         });
+         const clampedElapsed = Math.min(elapsed, end);
+-        if (hasTimeline) animation.startTime = timelineTime - clampedElapsed;else animation.currentTime = clampedElapsed;
++        if (hasTimeline) AmLyrics.anchorAnimation(animation, timelineTime, clampedElapsed);else animation.currentTime = clampedElapsed;
+         let glowAnimation;
+         if (glow && AmLyrics.supportsMaskedWipes) {
+           const glowClamped = Math.min(elapsed, glowSpanDurationMs);
+@@ -7513,7 +7572,7 @@ class AmLyrics extends i$2 {
+             easing: 'linear',
+             pseudoElement: '::after'
+           });
+-          if (hasTimeline) glowAnimation.startTime = timelineTime - glowClamped;else glowAnimation.currentTime = glowClamped;
++          if (hasTimeline) AmLyrics.anchorAnimation(glowAnimation, timelineTime, glowClamped);else glowAnimation.currentTime = glowClamped;
+         }
+         const motion = {
+           animation,
+@@ -8284,6 +8343,8 @@ class AmLyrics extends i$2 {
+ AmLyrics.styles = lyricsStyles;
+ AmLyrics.tallScriptRegex = /[\u0e00-\u0e7f]|[\u0900-\u097f]|[\u0f00-\u0fff]|[\u1000-\u109f]|[\u064b-\u065f]|\u0670/;
+ AmLyrics.cjkOnlyRegex = /^[\u3400-\u4dbf\u4e00-\u9fff\u3040-\u30ff\uac00-\ud7af\s]+$/;
++AmLyrics.animationRate = 1;
++AmLyrics.anchoredAnimations = new WeakSet();
+ AmLyrics.trackMotionMetrics = new WeakMap();
+ AmLyrics.kerningCache = new Map();
+ AmLyrics.graphemeSegmenter = typeof Intl !== 'undefined' && Intl.Segmenter ? new Intl.Segmenter(undefined, {
+@@ -8360,6 +8421,10 @@ __decorate([n({
+ __decorate([n({
+   type: Boolean
+ })], AmLyrics.prototype, "interpolate", void 0);
++__decorate([n({
++  type: String,
++  attribute: 'ttml-source'
++})], AmLyrics.prototype, "ttmlSource", void 0);
+ __decorate([n({
+   type: Boolean
+ })], AmLyrics.prototype, "paused", void 0);
+@@ -8403,6 +8468,10 @@ __decorate([n({
    attribute: 'translation-mode',
    reflect: true
  })], AmLyrics.prototype, "translationMode", void 0);

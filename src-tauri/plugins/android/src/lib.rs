@@ -21,7 +21,37 @@ struct OpenedFile {
     fd: i32,
 }
 
+#[derive(Serialize)]
+struct SecretArgs<'a> {
+    name: &'a str,
+    /// Missing to delete it.
+    value: Option<&'a str>,
+}
+
+#[derive(Deserialize)]
+struct Secret {
+    value: Option<String>,
+}
+
 impl<R: Runtime> AdiAndroid<R> {
+    /// Reads what was encrypted with a key of the Android Keystore. Like writing, it must not be
+    /// called on the main thread.
+    pub fn read_secret(&self, name: &str) -> Result<Option<String>, String> {
+        let args = SecretArgs { name, value: None };
+        let Secret { value } =
+            self.0.run_mobile_plugin("readSecret", args).map_err(|error| error.to_string())?;
+
+        Ok(value)
+    }
+
+    /// Without a value, the secret is deleted.
+    pub fn write_secret(&self, name: &str, value: Option<&str>) -> Result<(), String> {
+        self.0
+            .run_mobile_plugin::<serde::de::IgnoredAny>("writeSecret", SecretArgs { name, value })
+            .map(|_| ())
+            .map_err(|error| error.to_string())
+    }
+
     /// Opens a file the listener gave the app access to. Must not be called on the main thread,
     /// which answers the request.
     pub fn open_file(&self, uri: &str) -> Result<File, String> {

@@ -2,7 +2,7 @@
 	interface TextFieldProps {
 		value?: string
 		name: string
-		type?: 'text'
+		type?: 'text' | 'password'
 		placeholder?: string
 		minLength?: number
 		maxLength?: number
@@ -51,6 +51,8 @@
 			{id}
 			{type}
 			{required}
+			autocomplete={type === 'password' ? 'off' : undefined}
+			aria-label={placeholder}
 			class="w-full grow appearance-none border-none bg-transparent px-3.5 outline-none placeholder:text-onSurfaceVariant"
 			{placeholder}
 			{@attach (input) => {

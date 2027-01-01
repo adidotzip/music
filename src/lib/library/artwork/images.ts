@@ -4,7 +4,7 @@ import type { ImageRecord } from '#lib/db/entities.ts'
 import type { DatabaseChangeDetails } from '#lib/db/events.ts'
 import { keyRangeOnly } from '#lib/db/key-range.ts'
 import { SerialQueue } from '#lib/helpers/serial-queue.ts'
-import { createMediumArtwork } from './scale-image.ts'
+import { createLargeArtwork, createMediumArtwork } from './scale-image.ts'
 
 interface CountableImageIndex {
 	count: (query: IDBKeyRange) => Promise<number>
@@ -115,4 +115,22 @@ export const getMediumArtwork = async (record: ImageRecord): Promise<Blob> => {
 		})
 
 	return record.full
+}
+
+/**
+ * For the open player. It is not stored, because only the songs someone looks at need it.
+ * Showing the original instead keeps every cover decoded, which takes 36 MB for 3000 pixels.
+ */
+export const getLargeArtwork = async ({ full, optimized }: ImageRecord): Promise<Blob> => {
+	if (!optimized) {
+		return full
+	}
+
+	try {
+		return (await scaleQueue.enqueue(() => createLargeArtwork(full))) ?? full
+	} catch (error) {
+		console.warn('Could not scale a cover', error)
+
+		return full
+	}
 }

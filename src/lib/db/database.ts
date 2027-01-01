@@ -123,6 +123,26 @@ export interface AppDB extends DBSchema {
 		indexes: { fetchedAt: number }
 		meta: { operations: { storeName: 'discoveryCache' } }
 	}
+	/**
+	 * Lyrics that were found before, by song. They are kept apart from `discoveryCache`, so that
+	 * searches do not push out what should be available offline.
+	 */
+	lyrics: {
+		key: string
+		value: {
+			key: string
+			/** Described by `Lyrics` in `discovery/lyrics`, which this layer does not know. */
+			lyrics: unknown
+			/** Ids of the providers that could be asked at the time. */
+			providers: string[]
+			fetchedAt: number
+			usedAt: number
+			/** Missing when the lyrics may be kept for any time. */
+			discardAt?: number
+		}
+		indexes: { usedAt: number; discardAt: number }
+		meta: { operations: never }
+	}
 	songSignals: {
 		key: string
 		value: SongSignal
@@ -168,7 +188,7 @@ const createStore = <DBTypes extends DBSchema | unknown, Name extends StoreNames
 	})
 
 const openAppDatabase = () =>
-	openDB<AppDB>('snae-app-data', 7, {
+	openDB<AppDB>('snae-app-data', 8, {
 		blocked() {
 			console.warn('Database upgrade is waiting for other tabs to close their connection')
 		},
@@ -302,6 +322,12 @@ const openAppDatabase = () =>
 			if (!objectStoreNames.contains('discoveryCache')) {
 				const store = db.createObjectStore('discoveryCache', { keyPath: 'key' })
 				store.createIndex('fetchedAt', 'fetchedAt')
+			}
+
+			if (!objectStoreNames.contains('lyrics')) {
+				const store = db.createObjectStore('lyrics', { keyPath: 'key' })
+				store.createIndex('usedAt', 'usedAt')
+				store.createIndex('discardAt', 'discardAt')
 			}
 
 			if (!objectStoreNames.contains('songSignals')) {

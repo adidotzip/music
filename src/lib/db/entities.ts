@@ -54,6 +54,8 @@ export interface ParsedTrackData {
 	discNo: number
 	discOf: number
 	language?: string
+	/** Identifies the recording. Missing on tracks scanned before this field existed. */
+	isrc?: string
 	imageHash?: string
 	/** Public source artwork URL retained for Discord Rich Presence when a Discovery track is saved offline. */
 	artworkUrl?: string

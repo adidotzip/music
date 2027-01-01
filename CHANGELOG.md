@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- The player takes far less memory on displays with a high density, such as those of Macs. Every large cover used to stay decoded in its original size, about 40 MB for each song that was played with the player open.
+- Animated artwork stands still while the music is paused or the window is hidden, and only loads for albums that are on screen. It used to keep the processor busy all the time.
+- Lyrics come from several services instead of one: Unison, Adi Lyrics, LRC.red, LRCLIB and lrcmux, in the installed apps also Spicy Lyrics, Better Lyrics and YouTube Music. Title, artist, length and version are compared, so lyrics of covers, remixes and other songs are no longer shown. Lyrics synchronized by word are preferred.
+- Spicy Lyrics can be used with your own API key, which is entered in Settings. It is checked once and kept in the credential store of the system, and never leaves the device except to Spicy Lyrics.
+- The people who made and uploaded lyrics are credited below them, with their picture and a link to their profile.
+- Lyrics that were opened before are available offline.
+- Words light up in time with the song at any playback speed. They used to fall behind or jump when it was not normal.
+- Lyrics files with times per word, repeated lines or an offset are shown correctly instead of with their time codes.
+- The app says when no lyrics service could be reached, instead of claiming that there are no lyrics.
 - Large libraries open much faster, most of all where the app runs on WebKit as on Linux. Songs, albums and artists are listed and searched in an index instead of reading every song, which took several seconds for each page with thousands of songs. The first start after the update builds it once.
 - Adding many songs no longer keeps the app busy: lists are refreshed a few times during a scan instead of starting over for every song.
 - On Linux, local songs start playing at once and show their length. They used to stand still until they were paused and played again.

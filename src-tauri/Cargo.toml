@@ -28,6 +28,13 @@ tauri-plugin-localhost = "2"
 discord-rich-presence = "1.1.0"
 souvlaki = "0.9.3"
 
+# Each system has its own store for secrets. Linux uses the D-Bus library the media controls need.
+[target.'cfg(target_os = "macos")'.dependencies]
+keyring = { version = "3.6.3", default-features = false, features = ["apple-native"] }
+
+[target.'cfg(target_os = "windows")'.dependencies]
+keyring = { version = "3.6.3", default-features = false, features = ["windows-native"] }
+
 [target.'cfg(target_os = "android")'.dependencies]
 tauri-plugin-adi-android = { path = "plugins/android" }
 jni = "0.21"
@@ -36,6 +43,7 @@ lofty = "0.26"
 # The version Tauri uses, it only works with the web view of that one.
 [target.'cfg(target_os = "linux")'.dependencies]
 webkit2gtk = "3"
+keyring = { version = "3.6.3", default-features = false, features = ["sync-secret-service", "crypto-rust"] }
 
 [dev-dependencies]
 lofty = "0.26"

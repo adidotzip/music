@@ -5,14 +5,16 @@
 	import Spinner from '#lib/components/Spinner.svelte'
 	import { isDatabaseOperationPending } from '#lib/db/lock-database.ts'
 	import { initPageQueries } from '#lib/db/query/page-query.svelte.ts'
+	import { getLyricsServiceNames } from '#lib/discovery/lyrics/providers/index.ts'
 	import { Debounced } from '#lib/helpers/debounced.svelte.ts'
-	import { isAndroidApp } from '#lib/platform/desktop.ts'
+	import { hasOnlineCatalog, isAndroidApp } from '#lib/platform/desktop.ts'
 	import { isFileSystemAccessSupported } from '#lib/platform/file-system.ts'
 	import { getLocale, type Locale, setLocale } from '#i18n/runtime'
 	import AppearanceSection from './components/AppearanceSection.svelte'
 	import CustomCssSection from './components/CustomCssSection.svelte'
 	import DirectoriesList from './components/DirectoriesList.svelte'
 	import InstallAppBanner from './components/InstallAppBanner.svelte'
+	import LyricsSection from './components/LyricsSection.svelte'
 	import MissingFsApiBanner from './components/MissingFsApiBanner.svelte'
 	import PlayerSection from './components/PlayerSection.svelte'
 	import SettingsListItem from './components/SettingsListItem.svelte'
@@ -37,6 +39,8 @@
 		{ name: 'ZH-TW 繁體中文', value: 'zh-TW' },
 	]
 
+	const lyricsServices = new Intl.ListFormat(getLocale()).format(getLyricsServiceNames())
+
 	// We debounce state updates, because some DB operations can be very fast.
 	// This prevents UI from flickering
 	const isDatabasePendingGetter = new Debounced(() => isDatabaseOperationPending(), 200)
@@ -51,7 +55,8 @@
 			</div>
 			<div class="mt-1 mb-4 text-body-sm text-onSurfaceVariant">
 				<p>{m.settingsAllDataLocal()}</p>
-				<p>{m.settingsLyricsPrivacy()}</p>
+				<p>{m.settingsLyricsPrivacy({ services: lyricsServices })}</p>
+				<p>{m.settingsLyricsPicturesPrivacy()}</p>
 				<p>{m.settingsLyricsTranslationPrivacy()}</p>
 				<p>{m.settingsArtistArtworkPrivacy()}</p>
 			</div>
@@ -76,6 +81,9 @@
 
 	<AppearanceSection />
 	<PlayerSection />
+	{#if hasOnlineCatalog()}
+		<LyricsSection />
+	{/if}
 	<CustomCssSection />
 
 	<SettingsSection>

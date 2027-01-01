@@ -3,10 +3,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { getDatabase } from '#lib/db/database.ts'
 import type { ImageRecord } from '#lib/db/entities.ts'
 import { clearDatabaseStores } from '#lib/db/test-helpers.ts'
-import { getMediumArtwork } from '../images.ts'
-import { createMediumArtwork } from '../scale-image.ts'
+import { getLargeArtwork, getMediumArtwork } from '../images.ts'
+import { createLargeArtwork, createMediumArtwork } from '../scale-image.ts'
 
-vi.mock('../scale-image.ts', () => ({ createMediumArtwork: vi.fn() }))
+vi.mock('../scale-image.ts', () => ({
+	createMediumArtwork: vi.fn(),
+	createLargeArtwork: vi.fn(),
+}))
 
 const full = new Blob(['full'])
 const medium = new Blob(['medium'])
@@ -58,5 +61,46 @@ describe('getMediumArtwork', () => {
 		await new Promise((resolve) => setTimeout(resolve, 20))
 
 		expect(await db.count('scaledImages')).toBe(0)
+	})
+})
+
+describe('getLargeArtwork', () => {
+	const large = new Blob(['large'])
+
+	it('scales the cover for the player without storing it', async () => {
+		vi.mocked(createLargeArtwork).mockResolvedValue(large)
+		const db = await getDatabase()
+
+		expect(await getLargeArtwork(await saveImage('large'))).toBe(large)
+		expect(await db.count('scaledImages')).toBe(0)
+	})
+
+	it('uses the original when it is small enough', async () => {
+		vi.mocked(createLargeArtwork).mockResolvedValue(undefined)
+
+		expect(await getLargeArtwork(await saveImage('small'))).toBe(full)
+	})
+
+	it('decodes one cover at a time, also after one failed', async () => {
+		let running = 0
+		let most = 0
+		vi.mocked(createLargeArtwork).mockImplementation(async () => {
+			running += 1
+			most = Math.max(most, running)
+			await new Promise((resolve) => setTimeout(resolve, 5))
+			running -= 1
+
+			return large
+		})
+		vi.mocked(createLargeArtwork).mockRejectedValueOnce(new Error('broken'))
+		const record = await saveImage('queued')
+		vi.spyOn(console, 'warn').mockImplementationOnce(() => {})
+
+		expect(await Promise.all([1, 2, 3].map(() => getLargeArtwork(record)))).toEqual([
+			full,
+			large,
+			large,
+		])
+		expect(most).toBe(1)
 	})
 })

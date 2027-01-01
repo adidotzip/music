@@ -31,6 +31,7 @@ export interface NativeTrackTags {
 	discNo?: number | null
 	discOf?: number | null
 	language?: string | null
+	isrc?: string | null
 	duration: number
 	codec: string
 	pictureType?: string | null

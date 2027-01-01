@@ -25,6 +25,7 @@
 	import { setPlayerStoreContext } from '#lib/stores/player/use-store.ts'
 	import AudioDropZone from './layout/AudioDropZone.svelte'
 	import { setupAppInstallPromptListeners } from './layout/app-install-prompt.ts'
+	import { scheduleLyricsCleanup } from './layout/schedule-lyrics-cleanup.ts'
 	import {
 		type DirectoriesPermissionPromptSnackbarArg,
 		setupDirectoriesPermissionPrompt,
@@ -52,6 +53,7 @@
 	suppressBrowserMenu()
 	setupGlobalMenu()
 	setupAppInstallPromptListeners()
+	scheduleLyricsCleanup()
 
 	const { children } = $props()
 
