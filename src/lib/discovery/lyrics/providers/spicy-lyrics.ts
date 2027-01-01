@@ -5,13 +5,7 @@ import {
 } from '#lib/platform/spicy-lyrics-key.ts'
 import { readUploadAttribution } from '../attribution.ts'
 import { findBestMatch, getQueryArtists } from '../match.ts'
-import {
-	asArray,
-	asNumber,
-	asObject,
-	asString,
-	type JsonObject,
-} from '../read-json.ts'
+import { asArray, asNumber, asObject, asString, type JsonObject } from '../read-json.ts'
 import { LyricsRequestError, requestJson } from '../request.ts'
 import type {
 	LyricsLine,
@@ -30,11 +24,14 @@ import {
 /** The native side adds the key of the listener to requests to this host. */
 const API_URL = 'https://api.spicylyrics.org/v1'
 const MAX_RESULTS = '5'
+const TRUSTED_TIERS = new Set(['exact', 'likely'])
+/** Contributors can withdraw their lyrics, so its terms do not allow to keep them any longer. */
+const MAX_STORAGE_DAYS = 30
 const COMMUNITY_SOURCE = 'spicy_lyrics'
 /** Lyrics that did not come from the community, but were loaded through Spicy Lyrics. */
 const CATALOG_NAMES: Record<string, string> = {
 	apple_music: 'Spicy Lyrics (Apple Music)',
-	spotify: 'Spicy Lyrics (Spotify)',
+	unknown: 'Spicy Lyrics (unknown source)',
 }
 
 const toMs = (seconds: unknown, fallback = 0): number => {
@@ -122,7 +119,7 @@ const normalizeBody = (body: JsonObject, durationSeconds: number) => {
 		: undefined
 }
 
-export const parseSpicyLyrics = (
+const parseSpicyLyrics = (
 	response: unknown,
 	durationSeconds: number,
 ): Omit<ProviderLyrics, 'metadata'> | undefined => {
@@ -136,6 +133,7 @@ export const parseSpicyLyrics = (
 
 	return {
 		...lyrics,
+		maxStorageDays: MAX_STORAGE_DAYS,
 		source: { name: CATALOG_NAMES[source ?? ''] ?? 'Spicy Lyrics' },
 		attribution:
 			source === COMMUNITY_SOURCE ? readUploadAttribution(body.UploadAttribution) : undefined,
@@ -168,7 +166,10 @@ const findTrack = async (query: LyricsQuery, signal: AbortSignal) => {
 		},
 		signal,
 	)
-	const tracks = asArray(readBody(response).results).map(readTrack)
+	// The other tiers are covers, other versions, and songs that only look similar.
+	const tracks = asArray(readBody(response).results)
+		.filter((track) => TRUSTED_TIERS.has(asString(asObject(track).tier) ?? ''))
+		.map(readTrack)
 
 	return findBestMatch(query, tracks, (track) => track)?.candidate
 }

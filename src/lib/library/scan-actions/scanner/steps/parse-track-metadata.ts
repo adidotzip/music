@@ -18,6 +18,7 @@ interface TrackTags {
 	discNo?: number | null
 	discOf?: number | null
 	language?: string | null
+	isrc?: string | null
 	duration?: number
 	codec?: string
 }
@@ -40,6 +41,7 @@ const createTrackData = (tags: TrackTags, fileName: string): ParsedTrackData => 
 		year: tags.year ?? UNKNOWN_ITEM,
 		duration: tags.duration ?? 0,
 		language: tags.language?.trim(),
+		...(tags.isrc?.trim() ? { isrc: tags.isrc.trim() } : {}),
 		metadataVersion: CURRENT_METADATA_VERSION,
 		format: {
 			codec: tags.codec ?? '',
@@ -110,6 +112,7 @@ export const parseTrackMetadata = async (file: File | NativeFile): Promise<Parse
 			discNo: common.disk.no,
 			discOf: common.disk.of,
 			language: common.language,
+			isrc: common.isrc?.[0],
 			duration: tags.format.duration,
 			codec: tags.format.codec,
 		},

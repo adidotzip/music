@@ -79,6 +79,8 @@ export interface ProviderLyrics {
 	attribution?: LyricsAttribution
 	/** Missing when the service does not tell which song it found. */
 	metadata?: LyricsSongMetadata
+	/** How long the service allows to keep them, unlimited if missing. */
+	maxStorageDays?: number
 	/** The song was looked up by an id that belongs to exactly this recording. */
 	isMatchedById?: boolean
 }

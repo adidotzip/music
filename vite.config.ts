@@ -29,6 +29,18 @@ const ANIMATED_COVER_HOSTS = [
 	'https://*.apple.com',
 ] as const
 
+/** Lyrics services that web pages may ask. The installed apps ask them natively. */
+const LYRICS_HOSTS = [
+	'https://lyrics.adi.rest',
+	'https://unison.betterlyrics.org',
+	'https://lrc.red',
+	'https://lrclib.net',
+	'https://api.lrcmux.dev',
+] as const
+
+/** Profile pictures of the people who made the lyrics. */
+const LYRICS_AVATAR_HOSTS = ['https://cdn.discordapp.com'] as const
+
 /** Without these Tauri falls back to a slower channel that cannot carry binary data on macOS. */
 const DESKTOP_IPC_SOURCES = ['ipc:', 'http://ipc.localhost'] as const
 
@@ -135,6 +147,7 @@ export default defineConfig(async ({ command, isPreview }): Promise<UserConfig> 
 							'self',
 							'blob:',
 							...COVER_HOSTS,
+							...LYRICS_AVATAR_HOSTS,
 							// Covers of tracks saved by earlier versions.
 							'https://*.audius.co',
 						],
@@ -145,7 +158,7 @@ export default defineConfig(async ({ command, isPreview }): Promise<UserConfig> 
 							// Embedded covers are read back to hand them to the system's media controls.
 							'blob:',
 							...DESKTOP_IPC_SOURCES,
-							'https://lyrics.adi.rest',
+							...LYRICS_HOSTS,
 							'https://translate.googleapis.com',
 							...COVER_HOSTS,
 							...ANIMATED_COVER_HOSTS,

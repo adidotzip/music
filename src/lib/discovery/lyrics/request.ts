@@ -70,11 +70,7 @@ const requestOnce = async (url: URL, signal: AbortSignal): Promise<unknown> => {
 	}
 
 	if (response.status < 200 || response.status >= 300) {
-		throw new LyricsRequestError(
-			getErrorKind(response.status),
-			url.host,
-			response.retryAfter,
-		)
+		throw new LyricsRequestError(getErrorKind(response.status), url.host, response.retryAfter)
 	}
 
 	try {

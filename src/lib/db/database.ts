@@ -137,8 +137,10 @@ export interface AppDB extends DBSchema {
 			providers: string[]
 			fetchedAt: number
 			usedAt: number
+			/** Missing when the lyrics may be kept for any time. */
+			discardAt?: number
 		}
-		indexes: { usedAt: number }
+		indexes: { usedAt: number; discardAt: number }
 		meta: { operations: never }
 	}
 	songSignals: {
@@ -325,6 +327,7 @@ const openAppDatabase = () =>
 			if (!objectStoreNames.contains('lyrics')) {
 				const store = db.createObjectStore('lyrics', { keyPath: 'key' })
 				store.createIndex('usedAt', 'usedAt')
+				store.createIndex('discardAt', 'discardAt')
 			}
 
 			if (!objectStoreNames.contains('songSignals')) {

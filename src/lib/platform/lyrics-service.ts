@@ -38,7 +38,11 @@ const requestNative = async (url: string, signal: AbortSignal): Promise<LyricsHt
 }
 
 const requestInBrowser = async (url: string, signal: AbortSignal): Promise<LyricsHttpResponse> => {
-	const response = await fetch(url, { signal, credentials: 'omit', referrerPolicy: 'no-referrer' })
+	const response = await fetch(url, {
+		signal,
+		credentials: 'omit',
+		referrerPolicy: 'no-referrer',
+	})
 	const retryAfter = Number(response.headers.get('retry-after') ?? Number.NaN)
 
 	return {

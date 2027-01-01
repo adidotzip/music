@@ -12,7 +12,9 @@ import app.tauri.annotation.Command
 import app.tauri.annotation.InvokeArg
 import app.tauri.annotation.TauriPlugin
 import app.tauri.plugin.Invoke
+import app.tauri.plugin.JSObject
 import app.tauri.plugin.Plugin
+import java.util.concurrent.Executors
 
 @InvokeArg
 class PlaybackOptionsArgs {
@@ -44,6 +46,8 @@ class AdiAndroidPlugin(private val activity: Activity) : Plugin(activity) {
     private val library = LibraryAccess(activity.applicationContext)
     private val downloads = SongDownloads(activity.applicationContext)
     private val system = SystemInterface()
+    private val secrets by lazy { SecretStore(activity.applicationContext) }
+    private val secretsWorker = Executors.newSingleThreadExecutor()
 
     override fun load(webView: WebView) = system.attach(webView)
 
@@ -137,6 +141,31 @@ class AdiAndroidPlugin(private val activity: Activity) : Plugin(activity) {
     /** Not listed as a command, only the Rust side calls it. */
     @Command
     fun readBasicTags(invoke: Invoke) = library.readBasicTags(invoke)
+
+    /** Not listed as a command either, the page must not read secrets. */
+    @Command
+    fun readSecret(invoke: Invoke) {
+        val args = invoke.parseArgs(SecretArgs::class.java)
+        useSecrets(invoke) { JSObject().apply { put("value", read(args.name)) } }
+    }
+
+    @Command
+    fun writeSecret(invoke: Invoke) {
+        val args = invoke.parseArgs(SecretArgs::class.java)
+        useSecrets(invoke) {
+            args.value?.let { write(args.name, it) } ?: delete(args.name)
+            JSObject()
+        }
+    }
+
+    /** The Keystore is too slow for the main thread. */
+    private fun useSecrets(invoke: Invoke, action: SecretStore.() -> JSObject) = secretsWorker.execute {
+        try {
+            invoke.resolve(secrets.action())
+        } catch (error: Exception) {
+            invoke.reject("The Android Keystore is not available: ${error.javaClass.simpleName}")
+        }
+    }
 
     @Command
     fun watchInsets(invoke: Invoke) = system.watchInsets(invoke)

@@ -1,7 +1,13 @@
-import { getQueryArtists } from '../match.ts'
+import { findBestMatch, getQueryArtists } from '../match.ts'
 import { asArray, asNumber, asObject, asString } from '../read-json.ts'
 import { requestJson } from '../request.ts'
-import type { LyricsLine, LyricsQuery, LyricsWord, ProviderLyrics } from '../types.ts'
+import type {
+	LyricsLine,
+	LyricsQuery,
+	LyricsSongMetadata,
+	LyricsWord,
+	ProviderLyrics,
+} from '../types.ts'
 import {
 	type LyricsProvider,
 	normalizeLines,
@@ -61,10 +67,10 @@ const readLines = (value: unknown): LyricsLine[] => {
 	})
 }
 
-export const parseLrcRed = (
+const parseLrcRed = (
 	response: unknown,
 	query: LyricsQuery,
-	isMatchedById: boolean,
+	match: Pick<ProviderLyrics, 'metadata' | 'isMatchedById'>,
 ): ProviderLyrics | undefined => {
 	const song = asObject(response)
 	// The original also has background vocals and translations, which the JSON leaves out.
@@ -75,24 +81,32 @@ export const parseLrcRed = (
 		return undefined
 	}
 
-	const artist = asString(song.artist)
-
 	return {
 		...lyrics,
 		// A model placed these times, nobody checked them.
 		timing: song.byModel === true ? 'estimated' : lyrics.timing,
 		source: { name: 'LRC.red' },
-		metadata: {
-			title: asString(song.title),
-			artists: artist ? [artist] : undefined,
-			album: asString(song.album),
-			durationSeconds: asNumber(song.duration),
-		},
-		isMatchedById,
+		...match,
 	}
 }
 
-const findIsrc = async (query: LyricsQuery, signal: AbortSignal): Promise<string | undefined> => {
+const readHit = (hit: unknown): LyricsSongMetadata => {
+	const { title, artist, album, duration, isrc } = asObject(hit)
+	const artistName = asString(artist)
+
+	return {
+		title: asString(title),
+		artists: artistName ? [artistName] : undefined,
+		album: asString(album),
+		durationSeconds: asNumber(duration),
+		isrc: asString(isrc),
+	}
+}
+
+const findSong = async (
+	query: LyricsQuery,
+	signal: AbortSignal,
+): Promise<LyricsSongMetadata | undefined> => {
 	const response = await requestJson(
 		`${SITE_URL}/match.json`,
 		{
@@ -103,8 +117,10 @@ const findIsrc = async (query: LyricsQuery, signal: AbortSignal): Promise<string
 		},
 		signal,
 	)
+	const hits = asArray(asObject(response).hits).map(readHit)
 
-	return asString(asObject(asArray(asObject(response).hits)[0]).isrc)
+	// Remixes and covers are listed as well.
+	return findBestMatch(query, hits, (hit) => hit)?.candidate
 }
 
 export const lrcRed: LyricsProvider = {
@@ -113,13 +129,16 @@ export const lrcRed: LyricsProvider = {
 	find: async (query, signal) => {
 		const load = (isrc: string) =>
 			requestJson(`${SITE_URL}/s/${encodeURIComponent(isrc)}.song.json`, {}, signal)
-		const byId = query.isrc && parseLrcRed(await load(query.isrc), query, true)
+		const byId =
+			query.isrc && parseLrcRed(await load(query.isrc), query, { isMatchedById: true })
 		if (byId) {
 			return byId
 		}
 
-		const isrc = await findIsrc(query, signal)
+		const song = await findSong(query, signal)
 
-		return isrc ? parseLrcRed(await load(isrc), query, false) : undefined
+		return song?.isrc
+			? parseLrcRed(await load(song.isrc), query, { metadata: song })
+			: undefined
 	},
 }

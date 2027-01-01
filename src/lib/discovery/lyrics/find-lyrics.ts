@@ -7,6 +7,8 @@ import { describeTtml } from './ttml.ts'
 import type { Lyrics, LyricsQuery, ProviderLyrics } from './types.ts'
 
 const MAX_IN_MEMORY = 10
+/** Opening the lyrics of a song again should not ask every provider again right away. */
+const NOT_FOUND_MAX_AGE_MS = 5 * 60_000
 /** From here on the other providers are asked as well, without waiting for the preferred ones. */
 const FALLBACK_DELAY_MS = 1500
 /** How long a more trusted provider may still answer after another one had perfect lyrics. */
@@ -27,12 +29,15 @@ export class LyricsUnavailableError extends Error {
  * Synchronization only helps if the lyrics belong to this recording, so lines of an exact match
  * are better than words of a doubtful one.
  */
-const getRank = ({ sync, confidence }: Lyrics): number => {
+const getRank = ({ sync, timing, confidence }: Lyrics): number => {
 	if (sync === 'plain') {
 		return 0
 	}
 
-	return (confidence >= EXACT_CONFIDENCE ? 2 : 0) + (sync === 'word' ? 2 : 1)
+	return (
+		(confidence >= EXACT_CONFIDENCE ? 2 : 0) +
+		(sync === 'word' && timing === 'provider' ? 2 : 1)
+	)
 }
 
 const getOrder = (lyrics: Lyrics): number =>
@@ -47,9 +52,7 @@ const isBetter = (a: Lyrics, b: Lyrics): boolean => {
 
 	const confidence = a.confidence - b.confidence
 
-	return Math.abs(confidence) >= DECISIVE_CONFIDENCE
-		? confidence > 0
-		: getOrder(a) < getOrder(b)
+	return Math.abs(confidence) >= DECISIVE_CONFIDENCE ? confidence > 0 : getOrder(a) < getOrder(b)
 }
 
 const verify = (
@@ -118,9 +121,14 @@ const askProviders = (
 			}
 		}
 
-		/** Whether a provider that is usually better may still have lyrics just as good. */
-		const isWorthWaiting = (lyrics: Lyrics): boolean =>
-			[...pending].some((provider) => LYRICS_PROVIDERS.indexOf(provider) < getOrder(lyrics))
+		/** Whether lyrics that are still loading could be the better choice. */
+		const isWorthWaiting = (lyrics: Lyrics): boolean => {
+			const isBeatable = lyrics.confidence <= 1 - DECISIVE_CONFIDENCE
+
+			return [...pending].some(
+				(provider) => isBeatable || LYRICS_PROVIDERS.indexOf(provider) < getOrder(lyrics),
+			)
+		}
 
 		const evaluate = (): void => {
 			if (best && getRank(best) === PERFECT_RANK) {
@@ -289,6 +297,8 @@ interface Lookup {
 	controller: AbortController
 	listeners: number
 	isSettled: boolean
+	/** Only set when nothing was found, which may be different later. */
+	expiresAt?: number
 }
 
 const lookups = new Map<string, Lookup>()
@@ -316,9 +326,8 @@ const createLookup = (query: LyricsQuery, key: string): Lookup => {
 	lookup.lyrics.then(
 		(lyrics) => {
 			lookup.isSettled = true
-			// They may be found later.
 			if (!lyrics) {
-				forget()
+				lookup.expiresAt = Date.now() + NOT_FOUND_MAX_AGE_MS
 			}
 		},
 		() => {
@@ -340,7 +349,9 @@ export const findLyrics = async (
 ): Promise<Lyrics | undefined> => {
 	signal?.throwIfAborted()
 	const key = getLyricsKey(query)
-	const lookup = lookups.get(key) ?? createLookup(query, key)
+	const previous = lookups.get(key)
+	const isOutdated = Date.now() > (previous?.expiresAt ?? Number.POSITIVE_INFINITY)
+	const lookup = previous && !isOutdated ? previous : createLookup(query, key)
 	// Inserted again, so that the first entry is the one that was not used for the longest time.
 	lookups.delete(key)
 	lookups.set(key, lookup)

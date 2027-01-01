@@ -24,10 +24,7 @@ const readSubmitter = (value: unknown): LyricsContributor | undefined => {
 		: undefined
 }
 
-export const parseUnison = (
-	response: unknown,
-	query: LyricsQuery,
-): ProviderLyrics | undefined => {
+const parseUnison = (response: unknown, query: LyricsQuery): ProviderLyrics | undefined => {
 	const data = asObject(asObject(response).data)
 	const content = asString(data.lyrics)
 	const format = { ttml: 'ttml', lrc: 'lrc', plain: 'plain' }[asString(data.format) ?? '']

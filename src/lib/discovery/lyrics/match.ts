@@ -6,7 +6,7 @@ export const MIN_CONFIDENCE = 0.7
 /** From here on it is taken for exactly this recording. */
 export const EXACT_CONFIDENCE = 0.85
 /** The service did not say what it found, but searched by title, artist and length itself. */
-export const UNVERIFIED_CONFIDENCE = EXACT_CONFIDENCE
+const UNVERIFIED_CONFIDENCE = EXACT_CONFIDENCE
 
 const TITLE_WEIGHT = 0.45
 const ARTIST_WEIGHT = 0.35
@@ -25,6 +25,8 @@ const DASH_SUFFIX = /\s[-–—]\s(.+)$/
 const FEATURED = /\b(?:feat|ft|featuring|with)\b\.?\s*(.*)$/i
 const COLLABORATION = /\s+(?:&|x|×|and|vs\.?)\s+|\s*[,;/]\s*|\s+(?:feat|ft|featuring)\.?\s+/i
 const LEADING_ARTICLE = /^the /
+const CLEAN = /\b(?:clean|censored)\b/i
+const EXPLICIT = /\b(?:explicit|uncensored|dirty)\b/i
 const ISRC_SEPARATORS = /[\s-]/g
 
 /** Versions of a song that are timed or sung differently. Remasters are not among them. */
@@ -62,11 +64,11 @@ const getVersions = (title: string): string => {
 /** Whether the title names the censored or the explicit version. */
 const getRating = (title: string): boolean | undefined => {
 	const qualifiers = getQualifiers(title).join(' ')
-	if (/\b(?:clean|censored)\b/i.test(qualifiers)) {
+	if (CLEAN.test(qualifiers)) {
 		return false
 	}
 
-	return /\b(?:explicit|uncensored|dirty)\b/i.test(qualifiers) ? true : undefined
+	return EXPLICIT.test(qualifiers) ? true : undefined
 }
 
 const normalizeTitle = (title: string): string =>
@@ -126,7 +128,11 @@ const getArtistNames = (artists: readonly string[], title: string): string[] => 
 		return names ? names.split(COLLABORATION) : []
 	})
 	// A credit can be one name with `&` in it or several, both are compared.
-	const names = [...artists, ...artists.flatMap((artist) => artist.split(COLLABORATION)), ...featured]
+	const names = [
+		...artists,
+		...artists.flatMap((artist) => artist.split(COLLABORATION)),
+		...featured,
+	]
 
 	return [...new Set(names.map(normalizeArtist).filter(Boolean))]
 }
@@ -161,7 +167,7 @@ const scoreDuration = (wanted: number, found: number): number => {
 	)
 }
 
-export const normalizeIsrc = (isrc: string): string =>
+const normalizeIsrc = (isrc: string): string =>
 	isrc.replace(ISRC_SEPARATORS, '').toUpperCase()
 
 export const getQueryArtists = ({ artist, artists }: LyricsQuery): readonly string[] => {

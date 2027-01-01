@@ -3,6 +3,9 @@ mod framing;
 mod http;
 mod innertube;
 mod itunes;
+mod lyrics_service;
+mod secret_store;
+mod spicy_lyrics_key;
 /// Android has no other way to read tags without loading whole files into the web view.
 #[cfg(any(target_os = "android", test))]
 mod track_tags;

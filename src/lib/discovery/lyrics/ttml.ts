@@ -2,6 +2,8 @@ import type { LyricsLine, LyricsSync, LyricsWord } from './types.ts'
 
 const MIN_PLAIN_LINE_DURATION_MS = 2500
 const LINE_BREAK = /\r?\n|\r/
+/** Left in the plain version of synchronized lyrics by some services. */
+const TIME_TAG = /^\s*(?:\[\d{1,3}:\d{1,2}(?:[.:]\d{1,3})?\]\s*)+/
 const XML_SPECIAL_CHARACTERS = /[&<>"']/g
 /** Not allowed in XML at all, a single one makes the whole document unreadable. */
 // biome-ignore lint/suspicious/noControlCharactersInRegex: These are the characters to remove.
@@ -94,7 +96,7 @@ export const getLinesSync = (lines: readonly LyricsLine[]): LyricsSync =>
 export const plainLyricsToTtml = (plain: string, durationMs: number): string | undefined => {
 	const lines = plain
 		.split(LINE_BREAK)
-		.map((line) => line.trim())
+		.map((line) => line.replace(TIME_TAG, '').trim())
 		.filter(Boolean)
 	const interval = Math.max(MIN_PLAIN_LINE_DURATION_MS, durationMs / Math.max(lines.length, 1))
 
@@ -163,8 +165,6 @@ export const describeTtml = (ttml: string): TtmlDescription | undefined => {
 
 /** Text of all lines, for lyrics that have to be timed again. */
 export const getTtmlText = (ttml: string): string =>
-	[
-		...new DOMParser().parseFromString(ttml, 'text/xml').getElementsByTagName('p'),
-	]
+	[...new DOMParser().parseFromString(ttml, 'text/xml').getElementsByTagName('p')]
 		.map((line) => line.textContent?.trim() ?? '')
 		.join('\n')

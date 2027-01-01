@@ -4,7 +4,7 @@ use tauri::Manager;
 
 #[cfg(target_os = "linux")]
 use crate::folder_import;
-use crate::{discord, discovery, native_media, online_audio, updater, youtube_embed};
+use crate::{discord, discovery, lyrics_service, native_media, online_audio, spicy_lyrics_key, updater, youtube_embed};
 
 /// Only the loopback address is used, so this also works where IPv6 is disabled.
 fn pick_loopback_port() -> std::io::Result<u16> {
@@ -38,6 +38,8 @@ pub fn run() {
     let youtube_port = pick_loopback_port().expect("Could not reserve a local port for YouTube playback");
 
     tauri::Builder::default()
+        .manage(lyrics_service::LyricsRequests::default())
+        .manage(spicy_lyrics_key::KeyVault::default())
         .plugin(tauri_plugin_localhost::Builder::new(youtube_port).host("127.0.0.1").build())
         .manage(youtube_embed::YoutubeEmbedPort(youtube_port))
         .manage(discord::DiscordPresence::new())
@@ -67,6 +69,11 @@ pub fn run() {
             discovery::innertube_playlist_page,
             discovery::innertube_lyrics,
             discovery::innertube_resolve_metadata,
+            lyrics_service::lyrics_request,
+            lyrics_service::lyrics_cancel,
+            spicy_lyrics_key::spicy_lyrics_key_status,
+            spicy_lyrics_key::spicy_lyrics_key_save,
+            spicy_lyrics_key::spicy_lyrics_key_remove,
             online_audio::ytdlp_status,
             online_audio::ytdlp_download,
             online_audio::download_track_bytes,

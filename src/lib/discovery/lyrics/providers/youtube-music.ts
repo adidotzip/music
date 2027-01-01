@@ -3,7 +3,7 @@ import { getInnerTubeLyrics, type InnerTubeTranscript } from '../../innertube.ts
 import type { ProviderLyrics } from '../types.ts'
 import { type LyricsProvider, normalizeLines } from './provider.ts'
 
-export const parseTranscript = (
+const parseTranscript = (
 	transcript: InnerTubeTranscript,
 	durationSeconds: number,
 ): ProviderLyrics | undefined => {

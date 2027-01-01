@@ -1,15 +1,21 @@
 <script lang="ts">
-	import { findLyrics, type Lyrics } from '#lib/discovery/lyrics.ts'
+	import { getLyricsKey } from '#lib/discovery/lyrics/cache.ts'
+	import { findLyrics } from '#lib/discovery/lyrics/find-lyrics.ts'
+	import type { Lyrics, LyricsQuery } from '#lib/discovery/lyrics/types.ts'
+	import { UNKNOWN_ARTIST } from '#lib/discovery/song.ts'
 	import { TranslationNotNeededError, translateLyrics } from '#lib/discovery/translate-lyrics.ts'
+	import { knownOrUndefined } from '#lib/library/format.ts'
 	import { watchCustomCss } from '#lib/platform/custom-css.ts'
 	import { getYouTubeVideoId } from '#lib/stores/player/external-tracks.ts'
 	import { getLocale } from '#i18n/runtime'
 	import Loading from '../Loading.svelte'
+	import LyricsCredits from './LyricsCredits.svelte'
 
 	type LyricsElement = HTMLElement & {
 		currentTime: number
 		duration: number
 		paused: boolean
+		playbackRate: number
 		translator: typeof translateLyrics
 	}
 
@@ -47,51 +53,67 @@
 	let element = $state<LyricsElement | null>(null)
 	let lyrics = $state.raw<Lyrics | undefined>()
 	let isLoading = $state(false)
+	let hasFailed = $state(false)
 
-	const loadLyrics = async (activeTrack: NonNullable<typeof track>, isStale: () => boolean) => {
+	const query = $derived(
+		track && {
+			title: player.nowPlaying?.title ?? track.name,
+			artist: player.nowPlaying?.artist ?? '',
+			artists: track.artists.filter(
+				(artist) => artist !== UNKNOWN_ARTIST && knownOrUndefined(artist) !== undefined,
+			),
+			album: player.nowPlaying?.album,
+			durationSeconds: track.duration,
+			youtubeVideoId: getYouTubeVideoId(track),
+			isrc: track.isrc,
+		},
+	)
+
+	const loadLyrics = async (activeQuery: LyricsQuery, signal: AbortSignal) => {
 		isLoading = true
+		hasFailed = false
 		lyrics = undefined
 		try {
 			// The renderer registers the custom element and is only needed here.
 			const [found] = await Promise.all([
-				findLyrics({
-					title: player.nowPlaying?.title ?? activeTrack.name,
-					artist: player.nowPlaying?.artist ?? '',
-					album: activeTrack.album,
-					durationSeconds: activeTrack.duration,
-					youtubeVideoId: getYouTubeVideoId(activeTrack),
-				}),
+				findLyrics(activeQuery, signal),
 				import('@uimaxbai/am-lyrics/am-lyrics.js'),
 			])
-			if (!isStale()) {
+			if (!signal.aborted) {
 				lyrics = found
 			}
 		} catch (error) {
-			console.error('Failed to load lyrics', error)
-		} finally {
-			if (!isStale()) {
-				isLoading = false
+			if (!signal.aborted) {
+				console.error('Failed to load lyrics', error)
+				hasFailed = true
 			}
+		}
+		if (!signal.aborted) {
+			isLoading = false
 		}
 	}
 
-	// Only a different track needs new lyrics, not every update of its library record.
+	// Only a different song needs new lyrics, not every update of its library record. Streamed
+	// songs can start without their artist and length, so they are looked up again with these.
 	const trackId = $derived(track?.id)
+	const queryKey = $derived(query && getLyricsKey(query))
+	let loadedTrackId: number | undefined
 
 	$effect(() => {
-		if (trackId === undefined) {
+		if (trackId === undefined || queryKey === undefined) {
 			return
 		}
 
-		let isStale = false
+		const controller = new AbortController()
 		untrack(() => {
-			if (track) {
-				void loadLyrics(track, () => isStale)
+			if (query && !(loadedTrackId === trackId && lyrics)) {
+				loadedTrackId = trackId
+				void loadLyrics(query, controller.signal)
 			}
 		})
 
 		return () => {
-			isStale = true
+			controller.abort()
 		}
 	})
 
@@ -120,8 +142,15 @@
 		}
 
 		element.duration = player.duration * 1000
-		element.currentTime = player.currentTime * 1000
 		element.paused = !player.playing
+		// The renderer moves on by itself in between, at the speed of the song.
+		element.playbackRate = player.playbackRate
+	})
+
+	$effect(() => {
+		if (element) {
+			element.currentTime = player.currentTime * 1000
+		}
 	})
 
 	$effect(() => {
@@ -169,6 +198,7 @@
 				class="block size-full overflow-hidden"
 				no-blur={mainStore.isReducedEffects || undefined}
 				ttml={lyrics.ttml}
+				ttml-source={lyrics.source?.name}
 				song-title={player.nowPlaying?.title}
 				song-artist={player.nowPlaying?.artist}
 				song-album={track.album}
@@ -180,14 +210,10 @@
 				interpolate={!mainStore.isReducedMotion}
 			></am-lyrics>
 		</div>
-		{#if lyrics.source}
-			<p class="shrink-0 truncate pt-2 text-center text-label-md text-onSurface/70">
-				{m.playerLyricsSource({ source: lyrics.source })}
-			</p>
-		{/if}
+		<LyricsCredits source={lyrics.source} attribution={lyrics.attribution} />
 	{:else}
 		<div class="grid min-h-0 flex-1 place-items-center text-body-md text-onSecondaryContainer">
-			{m.playerLyricsNotFound()}
+			{hasFailed ? m.playerLyricsUnavailable() : m.playerLyricsNotFound()}
 		</div>
 	{/if}
 </section>

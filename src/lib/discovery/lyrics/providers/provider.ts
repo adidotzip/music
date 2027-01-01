@@ -1,11 +1,5 @@
 import { parseLrc } from '../lrc.ts'
-import {
-	describeTtml,
-	getLinesSync,
-	getTtmlText,
-	linesToTtml,
-	plainLyricsToTtml,
-} from '../ttml.ts'
+import { describeTtml, getLinesSync, getTtmlText, linesToTtml, plainLyricsToTtml } from '../ttml.ts'
 import type { LyricsLine, LyricsQuery, ProviderLyrics } from '../types.ts'
 
 export interface LyricsProvider {

@@ -1,4 +1,5 @@
 import { getDatabase } from '#lib/db/database.ts'
+import { keyRangeUpTo } from '#lib/db/key-range.ts'
 import { DAY_MS } from '../remote-cache.ts'
 import type { Lyrics, LyricsQuery, LyricsSync } from './types.ts'
 
@@ -39,7 +40,7 @@ export const getLyricsKey = (query: LyricsQuery): string =>
 export const readCachedLyrics = async (key: string): Promise<CachedLyrics | undefined> => {
 	const db = await getDatabase()
 	const entry = await db.get('lyrics', key)
-	if (!entry) {
+	if (!entry || (entry.discardAt ?? Number.POSITIVE_INFINITY) <= Date.now()) {
 		return undefined
 	}
 
@@ -64,7 +65,14 @@ export const writeCachedLyrics = async (
 	const db = await getDatabase()
 	const tx = db.transaction('lyrics', 'readwrite')
 	const now = Date.now()
-	await tx.store.put({ key, lyrics, providers: [...providers], fetchedAt: now, usedAt: now })
+	await tx.store.put({
+		key,
+		lyrics,
+		providers: [...providers],
+		fetchedAt: now,
+		usedAt: now,
+		...(lyrics.maxStorageDays ? { discardAt: now + lyrics.maxStorageDays * DAY_MS } : {}),
+	})
 	if ((await tx.store.count()) > MAX_ENTRIES) {
 		let cursor = await tx.store.index('usedAt').openCursor()
 		for (let i = 0; cursor && i < PRUNED_ENTRIES; i += 1) {
@@ -73,4 +81,12 @@ export const writeCachedLyrics = async (
 		}
 	}
 	await tx.done
+}
+
+/** Deletes lyrics that may not be kept any longer, also those of songs nobody opens again. */
+export const discardExpiredLyrics = async (): Promise<void> => {
+	const db = await getDatabase()
+	const tx = db.transaction('lyrics', 'readwrite')
+	const expired = await tx.store.index('discardAt').getAllKeys(keyRangeUpTo(Date.now()))
+	await Promise.all([...expired.map((key) => tx.store.delete(key)), tx.done])
 }

@@ -3,6 +3,8 @@ import { LyricsRequestError } from './request.ts'
 const MAX_FAILURES = 3
 const PAUSE_MS = 5 * 60_000
 const RATE_LIMIT_PAUSE_MS = 60_000
+/** A refused key does not get better by itself. Saving another one ends the pause. */
+const UNAUTHORIZED_PAUSE_MS = 60 * 60_000
 
 interface ProviderHealth {
 	failures: number
@@ -24,6 +26,9 @@ export const recordProviderFailure = (id: string, error: unknown): void => {
 	let pause = failures >= MAX_FAILURES ? PAUSE_MS : 0
 	if (error instanceof LyricsRequestError && error.kind === 'rate-limited') {
 		pause = Math.max(pause, (error.retryAfterSeconds ?? 0) * 1000 || RATE_LIMIT_PAUSE_MS)
+	}
+	if (error instanceof LyricsRequestError && error.kind === 'unauthorized') {
+		pause = UNAUTHORIZED_PAUSE_MS
 	}
 
 	health.set(id, { failures, pausedUntil: Date.now() + pause })

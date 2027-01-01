@@ -24,6 +24,7 @@ pub struct TrackTags {
     pub disc_no: Option<u32>,
     pub disc_of: Option<u32>,
     pub language: Option<String>,
+    pub isrc: Option<String>,
     pub duration: f64,
     pub codec: String,
     /// Type of the picture that follows the header, if there is one.
@@ -76,6 +77,7 @@ fn read_tag(tag: &Tag, tags: &mut TrackTags) {
     tags.disc_no = tag.disk();
     tags.disc_of = tag.disk_total();
     tags.language = strings(tag, ItemKey::Language).into_iter().next();
+    tags.isrc = strings(tag, ItemKey::Isrc).into_iter().next();
 }
 
 fn take_picture(file: &TaggedFile) -> Option<(String, Vec<u8>)> {
