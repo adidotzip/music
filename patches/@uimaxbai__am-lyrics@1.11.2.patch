@@ -22,7 +22,7 @@ index b0af9f5ffd7eac99170743651171204a312416ea..6566e41bfbeeb92c2d148a39a17da4b1
      layoutPreset: 'default' | 'ipad' | 'vision' | 'tv';
      /** Disable tap-to-seek interactions when true (iOS ignoreTaps). */
 diff --git a/dist/src/am-lyrics.js b/dist/src/am-lyrics.js
-index 810a15ef7bcb7e2d0c11fdfdb29c942326c9b48d..2d7d86b72e0596048fe6ecb75b01c5a6f35715c3 100644
+index 810a15ef7bcb7e2d0c11fdfdb29c942326c9b48d..ac6b87fc69e633b4ab18b10f00015a4112b75d37 100644
 --- a/dist/src/am-lyrics.js
 +++ b/dist/src/am-lyrics.js
 @@ -816,8 +816,14 @@ class GoogleService {
@@ -240,7 +240,7 @@ index 810a15ef7bcb7e2d0c11fdfdb29c942326c9b48d..2d7d86b72e0596048fe6ecb75b01c5a6
 +  /** Words are lit up as fast as they are sung, which depends on the speed of the song. */
 +  static anchorAnimation(animation, timelineTime, elapsed) {
 +    const rate = AmLyrics.animationRate;
-+    animation.playbackRate = rate;
++    if (rate !== 1) animation.playbackRate = rate;
 +    animation.startTime = timelineTime - elapsed / rate;
 +    AmLyrics.anchoredAnimations.add(animation);
 +  }

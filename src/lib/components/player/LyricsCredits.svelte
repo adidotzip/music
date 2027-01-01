@@ -66,7 +66,13 @@
 {/snippet}
 
 {#if source || credits.length > 0}
-	<p class="shrink-0 truncate pt-2 text-center text-label-md text-onSurface/70">
+	<!-- The services ask for complete credits, so long ones continue on another line. -->
+	<p
+		class={[
+			'shrink-0 pt-2 text-center text-label-md text-onSurface/70',
+			credits.length > 0 ? 'wrap-anywhere' : 'truncate',
+		]}
+	>
 		{#if source}
 			{#snippet sourceName()}
 				{m.playerLyricsSource({ source: source.name })}

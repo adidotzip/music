@@ -75,10 +75,43 @@ The app looks for a newer release when it starts and asks before installing it. 
 - `innertube/`: YouTube Music client (`client` for requests, `page` for what all pages have in common, `parse` for search results, `player` for audio, `playlist`, `artist` for artists and albums)
 - `music_folder.rs`: copies of downloads in `Music/Adi Music`
 - `folder_import.rs`: folder selection on Linux
+- `lyrics_service.rs`: requests to lyrics services
+- `spicy_lyrics_key.rs`, `secret_store.rs`: the API key for Spicy Lyrics, in the credential store of the system
 - `itunes.rs`: fills gaps in song metadata
 - `ytdlp/`: optional use of an installed yt-dlp
 - `audio_response.rs`, `framing.rs`: format in which audio is handed to the web view, decoded by `src/lib/discovery/audio-download.ts`
 - `youtube_embed.rs`, `native_media.rs`, `discord.rs`, `updater.rs`: playback page, system media controls, Rich Presence, updates
+
+## Lyrics
+
+`src/lib/discovery/lyrics` looks lyrics up, for all platforms. The installed apps send the requests from Rust, the website with `fetch`.
+
+1. `cache.ts` answers first. Lyrics by word count as fresh for 14 days, by line for 3, and text for one. Outdated ones are shown and renewed for the next time. Offline, all of them are shown.
+2. `find-lyrics.ts` asks Spicy Lyrics, Unison and Adi Lyrics at the same time. The others follow after 1.5 seconds, or earlier if these have no lyrics by word. What is still loading is cancelled once perfect lyrics are found.
+3. `match.ts` compares title, version, artists, length and ISRC. Below a confidence of 0.7, lyrics are refused.
+4. `health.ts` leaves a service alone for five minutes after three failures, for as long as it asks for, or for an hour when it refuses access.
+
+| Service | Lyrics | Access |
+|---|---|---|
+| Spicy Lyrics | By word, with credits | Key of the listener, apps only |
+| Unison | By word, with credits | Open. Free for people and open-source projects, [not for companies](https://github.com/better-lyrics/unison/blob/master/LICENSE-DATA.md) |
+| Adi Lyrics | Also searches NetEase Cloud Music, QQ Music, Musixmatch and others | Open |
+| LRC.red | By word | Open |
+| Better Lyrics | By word | Only songs it has stored, others need a key that is not given out. Apps only |
+| LRCLIB | By word or line | Open |
+| lrcmux | Deezer, KuGou and YouTube Music | Open |
+| YouTube Music | Transcript of the video | Apps only |
+
+NetEase Cloud Music, QQ Music, Musixmatch, Deezer, KuGou and Genius have no lyrics interface for other apps, so they are only used through the services above. To add a service, write an adapter in `providers/` and add it to `index.ts`, `HOSTS` in `lyrics_service.rs` and `LYRICS_HOSTS` in `vite.config.ts`.
+
+### Spicy Lyrics
+
+- Everyone needs a key of their own (`sl_sk_…`). Its [terms](https://developers.spicylyrics.org/terms) let an app that is given to others register a template, from which each listener gets a key. Without it, keys are only given to invited developers.
+- The key is checked with one request when it is saved. The result is stored with it, so nothing checks it again until the service refuses it. It is not sent anymore then.
+- It is kept in the Keychain on macOS, the Credential Manager on Windows, the Secret Service on Linux and encrypted with the Keystore on Android. Where there is none, it is forgotten when the app is closed, and the settings say so.
+- The terms require the credits next to the lyrics, allow to store them for 30 days at most (`maxStorageDays`), and forbid to export them.
+
+`cargo test --lib secret_store -- --ignored` tries the credential store of the computer.
 
 ## Playlists
 
