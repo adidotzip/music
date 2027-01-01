@@ -50,6 +50,12 @@
 
 	const player = usePlayer()
 	const mainStore = useMainStore()
+
+	/**
+	 * With every new line, all visible ones glide up one after another, each as a layer of its own
+	 * below the mask. Without a graphics card this is a third of what showing lyrics costs.
+	 */
+	const lineMotion = $derived(mainStore.isReducedEffects ? 'instant' : undefined)
 	const track = $derived(player.activeTrack)
 
 	let element = $state<LyricsElement | null>(null)
@@ -212,6 +218,7 @@
 				bind:this={element}
 				class="block size-full overflow-hidden"
 				no-blur={mainStore.isReducedEffects || undefined}
+				line-motion={lineMotion}
 				ttml={lyrics.ttml}
 				ttml-source={lyrics.source?.name}
 				song-title={player.nowPlaying?.title}

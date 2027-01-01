@@ -16,6 +16,7 @@
 - Adding many songs no longer keeps the app busy: lists are refreshed a few times during a scan instead of starting over for every song.
 - On Linux, local songs start playing at once and show their length. They used to stand still until they were paused and played again.
 - Playing music needs far less processor time where no graphics card helps, for example in virtual machines and on old computers. The moving bars next to the playing song no longer redraw the whole window with every frame, and such computers get a still player background right away.
+- With reduced visual effects, which slow computers use by themselves, lyrics move to the next line at once instead of gliding. Showing them takes about a third less processor time there.
 - The moving background of the player looks the same and takes about half the processor time. It is blurred in one step on the graphics card, and no longer makes the whole window fade every second and a half.
 - Pausing lets the audio device and the processor rest.
 - Grids and the player use smaller versions of covers, which take up a fraction of the memory. The player still shows the original on displays that can make use of it.
