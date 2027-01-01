@@ -167,7 +167,8 @@ const scoreDuration = (wanted: number, found: number): number => {
 	)
 }
 
-export const normalizeIsrc = (isrc: string): string => isrc.replace(ISRC_SEPARATORS, '').toUpperCase()
+export const normalizeIsrc = (isrc: string): string =>
+	isrc.replace(ISRC_SEPARATORS, '').toUpperCase()
 
 export const getQueryArtists = ({ artist, artists }: LyricsQuery): readonly string[] => {
 	if (artists?.length) {
