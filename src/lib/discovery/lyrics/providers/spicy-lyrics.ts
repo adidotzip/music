@@ -4,9 +4,10 @@ import {
 	invalidateSpicyLyricsKeyStatus,
 } from '#lib/platform/spicy-lyrics-key.ts'
 import { readUploadAttribution } from '../attribution.ts'
-import { findBestMatch, getQueryArtists } from '../match.ts'
+import { findBestMatch, getQueryArtists, normalizeIsrc } from '../match.ts'
 import { asArray, asNumber, asObject, asString, type JsonObject } from '../read-json.ts'
 import { LyricsRequestError, requestJson } from '../request.ts'
+import { getSdkLyrics, searchSdkTracks } from '../spicy-lyrics-sdk.ts'
 import type {
 	LyricsLine,
 	LyricsQuery,
@@ -23,7 +24,7 @@ import {
 
 /** The native side adds the key of the listener to requests to this host. */
 const API_URL = 'https://api.spicylyrics.org/v1'
-const MAX_RESULTS = '5'
+const MAX_RESULTS = 5
 const TRUSTED_TIERS = new Set(['exact', 'likely'])
 /** Contributors can withdraw their lyrics, so its terms do not allow to keep them any longer. */
 const MAX_STORAGE_DAYS = 30
@@ -154,18 +155,41 @@ const readTrack = (value: unknown): LyricsSongMetadata & { id: string | undefine
 	}
 }
 
-const findTrack = async (query: LyricsQuery, signal: AbortSignal) => {
-	const response = await requestJson(
-		`${API_URL}/tracks/search`,
+/**
+ * The installed apps ask natively with the key of the listener. The SDK is not for them: it only
+ * runs on web pages, and it is remote code that must not get near the native commands.
+ */
+const requestTracks = (query: LyricsQuery, signal: AbortSignal): Promise<unknown> => {
+	const { title, album } = query
+	const artist = getQueryArtists(query)[0]
+	const duration = toDurationParam(query.durationSeconds)
+	if (hasOnlineCatalog()) {
+		return requestJson(
+			`${API_URL}/tracks/search`,
+			{ title, artist, album, duration, limit: String(MAX_RESULTS) },
+			signal,
+		)
+	}
+
+	return searchSdkTracks(
 		{
-			title: query.title,
-			artist: getQueryArtists(query)[0],
-			album: query.album,
-			duration: toDurationParam(query.durationSeconds),
+			title,
+			...(artist ? { artist } : {}),
+			...(album ? { album } : {}),
+			...(duration ? { duration: Number(duration) } : {}),
 			limit: MAX_RESULTS,
 		},
 		signal,
 	)
+}
+
+const requestLyrics = (id: string, signal: AbortSignal): Promise<unknown> =>
+	hasOnlineCatalog()
+		? requestJson(`${API_URL}/lyrics/${encodeURIComponent(id)}`, {}, signal)
+		: getSdkLyrics(id, signal)
+
+const findTrack = async (query: LyricsQuery, signal: AbortSignal) => {
+	const response = await requestTracks(query, signal)
 	// The other tiers are covers, other versions, and songs that only look similar.
 	const tracks = asArray(readBody(response).results)
 		.filter((track) => TRUSTED_TIERS.has(asString(asObject(track).tier) ?? ''))
@@ -179,12 +203,9 @@ const find = async (
 	signal: AbortSignal,
 ): Promise<ProviderLyrics | undefined> => {
 	const loadLyrics = async (id: string) =>
-		parseSpicyLyrics(
-			await requestJson(`${API_URL}/lyrics/${encodeURIComponent(id)}`, {}, signal),
-			query.durationSeconds,
-		)
+		parseSpicyLyrics(await requestLyrics(id, signal), query.durationSeconds)
 	if (query.isrc) {
-		const lyrics = await loadLyrics(query.isrc)
+		const lyrics = await loadLyrics(normalizeIsrc(query.isrc))
 		if (lyrics) {
 			return { ...lyrics, isMatchedById: true }
 		}
@@ -199,14 +220,17 @@ const find = async (
 export const spicyLyrics: LyricsProvider = {
 	id: 'spicy-lyrics',
 	isPreferred: true,
-	// The key of the listener is a secret, which a website cannot keep.
 	isAvailable: async () =>
-		hasOnlineCatalog() && (await getSpicyLyricsKeyStatus()).state === 'valid',
+		!hasOnlineCatalog() || (await getSpicyLyricsKeyStatus()).state === 'valid',
 	find: async (query, signal) => {
 		try {
 			return await find(query, signal)
 		} catch (error) {
-			if (error instanceof LyricsRequestError && error.kind === 'unauthorized') {
+			if (
+				hasOnlineCatalog() &&
+				error instanceof LyricsRequestError &&
+				error.kind === 'unauthorized'
+			) {
 				// The native side remembers that the key was refused and does not send it again.
 				invalidateSpicyLyricsKeyStatus()
 			}

@@ -254,6 +254,9 @@ importers:
       '@kawarp/core':
         specifier: ^1.3.1
         version: 1.4.0
+      '@spicylyrics/client-sdk':
+        specifier: ^0.0.2
+        version: 0.0.2
       '@tanstack/virtual-core':
         specifier: ^3.17.11
         version: 3.17.11

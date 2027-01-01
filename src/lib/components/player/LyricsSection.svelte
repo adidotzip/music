@@ -1,11 +1,13 @@
 <script lang="ts">
 	import { getLyricsKey } from '#lib/discovery/lyrics/cache.ts'
 	import { findLyrics } from '#lib/discovery/lyrics/find-lyrics.ts'
+	import { setSpicyLyricsChallengeContainer } from '#lib/discovery/lyrics/spicy-lyrics-sdk.ts'
 	import type { Lyrics, LyricsQuery } from '#lib/discovery/lyrics/types.ts'
 	import { UNKNOWN_ARTIST } from '#lib/discovery/song.ts'
 	import { TranslationNotNeededError, translateLyrics } from '#lib/discovery/translate-lyrics.ts'
 	import { knownOrUndefined } from '#lib/library/format.ts'
 	import { watchCustomCss } from '#lib/platform/custom-css.ts'
+	import { hasOnlineCatalog } from '#lib/platform/desktop.ts'
 	import { getYouTubeVideoId } from '#lib/stores/player/external-tracks.ts'
 	import { getLocale } from '#i18n/runtime'
 	import Loading from '../Loading.svelte'
@@ -27,9 +29,14 @@
 	/**
 	 * Lines scroll in and out through a soft edge instead of being cut off by the container.
 	 * The mask sits on the scroller, so that the time shown while scrolling is not faded.
+	 *
+	 * The browser arranges its layers anew whenever a word starts or stops moving, and goes through
+	 * every line for it, unless it is hidden. The renderer marks lines as far while they are well out
+	 * of view. They have to keep their place, `content-visibility` would break jumps to them.
 	 */
 	const COMPONENT_CSS = `
 		.lyrics-footer .source-info, .version-info { display: none !important; }
+		.lyrics-line[data-lyric-viewport='far'] { visibility: hidden; }
 		.lyrics-container {
 			mask-image: linear-gradient(
 				to bottom,
@@ -48,6 +55,12 @@
 
 	const player = usePlayer()
 	const mainStore = useMainStore()
+
+	/**
+	 * With every new line, all visible ones glide up one after another, each as a layer of its own
+	 * below the mask. Without a graphics card this is a third of what showing lyrics costs.
+	 */
+	const lineMotion = $derived(mainStore.isReducedEffects ? 'instant' : undefined)
 	const track = $derived(player.activeTrack)
 
 	let element = $state<LyricsElement | null>(null)
@@ -68,6 +81,16 @@
 			isrc: track.isrc,
 		},
 	)
+
+	/** The installed apps do not use the SDK that shows this check. */
+	const showLyricsCheck = (container: HTMLElement) => {
+		if (hasOnlineCatalog()) {
+			return
+		}
+		setSpicyLyricsChallengeContainer(container)
+
+		return () => setSpicyLyricsChallengeContainer(null)
+	}
 
 	const loadLyrics = async (activeQuery: LyricsQuery, signal: AbortSignal) => {
 		isLoading = true
@@ -186,7 +209,10 @@
 	})
 </script>
 
-<section class="relative flex h-full min-h-0 w-full flex-col overflow-hidden">
+<section
+	{@attach showLyricsCheck}
+	class="relative flex h-full min-h-0 w-full flex-col overflow-hidden"
+>
 	{#if track && isLoading}
 		<div class="flex min-h-0 flex-1 items-center justify-center text-onSecondaryContainer">
 			<Loading size={32} />
@@ -197,6 +223,7 @@
 				bind:this={element}
 				class="block size-full overflow-hidden"
 				no-blur={mainStore.isReducedEffects || undefined}
+				line-motion={lineMotion}
 				ttml={lyrics.ttml}
 				ttml-source={lyrics.source?.name}
 				song-title={player.nowPlaying?.title}

@@ -38,6 +38,16 @@ const LYRICS_HOSTS = [
 	'https://api.lrcmux.dev',
 ] as const
 
+/**
+ * The Spicy Lyrics SDK runs on the website only. Scripts from elsewhere must not run in the
+ * installed apps, where the page can call native commands.
+ */
+const IS_SDK_ALLOWED = process.env.IS_INSTALLED_APP !== 'true'
+const SPICY_LYRICS_SCRIPT_HOSTS = IS_SDK_ALLOWED ? (['https://cdn.spicylyrics.org'] as const) : []
+const SPICY_LYRICS_FRAME_HOSTS = IS_SDK_ALLOWED
+	? (['https://fhost.sdkcompanion.spicylyrics.org'] as const)
+	: []
+
 /** Profile pictures of the people who made the lyrics. */
 const LYRICS_AVATAR_HOSTS = ['https://cdn.discordapp.com'] as const
 
@@ -139,8 +149,13 @@ export default defineConfig(async ({ command, isPreview }): Promise<UserConfig> 
 							'https://www.youtube-nocookie.com',
 							'https://www.youtube.com',
 							'http://localhost:*',
+							...SPICY_LYRICS_FRAME_HOSTS,
 						],
-						'script-src': ['self', ...i18n.importMapLoader.cspHashes],
+						'script-src': [
+							'self',
+							...i18n.importMapLoader.cspHashes,
+							...SPICY_LYRICS_SCRIPT_HOSTS,
+						],
 						'worker-src': ['self', 'blob:'],
 						'style-src': ['self', 'unsafe-inline'],
 						'img-src': [
@@ -159,6 +174,7 @@ export default defineConfig(async ({ command, isPreview }): Promise<UserConfig> 
 							'blob:',
 							...DESKTOP_IPC_SOURCES,
 							...LYRICS_HOSTS,
+							...SPICY_LYRICS_FRAME_HOSTS,
 							'https://translate.googleapis.com',
 							...COVER_HOSTS,
 							...ANIMATED_COVER_HOSTS,

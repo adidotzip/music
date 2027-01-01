@@ -4,8 +4,9 @@
 
 - The player takes far less memory on displays with a high density, such as those of Macs. Every large cover used to stay decoded in its original size, about 40 MB for each song that was played with the player open.
 - Animated artwork stands still while the music is paused or the window is hidden, and only loads for albums that are on screen. It used to keep the processor busy all the time.
-- Lyrics come from several services instead of one: Unison, Adi Lyrics, LRC.red, LRCLIB and lrcmux, in the installed apps also Spicy Lyrics, Better Lyrics and YouTube Music. Title, artist, length and version are compared, so lyrics of covers, remixes and other songs are no longer shown. Lyrics synchronized by word are preferred.
-- Spicy Lyrics can be used with your own API key, which is entered in Settings. It is checked once and kept in the credential store of the system, and never leaves the device except to Spicy Lyrics.
+- Lyrics come from several services instead of one: Unison, Adi Lyrics, LRC.red, LRCLIB, lrcmux and Spicy Lyrics, in the installed apps also Better Lyrics and YouTube Music. Title, artist, length and version are compared, so lyrics of covers, remixes and other songs are no longer shown. Lyrics synchronized by word are preferred.
+- The website also shows lyrics from Spicy Lyrics, made by its community or from Apple Music, without a key. Spicy Lyrics checks with Cloudflare Turnstile that visitors are not bots.
+- In the installed apps, Spicy Lyrics can be used with your own API key, which is entered in Settings. It is checked once and kept in the credential store of the system, and never leaves the device except to Spicy Lyrics.
 - The people who made and uploaded lyrics are credited below them, with their picture and a link to their profile.
 - Lyrics that were opened before are available offline.
 - Words light up in time with the song at any playback speed. They used to fall behind or jump when it was not normal.
@@ -15,6 +16,8 @@
 - Adding many songs no longer keeps the app busy: lists are refreshed a few times during a scan instead of starting over for every song.
 - On Linux, local songs start playing at once and show their length. They used to stand still until they were paused and played again.
 - Playing music needs far less processor time where no graphics card helps, for example in virtual machines and on old computers. The moving bars next to the playing song no longer redraw the whole window with every frame, and such computers get a still player background right away.
+- With reduced visual effects, which slow computers use by themselves, lyrics move to the next line at once instead of gliding. Showing them takes about a third less processor time there.
+- Lyrics take a little less processor time with all visual effects, because lines far out of view are hidden.
 - The moving background of the player looks the same and takes about half the processor time. It is blurred in one step on the graphics card, and no longer makes the whole window fade every second and a half.
 - Pausing lets the audio device and the processor rest.
 - Grids and the player use smaller versions of covers, which take up a fraction of the memory. The player still shows the original on displays that can make use of it.

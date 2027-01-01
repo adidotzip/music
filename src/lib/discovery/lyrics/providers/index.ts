@@ -22,8 +22,8 @@ export const LYRICS_PROVIDERS: readonly LyricsProvider[] = [
 	youtubeMusic,
 ]
 
-/** They need a key, the online catalog, or requests that web pages are not allowed to make. */
-const APP_ONLY_PROVIDERS: readonly LyricsProvider[] = [spicyLyrics, betterLyrics, youtubeMusic]
+/** They need the online catalog, or requests that web pages are not allowed to make. */
+const APP_ONLY_PROVIDERS: readonly LyricsProvider[] = [betterLyrics, youtubeMusic]
 
 /** Services that learn which song is played when its lyrics are opened. */
 export const getLyricsServiceNames = (): string[] =>
