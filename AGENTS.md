@@ -4,7 +4,8 @@
 
 **Adi Music** is a privacy-first local music PWA that runs in the browser, plus a Tauri desktop app that adds online discovery and a Tauri Android app with native playback. Music files never leave the device. These features do send data elsewhere, keep the list and the wording in the app truthful:
 
-- Lyrics (`lyrics.adi.rest`): title, artist, album and duration of the playing track
+- Lyrics (the services in `src/lib/discovery/lyrics/providers`): title, artist, album, duration, ISRC and YouTube id of the song whose lyrics are opened. Spicy Lyrics only with the key of the listener, in the installed apps
+- Pictures of the people who made community lyrics: loaded from the service that hosts them, currently Discord
 - Lyrics translation and romanization (Google Translate): the lyrics text, only when the listener asks for it
 - Animated artwork (`artwork.m8tec.top`): artist, album and title, **off by default**
 - Desktop and Android: YouTube Music (searches, names of artists in the library, ids of liked and played songs for similar ones), iTunes (search and metadata)
@@ -44,6 +45,8 @@ A module may import its own folder and lower layers only. `scripts/check-archite
 
 - Durations are **milliseconds** in `DiscoverySong` and **seconds** everywhere else (tracks, player, lyrics). Convert only in `#lib/discovery/song.ts` and where a song is saved.
 - `invokeNative` is called from `platform/`, `discovery/innertube.ts` and the YouTube engine only.
+- The Spicy Lyrics key never returns to the page. Only `src-tauri/src/spicy_lyrics_key.rs` reads it, and only `lyrics_service.rs` sends it.
+- Lyrics whose times were estimated carry `timing: 'estimated'` and never count as synchronized.
 - What the scanner imports runs in a web worker, where neither i18n messages nor native commands are available.
 
 ### Platforms
