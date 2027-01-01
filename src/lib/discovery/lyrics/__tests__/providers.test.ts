@@ -26,6 +26,17 @@ vi.mock('#lib/platform/spicy-lyrics-key.ts', () => ({
 	getSpicyLyricsKeyStatus: vi.fn(),
 	invalidateSpicyLyricsKeyStatus: vi.fn(),
 }))
+const sdk = vi.hoisted(() => ({
+	getLyrics: vi.fn(),
+	search: vi.fn(),
+	setChallengeContainer: vi.fn(),
+	destroy: vi.fn(),
+}))
+vi.mock('@spicylyrics/client-sdk', () => ({
+	createClient: () => sdk,
+	isSpicyLyricsError: (error: unknown) =>
+		error instanceof Error && error.name === 'SpicyLyricsError',
+}))
 vi.mock('../../innertube.ts', () => ({ getInnerTubeLyrics: vi.fn() }))
 
 const query: LyricsQuery = {
@@ -289,7 +300,7 @@ describe('Spicy Lyrics', () => {
 		expect(requestLyricsService).toHaveBeenCalledTimes(1)
 	})
 
-	it('is only asked with a key that works, and only by the apps', async () => {
+	it('needs a key that works in the apps, but none on the website', async () => {
 		expect(await spicyLyrics.isAvailable(query)).toBe(true)
 		vi.mocked(getSpicyLyricsKeyStatus).mockResolvedValue({
 			state: 'invalid',
@@ -303,7 +314,7 @@ describe('Spicy Lyrics', () => {
 		expect(await spicyLyrics.isAvailable(query)).toBe(false)
 		vi.mocked(hasOnlineCatalog).mockReturnValue(false)
 		vi.mocked(getSpicyLyricsKeyStatus).mockClear()
-		expect(await spicyLyrics.isAvailable(query)).toBe(false)
+		expect(await spicyLyrics.isAvailable(query)).toBe(true)
 		expect(getSpicyLyricsKeyStatus).not.toHaveBeenCalled()
 	})
 
@@ -313,6 +324,87 @@ describe('Spicy Lyrics', () => {
 		await expect(find(spicyLyrics)).rejects.toMatchObject({ kind: 'unauthorized' })
 		expect(invalidateSpicyLyricsKeyStatus).toHaveBeenCalledTimes(1)
 		expect(requestLyricsService).toHaveBeenCalledTimes(1)
+	})
+
+	describe('on the website', () => {
+		const sdkError = (code: string) =>
+			Object.assign(new Error(code), { name: 'SpicyLyricsError', code })
+
+		beforeEach(() => {
+			vi.mocked(hasOnlineCatalog).mockReturnValue(false)
+			vi.spyOn(console, 'warn').mockImplementation(() => {})
+			sdk.search.mockResolvedValue({ results: [track] })
+			sdk.getLyrics.mockResolvedValue(body)
+		})
+
+		it('loads community lyrics with their credits through the SDK', async () => {
+			expect(await find(spicyLyrics)).toMatchObject({
+				sync: 'word',
+				maxStorageDays: 30,
+				source: { name: 'Spicy Lyrics' },
+				attribution: { uploader: { name: 'ada' }, maker: { name: 'ben' } },
+			})
+			expect(sdk.search).toHaveBeenCalledWith({
+				title: 'Lantern',
+				artist: 'The Harbors',
+				album: 'Tides',
+				duration: 60,
+				limit: 5,
+			})
+			expect(sdk.getLyrics).toHaveBeenCalledWith('spotify1')
+			expect(requestLyricsService).not.toHaveBeenCalled()
+		})
+
+		it('names Apple Music and credits nobody for its lyrics', async () => {
+			const { UploadAttribution: _, ...rest } = body
+			sdk.getLyrics.mockResolvedValue({ ...rest, source: 'apple_music' })
+			const lyrics = await find(spicyLyrics)
+
+			expect(lyrics?.source?.name).toBe('Spicy Lyrics (Apple Music)')
+			expect(lyrics?.attribution).toBeUndefined()
+		})
+
+		it('searches the song when its ISRC is unknown', async () => {
+			sdk.getLyrics.mockRejectedValueOnce(sdkError('track_not_found'))
+
+			expect(await find(spicyLyrics, { isrc: 'us-abc-12-34567' })).toMatchObject({
+				sync: 'word',
+			})
+			expect(sdk.getLyrics.mock.calls).toEqual([['USABC1234567'], ['spotify1']])
+		})
+
+		it('has nothing when there are no lyrics', async () => {
+			sdk.getLyrics.mockRejectedValue(sdkError('lyrics_not_found'))
+
+			expect(await find(spicyLyrics)).toBeUndefined()
+		})
+
+		it.each([
+			['origin_not_allowed', 'unauthorized'],
+			['rate_limited', 'rate-limited'],
+			['frame_blocked', 'network'],
+			['internal_error', 'server'],
+		])('reports %s as %s', async (code, kind) => {
+			sdk.search.mockRejectedValue(sdkError(code))
+
+			await expect(find(spicyLyrics)).rejects.toMatchObject({ kind })
+			expect(invalidateSpicyLyricsKeyStatus).not.toHaveBeenCalled()
+		})
+
+		it('reports that the SDK could not be loaded', async () => {
+			sdk.search.mockRejectedValue(new TypeError('Failed to fetch module'))
+
+			await expect(find(spicyLyrics)).rejects.toMatchObject({ kind: 'network' })
+		})
+
+		it('stops waiting once the lyrics are not needed anymore', async () => {
+			sdk.search.mockReturnValue(new Promise(() => {}))
+			const controller = new AbortController()
+			const result = spicyLyrics.find(query, controller.signal)
+			controller.abort(new Error('skipped'))
+
+			await expect(result).rejects.toThrow('skipped')
+		})
 	})
 })
 

@@ -4,7 +4,8 @@
 
 **Adi Music** is a privacy-first local music PWA that runs in the browser, plus a Tauri desktop app that adds online discovery and a Tauri Android app with native playback. Music files never leave the device. These features do send data elsewhere, keep the list and the wording in the app truthful:
 
-- Lyrics (the services in `src/lib/discovery/lyrics/providers`): title, artist, album, duration, ISRC and YouTube id of the song whose lyrics are opened. Spicy Lyrics only with the key of the listener, in the installed apps
+- Lyrics (the services in `src/lib/discovery/lyrics/providers`): title, artist, album, duration, ISRC and YouTube id of the song whose lyrics are opened. In the installed apps, Spicy Lyrics is only asked with the key of the listener
+- Website: the Spicy Lyrics SDK (`src/lib/discovery/lyrics/spicy-lyrics-sdk.ts`) loads a frame that receives the IP address and technical details of the browser, and passes them to Cloudflare Turnstile. Its terms require the notice in the settings
 - Pictures of the people who made community lyrics: loaded from the service that hosts them, currently Discord
 - Lyrics translation and romanization (Google Translate): the lyrics text, only when the listener asks for it
 - Animated artwork (`artwork.m8tec.top`): artist, album and title, **off by default**
@@ -46,6 +47,7 @@ A module may import its own folder and lower layers only. `scripts/check-archite
 - Durations are **milliseconds** in `DiscoverySong` and **seconds** everywhere else (tracks, player, lyrics). Convert only in `#lib/discovery/song.ts` and where a song is saved.
 - `invokeNative` is called from `platform/`, `discovery/innertube.ts` and the YouTube engine only.
 - The Spicy Lyrics key never returns to the page. Only `src-tauri/src/spicy_lyrics_key.rs` reads it, and only `lyrics_service.rs` sends it.
+- The Spicy Lyrics SDK is remote code, so it runs on the website only, never where native commands are available.
 - Lyrics whose times were estimated carry `timing: 'estimated'` and never count as synchronized.
 - What the scanner imports runs in a web worker, where neither i18n messages nor native commands are available.
 

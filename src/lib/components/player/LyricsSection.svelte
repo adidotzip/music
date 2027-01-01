@@ -1,11 +1,13 @@
 <script lang="ts">
 	import { getLyricsKey } from '#lib/discovery/lyrics/cache.ts'
 	import { findLyrics } from '#lib/discovery/lyrics/find-lyrics.ts'
+	import { setSpicyLyricsChallengeContainer } from '#lib/discovery/lyrics/spicy-lyrics-sdk.ts'
 	import type { Lyrics, LyricsQuery } from '#lib/discovery/lyrics/types.ts'
 	import { UNKNOWN_ARTIST } from '#lib/discovery/song.ts'
 	import { TranslationNotNeededError, translateLyrics } from '#lib/discovery/translate-lyrics.ts'
 	import { knownOrUndefined } from '#lib/library/format.ts'
 	import { watchCustomCss } from '#lib/platform/custom-css.ts'
+	import { hasOnlineCatalog } from '#lib/platform/desktop.ts'
 	import { getYouTubeVideoId } from '#lib/stores/player/external-tracks.ts'
 	import { getLocale } from '#i18n/runtime'
 	import Loading from '../Loading.svelte'
@@ -68,6 +70,16 @@
 			isrc: track.isrc,
 		},
 	)
+
+	/** The installed apps do not use the SDK that shows this check. */
+	const showLyricsCheck = (container: HTMLElement) => {
+		if (hasOnlineCatalog()) {
+			return
+		}
+		setSpicyLyricsChallengeContainer(container)
+
+		return () => setSpicyLyricsChallengeContainer(null)
+	}
 
 	const loadLyrics = async (activeQuery: LyricsQuery, signal: AbortSignal) => {
 		isLoading = true
@@ -186,7 +198,10 @@
 	})
 </script>
 
-<section class="relative flex h-full min-h-0 w-full flex-col overflow-hidden">
+<section
+	{@attach showLyricsCheck}
+	class="relative flex h-full min-h-0 w-full flex-col overflow-hidden"
+>
 	{#if track && isLoading}
 		<div class="flex min-h-0 flex-1 items-center justify-center text-onSecondaryContainer">
 			<Loading size={32} />
