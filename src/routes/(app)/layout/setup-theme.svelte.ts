@@ -115,10 +115,12 @@ export const setupTheme = (): void => {
 		const pickArtwork = mainStore.pickColorFromArtwork
 		const artworkArgb = pickArtwork ? player.activeTrack?.primaryColor : undefined
 		const artworkSrc = pickArtwork ? player.artworkSrc : undefined
+		const pageArtworkSrc = pickArtwork ? mainStore.pageArtworkSrc : undefined
 		const customPalette = mainStore.customThemePaletteHex
 
 		void (async () => {
 			const argbOrHex =
+				(pageArtworkSrc ? await getArtworkPrimaryColor(pageArtworkSrc) : undefined) ??
 				artworkArgb ??
 				(artworkSrc ? await getArtworkPrimaryColor(artworkSrc) : undefined) ??
 				customPalette

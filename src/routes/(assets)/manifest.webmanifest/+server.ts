@@ -6,7 +6,9 @@ export const prerender = true
 const manifest = {
 	short_name: APP_NAME_SHORT_EN,
 	name: APP_NAME_EN,
-	start_url: './library/tracks/',
+	// The app was installed under this address, another id would make it a different app.
+	id: '/library/tracks/',
+	start_url: './home/',
 	scope: './',
 	theme_color: THEME_PALLETTE_DARK.surface,
 	background_color: THEME_PALLETTE_DARK.surface,

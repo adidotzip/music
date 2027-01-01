@@ -135,6 +135,8 @@ html:root {
 	--np-color-inverse-primary: var(--color-inversePrimary);
 	--np-color-background: var(--color-surface);
 	--np-color-on-background: var(--color-onSurface);
+	/* Components of both libraries use the font of the app. */
+	--m3-font: var(--font-sans);
 	--np-menu-container-shape: var(--radius-lg);
 	--e-standard: cubic-bezier(0.2, 0, 0, 1);
 	--e-outgoing40: cubic-bezier(0.4, 0, 1, 1);
@@ -259,9 +261,19 @@ source {
 		outline: none;
 	}
 
-	:where(:focus-visible) {
+	/*
+		M3 Svelte animates a square ring around everything in focus, which no outline utility
+		removes, and turns off the outlines that follow the shape of an element.
+	*/
+	:focus-visible {
+		animation: none;
 		outline: --spacing(0.5) solid var(--color-onSurface);
 		outline-offset: --spacing(0.5);
+	}
+
+	/* The rounded containers of text fields show the focus themselves. */
+	:is(input:not([type='range'], [type='checkbox'], [type='radio']), textarea):focus-visible {
+		outline: none;
 	}
 
 	strong {

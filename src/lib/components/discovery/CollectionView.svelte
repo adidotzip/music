@@ -1,33 +1,28 @@
 <script lang="ts">
-	import Button from '#lib/components/Button.svelte'
-	import Icon, { type IconType } from '#lib/components/icon/Icon.svelte'
-	import MenuButton from '#lib/components/MenuButton.svelte'
-	import type { MenuItem } from '#lib/components/menu/types.ts'
-	import SplitButton from '#lib/components/SplitButton.svelte'
+	import type { ComponentProps } from 'svelte'
+	import CollectionHero from '#lib/components/CollectionHero.svelte'
 	import type { DiscoverySong } from '#lib/discovery/song.ts'
 	import { formatDuration } from '#lib/helpers/utils/format-duration.ts'
+	import { isMobile } from '#lib/platform/ua.ts'
 	import type { QueueOrigin } from '#lib/stores/player/queue.svelte.ts'
 	import SongArtwork from './SongArtwork.svelte'
 	import SongList from './SongList.svelte'
-	import { getQueueMenuItems } from './song-menu-items.ts'
 	import type { SongsController } from './songs-controller.svelte.ts'
 
-	interface Props {
+	interface Props
+		extends Pick<
+			ComponentProps<typeof CollectionHero>,
+			'title' | 'subtitle' | 'description' | 'save'
+		> {
 		kind: string
-		title: string
 		image: string
-		/** Line below the title, e.g. the artists of an album. */
-		subtitle?: Snippet
-		description?: string
 		/** Number of songs when it differs from the listed ones. */
 		songCount?: number
 		songs: readonly DiscoverySong[]
-		detail?: 'album' | 'none'
+		/** Shows positions instead of covers, which are all the same on an album. */
+		isNumbered?: boolean
 		store: SongsController
 		origin: QueueOrigin
-		/** Primary way of keeping the collection. */
-		save: { label: string; icon: IconType; disabled?: boolean; action: () => void }
-		menuItems?: () => MenuItem[]
 	}
 
 	const {
@@ -38,11 +33,10 @@
 		description,
 		songCount,
 		songs,
-		detail,
+		isNumbered = false,
 		store,
 		origin,
 		save,
-		menuItems,
 	}: Props = $props()
 
 	const duration = $derived(songs.reduce((total, song) => total + song.duration, 0) / 1000)
@@ -50,64 +44,30 @@
 	const play = (start: number | 'shuffle') => void store.playList(songs, start, origin)
 </script>
 
-<header class="@container">
-	<div class="flex flex-col items-center gap-6 @xl:flex-row @xl:items-end">
-		<div class="size-48 shrink-0 overflow-hidden rounded-3xl bg-surfaceContainerHigh @3xl:size-56">
+<CollectionHero
+	{title}
+	{subtitle}
+	{description}
+	{save}
+	facts={[
+		kind,
+		m.libraryTracksCount({ count: songCount ?? songs.length }),
+		duration > 0 && !isPartial && formatDuration(duration),
+	]}
+	hasCover={image !== ''}
+	coverSrc={image}
+	canPlay={songs.length > 0}
+	onplay={() => play(0)}
+	onshuffle={() => play('shuffle')}
+	isBelowHeader
+	coverClass={['-mr-4 sm:-mr-8', isMobile() && 'max-sm:-ml-4']}
+>
+	{#snippet cover()}
+		<div class="size-full bg-surfaceContainerHigh">
 			<SongArtwork src={image} iconClass="size-16" />
 		</div>
-		<div
-			class="flex min-w-0 grow flex-col items-center gap-1 text-center @xl:items-start @xl:text-left"
-		>
-			<p class="text-label-lg text-onSurfaceVariant">{kind}</p>
-			<h1
-				class="line-clamp-3 max-w-full text-headline-md font-semibold break-words text-onSurface @3xl:text-headline-lg"
-			>
-				{title}
-			</h1>
-			{#if subtitle}
-				<div class="text-body-lg text-onSurfaceVariant">{@render subtitle()}</div>
-			{/if}
-			<p class="text-body-md text-onSurfaceVariant">
-				{m.libraryTracksCount({ count: songCount ?? songs.length })}
-				{#if duration > 0 && !isPartial}
-					· {formatDuration(duration)}
-				{/if}
-			</p>
-			{#if description}
-				<p
-					class="mt-1 line-clamp-3 max-w-180 text-body-md whitespace-pre-line text-onSurfaceVariant"
-				>
-					{description}
-				</p>
-			{/if}
-
-			<div class="mt-4 flex flex-wrap items-center justify-center gap-2">
-				<SplitButton
-					label={m.play()}
-					icon="play"
-					disabled={songs.length === 0}
-					onclick={() => play(0)}
-					menuItems={getQueueMenuItems(songs, title, store)}
-				/>
-				<Button kind="toned" disabled={songs.length === 0} onclick={() => play('shuffle')}>
-					<Icon type="shuffle" />
-					{m.shuffle()}
-				</Button>
-				<Button
-					kind="outlined"
-					disabled={save.disabled || songs.length === 0}
-					onclick={save.action}
-				>
-					<Icon type={save.icon} />
-					{save.label}
-				</Button>
-				{#if menuItems}
-					<MenuButton tooltip={m.more()} {menuItems} />
-				{/if}
-			</div>
-		</div>
-	</div>
-</header>
+	{/snippet}
+</CollectionHero>
 
 {#if store.error}
 	<p
@@ -118,4 +78,4 @@
 	</p>
 {/if}
 
-<SongList {songs} {store} {detail} onplay={play} />
+<SongList {songs} {store} {isNumbered} detail={isNumbered ? 'none' : 'album'} onplay={play} />

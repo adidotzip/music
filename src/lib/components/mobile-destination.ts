@@ -5,6 +5,7 @@ export type MobileDestination = 'search' | 'home' | 'discovery' | 'library' | 's
 /** Opens the songs with the focus on their search field. */
 export const SEARCH_HASH = '#search'
 
+const HOME_ROUTE: RouteId = '/(app)/home'
 const LIBRARY_ROUTE: RouteId = '/(app)/library/[[slug=libraryEntities]]'
 const SETTINGS_ROUTES: readonly RouteId[] = ['/(app)/settings', '/(app)/about']
 
@@ -14,10 +15,7 @@ interface CurrentPage {
 	hash: string
 }
 
-/**
- * The songs are what the app opens with and therefore its home, the library holds the
- * collections made of them. Nothing for pages without the navigation, such as the player.
- */
+/** Nothing for pages without the navigation, such as the player. */
 export const getMobileDestination = ({
 	routeId,
 	slug,
@@ -27,16 +25,18 @@ export const getMobileDestination = ({
 		return undefined
 	}
 
+	if (routeId === HOME_ROUTE) {
+		return 'home'
+	}
+
 	if (SETTINGS_ROUTES.some((route) => route === routeId)) {
 		return 'settings'
 	}
 
 	if (routeId.startsWith(LIBRARY_ROUTE)) {
-		if (slug === undefined || slug === 'tracks') {
-			return hash === SEARCH_HASH ? 'search' : 'home'
-		}
+		const isSearch = slug === 'tracks' && hash === SEARCH_HASH
 
-		return 'library'
+		return isSearch ? 'search' : 'library'
 	}
 
 	return routeId.startsWith('/(app)/discovery') ? 'discovery' : undefined

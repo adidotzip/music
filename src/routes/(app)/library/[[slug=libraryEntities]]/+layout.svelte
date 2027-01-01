@@ -10,6 +10,7 @@
 	import Icon from '#lib/components/icon/Icon.svelte'
 	import LibraryNavigation from '#lib/components/LibraryNavigation.svelte'
 	import ListDetailsLayout from '#lib/components/ListDetailsLayout.svelte'
+	import { SEARCH_HASH } from '#lib/components/mobile-destination.ts'
 	import PlaylistListContainer from '#lib/components/playlists/PlaylistListContainer.svelte'
 	import { getPlaylistMenuItems } from '#lib/components/playlists/playlist-menu-items.ts'
 	import TracksListContainer from '#lib/components/tracks/TracksListContainer.svelte'
@@ -35,6 +36,7 @@
 	const isHandHeldDevice = isMobile()
 	/** The mobile navigation has one destination for all of them. */
 	const collections = [
+		{ value: 'tracks', label: m.tracks() },
 		{ value: 'albums', label: m.albums() },
 		{ value: 'artists', label: m.artists() },
 		{ value: 'playlists', label: m.playlists() },
@@ -65,22 +67,23 @@
 <ListDetailsLayout mode={layoutMode} class="mx-auto w-full max-w-(--app-max-content-width) grow">
 	{#snippet list(mode)}
 		<div
-			class={[isHandHeldDevice ? 'sm:pl-20' : 'pl-20', 'flex grow flex-col pt-(--safe-area-inset-top)']}
+			class={[isHandHeldDevice ? 'sm:pl-24' : 'pl-24', 'flex grow flex-col pt-(--safe-area-inset-top)']}
 		>
 			<div class={[mode === 'both' && 'w-100', 'flex grow flex-col px-4']}>
 				<Search name={data.pluralTitle()} sortOptions={data.sortOptions} store={data.store} />
 
-				{#if isHandHeldDevice && slug !== 'tracks'}
-					<ConnectedButtons
-						label={m.library()}
-						items={collections}
-						value={slug}
-						onchange={(collection) =>
-							void goto(
-								resolve('/(app)/library/[[slug=libraryEntities]]', { slug: collection }),
-							)}
-						class="mb-4 sm:hidden"
-					/>
+				{#if isHandHeldDevice && page.url.hash !== SEARCH_HASH}
+					<div class="collections mb-4 overflow-x-auto sm:hidden">
+						<ConnectedButtons
+							label={m.library()}
+							items={collections}
+							value={slug}
+							onchange={(collection) =>
+								void goto(
+									resolve('/(app)/library/[[slug=libraryEntities]]', { slug: collection }),
+								)}
+						/>
+					</div>
 				{/if}
 
 				{#if slug === 'playlists'}
@@ -172,3 +175,22 @@
 		</div>
 	{/snippet}
 </ListDetailsLayout>
+
+<style lang="postcss">
+	@reference '../../../../app.css';
+
+	.collections {
+		scrollbar-width: none;
+		overscroll-behavior-x: contain;
+	}
+
+	/* Names are never cut off, where they do not fit the row scrolls. */
+	.collections :global([role='radiogroup']) {
+		grid-auto-columns: auto;
+		min-width: max-content;
+	}
+
+	.collections :global([role='radiogroup'] label) {
+		padding-inline: --spacing(3);
+	}
+</style>

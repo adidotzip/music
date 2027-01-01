@@ -5,7 +5,8 @@ const LIBRARY = '/(app)/library/[[slug=libraryEntities]]'
 
 describe('getMobileDestination', () => {
 	it.each([
-		['home', LIBRARY, 'tracks', ''],
+		['home', '/(app)/home', undefined, ''],
+		['library', LIBRARY, 'tracks', ''],
 		['search', LIBRARY, 'tracks', '#search'],
 		['library', LIBRARY, 'albums', ''],
 		['library', `${LIBRARY}/[uuid]`, 'playlists', ''],

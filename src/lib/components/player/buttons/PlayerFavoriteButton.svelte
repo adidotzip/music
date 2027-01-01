@@ -6,6 +6,8 @@
 	import { songFromTrack } from '#lib/discovery/song.ts'
 	import { toggleFavoriteTrack } from '#lib/library/playlists-actions.ts'
 
+	const { class: className }: { class?: ClassValue } = $props()
+
 	const player = usePlayer()
 	const track = $derived(player.activeTrack)
 	const externalTrack = $derived(track && 'youtubeVideoId' in track ? track : undefined)
@@ -82,9 +84,10 @@
 	<IconButton
 		icon={isExternalFavorite ? 'favorite' : 'favoriteOutline'}
 		tooltip={isExternalFavorite ? m.trackRemoveFromFavorites() : m.trackAddToFavorites()}
+		class={className}
 		disabled={isSaving}
 		onclick={toggleExternalFavorite}
 	/>
 {:else if track}
-	<FavoriteButton trackId={track.id} favorite={track.favorite} />
+	<FavoriteButton trackId={track.id} favorite={track.favorite} class={className} />
 {/if}

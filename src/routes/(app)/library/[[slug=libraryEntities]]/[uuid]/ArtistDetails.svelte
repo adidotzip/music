@@ -2,11 +2,12 @@
 	import ConnectedButtons from '#lib/components/ConnectedButtons.svelte'
 	import ArtistHero from '#lib/components/discovery/ArtistHero.svelte'
 	import ArtistSections from '#lib/components/discovery/ArtistSections.svelte'
+	import { getRadioStarter } from '#lib/components/discovery/artist-radio.ts'
 	import { RemoteResource } from '#lib/components/discovery/remote-resource.svelte.ts'
 	import { SongsController } from '#lib/components/discovery/songs-controller.svelte.ts'
 	import LibraryGridItem from '#lib/components/library-grid/LibraryGridItem.svelte'
 	import MenuButton from '#lib/components/MenuButton.svelte'
-	import type { MenuActionItem, MenuItem } from '#lib/components/menu/types.ts'
+	import type { MenuItem } from '#lib/components/menu/types.ts'
 	import { type ArtistProfile, findArtist, getArtistProfile } from '#lib/discovery/catalog.ts'
 	import type { DiscoverySong } from '#lib/discovery/song.ts'
 	import { formatArtists, formatNameOrUnknown, knownOrUndefined } from '#lib/library/format.ts'
@@ -18,12 +19,13 @@
 		trackCount: number
 		albumIds: readonly number[]
 		menuItems: MenuItem[] | null
-		playMenuItems: readonly MenuActionItem[]
+		/** The page shows its header, which then holds the menu. */
+		hasHeader: boolean
 		onplay: (start: 0 | 'shuffle') => void
 		tracks: Snippet
 	}
 
-	const { name, trackCount, albumIds, menuItems, playMenuItems, onplay, tracks }: Props = $props()
+	const { name, trackCount, albumIds, menuItems, hasHeader, onplay, tracks }: Props = $props()
 
 	const isCatalogAvailable = hasOnlineCatalog()
 
@@ -52,7 +54,7 @@
 	] as const)
 </script>
 
-<div class="flex flex-col gap-6 py-5">
+<div class="flex flex-col gap-6 pb-5">
 	<ArtistHero
 		name={formatNameOrUnknown(name)}
 		image={profile?.thumbnail}
@@ -67,10 +69,12 @@
 		canPlay={trackCount > 0}
 		onplay={() => onplay(0)}
 		onshuffle={() => onplay('shuffle')}
-		{playMenuItems}
+		onradio={getRadioStarter(songs, store)}
+		isBelowHeader={hasHeader}
+		pictureClass={['-mx-4', !hasHeader && 'rounded-t-3xl']}
 	>
 		{#snippet actions()}
-			{#if menuItems}
+			{#if menuItems && !hasHeader}
 				<MenuButton tooltip={m.more()} {menuItems} />
 			{/if}
 		{/snippet}

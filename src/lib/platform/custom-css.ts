@@ -39,11 +39,31 @@ export const watchCustomCss = (apply: (css: string) => void): (() => void) => {
 	}
 }
 
+/** A way out when custom CSS hides the settings: `?safe-css`, or Ctrl/Cmd + Alt + C. */
+const SAFE_PARAMETER = 'safe-css'
+
+const disableCustomCss = (): void => {
+	saveCustomCssSettings({ ...getCustomCssSettings(), enabled: false })
+}
+
+const handleRescueShortcut = (event: KeyboardEvent): void => {
+	if (event.code === 'KeyC' && event.altKey && (event.ctrlKey || event.metaKey)) {
+		event.preventDefault()
+		disableCustomCss()
+	}
+}
+
 /** Keeps the user's CSS applied to the document. */
 export const applyCustomCssToDocument = (): (() => void) => {
 	const style = document.createElement('style')
 	style.id = STYLE_ELEMENT_ID
-	document.head.append(style)
+	// Styles of pages are added to the head while they load, this one has to stay the last.
+	document.body.append(style)
+
+	if (new URLSearchParams(location.search).has(SAFE_PARAMETER)) {
+		disableCustomCss()
+	}
+	window.addEventListener('keydown', handleRescueShortcut, { capture: true })
 
 	const unwatch = watchCustomCss((css) => {
 		style.textContent = css
@@ -51,6 +71,7 @@ export const applyCustomCssToDocument = (): (() => void) => {
 
 	return () => {
 		unwatch()
+		window.removeEventListener('keydown', handleRescueShortcut, { capture: true })
 		style.remove()
 	}
 }

@@ -2,6 +2,9 @@ import { flushSync, mount, unmount } from 'svelte'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import ArtistHero from '#lib/components/discovery/ArtistHero.svelte'
 
+const mainStore = vi.hoisted((): { pageArtworkSrc?: string } => ({}))
+vi.mock('#lib/stores/main/use-store.ts', () => ({ useMainStore: () => mainStore }))
+
 describe('artist header', () => {
 	let component: Record<string, unknown> | undefined
 
@@ -46,7 +49,8 @@ describe('artist header', () => {
 			description: 'Biography',
 		})
 
-		expect(body.querySelectorAll('img')).toHaveLength(2)
+		expect(body.querySelectorAll('img')).toHaveLength(1)
+		expect(body.querySelector('img')?.src).toBe('https://yt3.ggpht.com/b')
 		expect(body.querySelector('[role="img"]')).not.toBeNull()
 		expect([...body.querySelectorAll('p')].map((p) => p.textContent?.trim())).toEqual([
 			'36M subscribers',
@@ -60,6 +64,36 @@ describe('artist header', () => {
 		flushSync()
 
 		expect(body.querySelector('img')).toBeNull()
+	})
+
+	it('falls back to the portrait when the banner is broken', () => {
+		const body = render({
+			image: 'https://yt3.ggpht.com/a',
+			banner: 'https://yt3.ggpht.com/broken',
+		})
+		body.querySelector('img')?.dispatchEvent(new Event('error'))
+		flushSync()
+
+		expect(body.querySelector('img')?.src).toBe('https://yt3.ggpht.com/a')
+	})
+
+	it('offers its picture as the color of the page until it is gone', async () => {
+		render({ image: 'https://yt3.ggpht.com/a' })
+		expect(mainStore.pageArtworkSrc).toBe('https://yt3.ggpht.com/a')
+
+		await unmount(component as Record<string, unknown>)
+		component = undefined
+		expect(mainStore.pageArtworkSrc).toBeUndefined()
+	})
+
+	it('offers a radio only for artists that can be streamed', () => {
+		const onradio = vi.fn()
+		const body = render({ onradio })
+		const buttons = [...body.querySelectorAll('button')]
+		buttons[0]?.click()
+
+		expect(buttons).toHaveLength(3)
+		expect(onradio).toHaveBeenCalledOnce()
 	})
 
 	it('offers to play and shuffle only when there are songs', () => {

@@ -19,10 +19,5 @@
 		<div class="mt-2 text-body-lg">{m.errorPageDoesNotExist()}</div>
 	{/if}
 
-	<Button
-		as="a"
-		href={resolve('/(app)/library/[[slug=libraryEntities]]', { slug: 'tracks' })}
-		class="mt-4 w-full"
-		>{m.goHome()}</Button
-	>
+	<Button as="a" href={resolve('/(app)/home')} class="mt-4 w-full">{m.goHome()}</Button>
 </div>

@@ -2,7 +2,13 @@
 	import { formatDuration } from '#lib/helpers/utils/format-duration.ts'
 	import Slider from '../Slider.svelte'
 
-	const { class: className }: { class?: ClassValue } = $props()
+	interface Props {
+		class?: ClassValue
+		/** Puts the times below a slim slider instead of next to it. */
+		isStacked?: boolean
+	}
+
+	const { class: className, isStacked = false }: Props = $props()
 
 	const player = usePlayer()
 
@@ -36,8 +42,10 @@
 </script>
 
 <div
+	data-part="timeline"
 	class={[
-		'timeline-container grid w-full items-center gap-2.5 text-nowrap tabular-nums',
+		'timeline-container grid w-full items-center text-nowrap tabular-nums',
+		isStacked ? 'stacked' : 'gap-2.5',
 		className,
 	]}
 >
@@ -47,6 +55,7 @@
 
 	<Slider
 		label={m.playerSeek()}
+		thin={isStacked}
 		disabled={!player.activeTrack}
 		{max}
 		bind:value={getSliderValue, setSliderValue}
@@ -72,5 +81,13 @@
 <style>
 	.timeline-container {
 		grid-template-columns: minmax(32px, max-content) 1fr minmax(32px, max-content);
+	}
+
+	.stacked {
+		grid-template-columns: 1fr 1fr;
+
+		& > :global(.slider) {
+			grid-area: 1 / 1 / auto / span 2;
+		}
 	}
 </style>

@@ -270,11 +270,11 @@ const run = async () => {
 	)
 	takeScreenshot('settings')
 
-	await evaluate(`document.querySelector('nav a').click()`)
+	await evaluate(`document.querySelector('nav a[href$="/library/tracks"]').click()`)
 	await waitFor('the songs have their titles', () =>
 		evaluate(`document.body.innerText.includes('Song One')`),
 	)
-	takeScreenshot('home')
+	takeScreenshot('library')
 	await evaluate(`[...document.querySelectorAll('*')]
 		.findLast((element) => element.textContent.trim() === 'Song One').click()`)
 	await waitFor('the first song plays', () => isPlaying('One'))

@@ -199,6 +199,7 @@
 
 {#if state.isOpen}
 	<dialog
+		data-part="dialog"
 		{@attach onOpenAction}
 		out:outAni
 		onkeydown={(e) => {

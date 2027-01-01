@@ -210,6 +210,7 @@
 </script>
 
 <section
+	data-part="lyrics"
 	{@attach showLyricsCheck}
 	class="relative flex h-full min-h-0 w-full flex-col overflow-hidden"
 >

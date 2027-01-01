@@ -1,99 +1,65 @@
 <script lang="ts">
-	import Button from '#lib/components/Button.svelte'
-	import Icon from '#lib/components/icon/Icon.svelte'
-	import TracksListContainer from '#lib/components/tracks/TracksListContainer.svelte'
-	import { createTrackRowsSource, trackIdRows } from '#lib/components/tracks/track-rows.svelte.ts'
+	import { TRACK_ROW_HEIGHT } from '#lib/components/tracks/row-height.ts'
+	import TracksListContainer, {
+		type TrackListSource,
+	} from '#lib/components/tracks/TracksListContainer.svelte'
 	import type { PlayHistoryEntry } from '#lib/db/entities.ts'
-	import { songFromSnapshot } from '#lib/discovery/song.ts'
 	import { dbRemoveFromPlayHistory } from '#lib/library/play-history-actions.ts'
-	import { hasOnlineCatalog } from '#lib/platform/desktop.ts'
 	import EmptyListMessage from './EmptyListMessage.svelte'
+	import StreamedHistoryRow from './StreamedHistoryRow.svelte'
 
 	interface Props {
+		/** Newest first. */
 		items: readonly PlayHistoryEntry[]
 	}
 
 	const { items }: Props = $props()
 	const player = usePlayer()
-	const canStream = hasOnlineCatalog()
-	const localTrackIds = $derived(
-		items.filter((item) => item.trackId > 0).map((item) => item.trackId),
-	)
-	const externalItems = $derived(items.filter((item) => item.snapshot !== undefined))
 
-	// Local tracks continue using the normal track list. External tracks render
-	// from their saved metadata and never need a fake library entry.
-	const rows = trackIdRows(() => localTrackIds)
-	const source = createTrackRowsSource(() => rows, {
+	const rows = $derived(items.filter((item) => item.trackId > 0 || item.snapshot !== undefined))
+
+	/** Streamed songs are no library tracks, they are custom rows that look the same. */
+	const source: TrackListSource = {
+		get count() {
+			return rows.length
+		},
+		trackAt: (index) => {
+			const trackId = rows[index]?.trackId ?? 0
+
+			return trackId > 0 ? { trackId, entryId: trackId } : undefined
+		},
+		isRowActive: ({ trackId }) => player.activeTrack?.id === trackId,
 		onItemClick: ({ track }) => player.playTrackId(track.id),
-	})
+		size: TRACK_ROW_HEIGHT,
+		keyAt: (index) => {
+			const row = rows[index]
+			invariant(row, 'history row index out of range')
 
-	const playExternal = (entry: PlayHistoryEntry) => {
-		const song = entry.snapshot && songFromSnapshot(entry.snapshot)
-		if (song) {
-			player.playDiscoverySong(song)
-		}
+			return row.trackId > 0 ? row.trackId : `stream:${row.id}`
+		},
 	}
 </script>
 
-{#if items.length === 0}
+{#snippet streamedRow(index: number)}
+	{const entry = $derived(rows[index])}
+	{#if entry?.snapshot}
+		<StreamedHistoryRow {entry} snapshot={entry.snapshot} />
+	{/if}
+{/snippet}
+
+{#if rows.length === 0}
 	<EmptyListMessage title={m.playerHistoryEmpty()} />
 {:else}
-	<div class="flex w-full flex-col gap-3">
-		{#each externalItems as entry (entry.id)}
-			{#if entry.snapshot}
-				<div class="flex items-center gap-3 rounded-2xl px-2 py-2 hover:bg-surfaceContainerLow">
-					<img
-						src={entry.snapshot.artworkUrl}
-						alt=""
-						class="size-14 rounded-xl bg-surfaceContainerHigh object-cover"
-					>
-					<div class="min-w-0 flex-1">
-						<div class="truncate text-body-md font-medium text-onSurface">
-							{entry.snapshot.name}
-						</div>
-						<div class="truncate text-body-sm text-onSurfaceVariant">
-							{entry.snapshot.artist}
-							· {entry.snapshot.album}
-						</div>
-						<div class="text-label-sm text-onSurfaceVariant">
-							{#if entry.snapshot.source === 'youtube'}
-								YouTube Music ·
-							{/if}
-							{new Date(entry.playedAt).toLocaleString()}
-						</div>
-					</div>
-					{#if canStream && entry.snapshot.youtubeVideoId}
-						<Button
-							kind="toned-low"
-							class="size-10 !min-w-10 !rounded-full !p-0"
-							ariaLabel={m.playerPlayAgain()}
-							onclick={() => playExternal(entry)}
-						>
-							<Icon type="play" class="size-5" />
-						</Button>
-					{/if}
-					<Button
-						kind="flat"
-						class="size-10 !min-w-10 !rounded-full !p-0"
-						ariaLabel={m.playerRemoveFromHistory()}
-						onclick={() => void dbRemoveFromPlayHistory(entry.trackId)}
-					>
-						<Icon type="close" class="size-5" />
-					</Button>
-				</div>
-			{/if}
-		{/each}
-		{#if localTrackIds.length > 0}
-			<TracksListContainer
-				{source}
-				menuItems={(item) => [
-					{
-						label: m.playerRemoveFromHistory(),
-						action: () => void dbRemoveFromPlayHistory(item.id),
-					},
-				]}
-			/>
-		{/if}
-	</div>
+	<TracksListContainer
+		{source}
+		customRow={streamedRow}
+		showFavoriteButton={false}
+		isUniform
+		menuItems={(item) => [
+			{
+				label: m.playerRemoveFromHistory(),
+				action: () => void dbRemoveFromPlayHistory(item.id),
+			},
+		]}
+	/>
 {/if}

@@ -32,6 +32,7 @@
 </script>
 
 <div
+	data-part="artwork"
 	class={[
 		'relative flex aspect-square overflow-hidden ring-1 ring-surfaceContainerHigh contain-strict',
 		!noFallbackBg && 'bg-surfaceContainerHighest',

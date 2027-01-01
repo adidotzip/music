@@ -54,6 +54,10 @@
 		menuItems?: (track: TrackData, row: TrackRowLocator) => MenuItem[]
 		multiSelectMenuItems?: (selection: SelectionSnapshot) => MenuItem[]
 		showFavoriteButton?: boolean
+		/** Shows track numbers in place of covers, which are all the same on an album. */
+		isNumbered?: boolean
+		/** Every song looks the same, no matter where it comes from or whether it plays. */
+		isUniform?: boolean
 		customRow?: Snippet<[number]>
 		/**
 		 * Supplying this makes track rows draggable; custom rows never are. Receives
@@ -73,6 +77,8 @@
 		multiSelectMenuItems,
 		predefinedMenuItems = {},
 		showFavoriteButton = true,
+		isNumbered = false,
+		isUniform = false,
 		onDrop,
 	}: TracksListContainerProps = $props()
 
@@ -213,6 +219,8 @@
 				selected={selection.has(row.entryId)}
 				showReorderButton={isReorderable}
 				{showFavoriteButton}
+				{isNumbered}
+				{isUniform}
 				reorderDragging={drag?.row.entryId === row.entryId}
 				reorderInsertBefore={drag !== null && drag.insertIndex === item.index}
 				reorderInsertAfter={drag !== null && drag.insertIndex === item.index + 1}
