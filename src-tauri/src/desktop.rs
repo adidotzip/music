@@ -4,7 +4,10 @@ use tauri::Manager;
 
 #[cfg(target_os = "linux")]
 use crate::folder_import;
-use crate::{discord, discovery, lyrics_service, native_media, online_audio, spicy_lyrics_key, updater, youtube_embed};
+use crate::{
+    discord, discovery, lyrics_service, native_media, online_audio, spicy_lyrics_key, spicy_lyrics_page, updater,
+    youtube_embed,
+};
 
 /// Only the loopback address is used, so this also works where IPv6 is disabled.
 fn pick_loopback_port() -> std::io::Result<u16> {
@@ -40,12 +43,27 @@ pub fn run() {
     tauri::Builder::default()
         .manage(lyrics_service::LyricsRequests::default())
         .manage(spicy_lyrics_key::KeyVault::default())
+        .manage(spicy_lyrics_page::LyricsPage::default())
         .plugin(tauri_plugin_localhost::Builder::new(youtube_port).host("127.0.0.1").build())
         .manage(youtube_embed::YoutubeEmbedPort(youtube_port))
         .manage(discord::DiscordPresence::new())
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
         .on_window_event(|window, event| {
+            if window.label() == spicy_lyrics_page::WINDOW_LABEL {
+                if let tauri::WindowEvent::CloseRequested { api, .. } = event {
+                    api.prevent_close();
+                    window.state::<spicy_lyrics_page::LyricsPage>().dismiss_check();
+                    let _ = window.hide();
+                }
+                return;
+            }
+            // The app only quits without any window, and nobody sees that this one is left.
+            if let tauri::WindowEvent::Destroyed = event {
+                if let Some(page) = window.get_webview_window(spicy_lyrics_page::WINDOW_LABEL) {
+                    let _ = page.destroy();
+                }
+            }
             #[cfg(target_os = "macos")]
             if let tauri::WindowEvent::CloseRequested { api, .. } = event {
                 api.prevent_close();
@@ -53,8 +71,6 @@ pub fn run() {
                     eprintln!("Could not minimize the window on close: {error}");
                 }
             }
-            #[cfg(not(target_os = "macos"))]
-            let _ = (window, event);
         })
         .invoke_handler(tauri::generate_handler![
             youtube_embed::youtube_embed_url,
@@ -74,6 +90,7 @@ pub fn run() {
             spicy_lyrics_key::spicy_lyrics_key_status,
             spicy_lyrics_key::spicy_lyrics_key_save,
             spicy_lyrics_key::spicy_lyrics_key_remove,
+            spicy_lyrics_page::spicy_lyrics_page_request,
             online_audio::ytdlp_status,
             online_audio::ytdlp_download,
             online_audio::download_track_bytes,

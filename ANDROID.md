@@ -25,6 +25,7 @@ Page (SvelteKit)                              Kotlin (src-tauri/plugins/android)
 | Equalizer | `AudioProcessor` in Kotlin | See [below](#equalizer) |
 | Files | Storage Access Framework | No storage permission, works with SD cards and other providers |
 | Downloads | Kotlin, in a foreground service | The audio never passes through the web view, and Android does not freeze the app meanwhile |
+| Spicy Lyrics SDK | A second web view, `LyricsPage.kt` | Remote code stays away from the commands of the app. Outside of the screen unless its check needs a tap, see [DESKTOP.md](DESKTOP.md#spicy-lyrics) |
 | Spicy Lyrics key | Android Keystore | Encrypted in the storage of the app, only Rust can read it, see [DESKTOP.md](DESKTOP.md#spicy-lyrics) |
 | Tags | Rust (`lofty`) | Reads the few kilobytes with tags instead of whole files |
 

@@ -6,7 +6,7 @@ use tauri::{AppHandle, Manager, RunEvent, WebviewWindowBuilder, Wry};
 use tauri_plugin_adi_android::AdiAndroid;
 
 use crate::framing::encode_frame;
-use crate::{discovery, lyrics_service, spicy_lyrics_key, track_tags};
+use crate::{discovery, lyrics_service, spicy_lyrics_key, spicy_lyrics_page, track_tags};
 
 /// Served as `http://library.localhost`. The scanner runs in a web worker, which can load
 /// from there but cannot call commands.
@@ -73,6 +73,7 @@ pub fn run() {
     tauri::Builder::default()
         .manage(lyrics_service::LyricsRequests::default())
         .manage(spicy_lyrics_key::KeyVault::default())
+        .manage(spicy_lyrics_page::LyricsPage::default())
         .plugin(tauri_plugin_adi_android::init())
         .register_asynchronous_uri_scheme_protocol(LIBRARY_SCHEME, |context, request, responder| {
             let app = context.app_handle().clone();
@@ -97,6 +98,7 @@ pub fn run() {
             spicy_lyrics_key::spicy_lyrics_key_status,
             spicy_lyrics_key::spicy_lyrics_key_save,
             spicy_lyrics_key::spicy_lyrics_key_remove,
+            spicy_lyrics_page::spicy_lyrics_page_request,
         ])
         .build(tauri::generate_context!())
         .expect("error while starting Adi Music")

@@ -82,7 +82,7 @@
 		},
 	)
 
-	/** The installed apps do not use the SDK that shows this check. */
+	/** The installed apps show this check in a window of its own. */
 	const showLyricsCheck = (container: HTMLElement) => {
 		if (hasOnlineCatalog()) {
 			return
