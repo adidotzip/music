@@ -39,6 +39,7 @@
 </script>
 
 <div
+	data-part="snackbar"
 	class={[
 		'flex min-h-13 items-center rounded-2xl bg-inverseSurface py-1.5 pr-1.5 pl-4 text-inverseOnSurface shadow-lg',
 		layout === 'column' ? 'flex-col items-start' : 'gap-2',

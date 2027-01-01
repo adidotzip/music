@@ -81,6 +81,7 @@
 
 {#if isCarouselItem && isCircle}
 	<CarouselItem
+		data-part="card"
 		{href}
 		aria-label={name}
 		onclick={href ? undefined : onplay}
@@ -91,6 +92,7 @@
 	</CarouselItem>
 {:else if isCarouselItem}
 	<CarouselItem
+		data-part="card"
 		{href}
 		aria-label={[name, subtitle].filter(Boolean).join(', ')}
 		onclick={href ? undefined : onplay}
@@ -107,17 +109,9 @@
 				{/if}
 			</span>
 		</span>
-		{#if isPlaying}
-			<span
-				class="playing-badge absolute top-2 flex size-8 items-center justify-center rounded-full bg-primary text-onPrimary"
-				aria-hidden="true"
-			>
-				<Icon type="play" class="size-5" />
-			</span>
-		{/if}
 	</CarouselItem>
 {:else}
-	<article class="group relative min-w-0" {oncontextmenu}>
+	<article data-part="card" class="group relative min-w-0" {oncontextmenu}>
 		{#if href}
 			<a
 				{href}
@@ -188,9 +182,5 @@
 			padding: --spacing(3);
 			background: linear-gradient(to top, --alpha(var(--color-scrim) / 80%), transparent);
 		}
-	}
-
-	.playing-badge {
-		inset-inline-end: calc(var(--np-carousel-clip, 0px) + --spacing(2));
 	}
 </style>

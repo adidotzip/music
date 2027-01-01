@@ -1,15 +1,15 @@
 <script lang="ts">
+	import { NavigationRail, NavigationRailItem } from 'noph-ui'
 	import { resolve } from '$app/paths'
 	import type { LibraryStoreName } from '#lib/db/entities.ts'
 	import { hasOnlineCatalog } from '#lib/platform/desktop.ts'
 	import { isMobile } from '#lib/platform/ua.ts'
-	import Button from './Button.svelte'
 	import IconButton from './IconButton.svelte'
 	import type { IconType } from './icon/Icon.svelte'
 	import Icon from './icon/Icon.svelte'
 	import type { LayoutMode } from './ListDetailsLayout.svelte'
 
-	type NavigationSlug = LibraryStoreName | 'discovery'
+	type NavigationSlug = LibraryStoreName | 'home' | 'discovery'
 
 	interface Props {
 		class?: ClassValue
@@ -30,12 +30,18 @@
 	const isCatalogAvailable = hasOnlineCatalog()
 	let isOnline = $state(typeof navigator === 'undefined' ? true : navigator.onLine)
 
-	const getHref = (slug: NavigationSlug): string =>
-		slug === 'discovery'
+	const getHref = (slug: NavigationSlug): string => {
+		if (slug === 'home') {
+			return resolve('/(app)/home')
+		}
+
+		return slug === 'discovery'
 			? resolve('/(app)/discovery')
 			: resolve('/(app)/library/[[slug=libraryEntities]]', { slug })
+	}
 
 	const navItems: NavItem[] = $derived([
+		{ slug: 'home', title: m.navigationHome(), icon: 'homeOutline' },
 		{ slug: 'tracks', title: m.tracks(), icon: 'musicNote' },
 		{ slug: 'albums', title: m.albums(), icon: 'album' },
 		{ slug: 'artists', title: m.artists(), icon: 'person' },
@@ -48,39 +54,28 @@
 
 <svelte:window ononline={() => (isOnline = true)} onoffline={() => (isOnline = false)} />
 
-{#snippet items(className: string)}
-	{#each navItems as item}
-		<Button
-			as="a"
-			href={getHref(item.slug)}
-			kind="blank"
-			tooltip={item.title}
-			aria-current={item.slug === props.activeSlug ? 'page' : undefined}
-			class={['flex size-12 shrink-0 items-center justify-center rounded-full', className]}
-		>
-			<div
-				class={[
-					'flex size-10 items-center justify-center rounded-full transition-colors',
-					item.slug === props.activeSlug
-						? 'bg-secondaryContainer text-onSecondaryContainer'
-						: 'text-onSurfaceVariant',
-				]}
-			>
-				<Icon type={item.icon} />
-			</div>
-		</Button>
-	{/each}
-{/snippet}
-
 {#if props.layoutMode !== 'details'}
-	<div
+	<NavigationRail
+		data-part="navigation"
+		aria-label={m.libraryNavigation()}
 		class={[
-			'desktop-sidebar fixed top-(--safe-area-inset-top) z-1 mt-20 h-max w-max flex-col items-center gap-2 [@media(max-height:500px)]:mt-2',
-			isHandHeldDevice ? 'hidden sm:flex' : 'flex',
+			'library-rail fixed top-0 bottom-(--bottom-overlay-height) left-0 z-1!',
+			// The navigation is at the bottom on phones.
+			isHandHeldDevice && 'max-sm:hidden!',
 			props.class,
 		]}
 	>
-		{@render items('h-14 w-20')}
+		{#each navItems as item (item.slug)}
+			<NavigationRailItem
+				href={getHref(item.slug)}
+				label={item.title}
+				selected={item.slug === props.activeSlug}
+			>
+				{#snippet icon()}
+					<Icon type={item.icon} />
+				{/snippet}
+			</NavigationRailItem>
+		{/each}
 
 		{#if (props.activeSlug === 'albums' || props.activeSlug === 'artists') && props.isWideLayout}
 			<IconButton
@@ -88,11 +83,20 @@
 				tooltip={main.librarySplitLayoutEnabled
 					? m.librarySplitViewDisable()
 					: m.librarySplitViewEnable()}
-				class={['mt-4', main.librarySplitLayoutEnabled && 'rotate-180']}
+				class={['mx-auto mt-2', main.librarySplitLayoutEnabled && 'rotate-180']}
 				onclick={() => {
 					main.librarySplitLayoutEnabled = !main.librarySplitLayoutEnabled
 				}}
 			/>
 		{/if}
-	</div>
+	</NavigationRail>
 {/if}
+
+<style>
+	/* The header of a page lies on top of the rail. */
+	:global(.library-rail) {
+		--np-navigation-rail-container-color: transparent;
+		--np-navigation-rail-padding-top: calc(var(--app-header-height) + 0.5rem);
+		scrollbar-width: none;
+	}
+</style>

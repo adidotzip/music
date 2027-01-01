@@ -25,6 +25,7 @@
 	import type { BuiltinEqPresetKey } from '#lib/stores/player/equalizer.svelte.ts'
 	import HistoryList from './HistoryList.svelte'
 	import { getLayoutProps } from './layout-props.ts'
+	import PhonePlayer from './PhonePlayer.svelte'
 	import QueueList from './QueueList.svelte'
 
 	const { data, children } = $props()
@@ -100,8 +101,56 @@
 	})
 </script>
 
+{#snippet audioControls()}
+	<div class="flex min-h-38 flex-col justify-center gap-2 px-4" in:fade={{ duration: 140 }}>
+		{#if player.canChangeVolume}
+			<div class="grid grid-cols-[max-content_minmax(0,1fr)_max-content] items-center gap-2">
+				<IconButton
+					icon="volumeMid"
+					tooltip={m.playerDecreaseVolume()}
+					onclick={() => (player.volume -= 10)}
+				/>
+
+				<Slider label={m.playerVolume()} bind:value={player.volume} />
+
+				<IconButton
+					icon="volumeHigh"
+					tooltip={m.playerIncreaseVolume()}
+					onclick={() => (player.volume += 10)}
+				/>
+			</div>
+
+			<div class="border-t border-onSecondaryContainer/10"></div>
+		{/if}
+
+		<Button
+			kind="blank"
+			class="flex h-10 w-full items-center gap-1 rounded-lg pl-2 text-body-md"
+			onclick={() => {
+				dialogs.openDialog('equalizer')
+			}}
+		>
+			<div>{m.equalizerTitle()}</div>
+
+			<div class="ml-auto text-onSecondaryContainer">{equalizerPresetLabel}</div>
+
+			<Icon type="chevronRight" />
+		</Button>
+	</div>
+{/snippet}
+
+{#snippet phonePlayerSnippet()}
+	<PhonePlayer
+		{audioControls}
+		bind:isAudioControlsOpen
+		onopenlyrics={() => (isLyricsTabOpen = true)}
+		onopenlist={() => (isLyricsTabOpen = false)}
+	/>
+{/snippet}
+
 {#snippet playerSnippet()}
 	<div
+		data-part="player"
 		class={[
 			layoutMode === 'both' && 'w-100 2xl:w-[28dvw]',
 			layoutMode === 'list' && 'mx-auto w-full',
@@ -122,7 +171,10 @@
 			</div>
 		</div>
 
-		<div class="player-artwork-section relative z-1 h-full w-full px-4 [grid-area:artwork]">
+		<div
+			data-part="player-artwork"
+			class="player-artwork-section relative z-1 h-full w-full px-4 [grid-area:artwork]"
+		>
 			<PlayerArtwork
 				isLarge
 				class="aspect-square h-auto max-h-90 w-full max-w-90 place-self-center rounded-3xl bg-onSecondary active-view-player:view-name-[pl-artwork]"
@@ -148,43 +200,7 @@
 		<div class="relative z-1 mt-2 flex w-full flex-col [grid-area:controls]">
 			<div class="controls-switcher">
 				{#if isAudioControlsOpen}
-					<div class="flex min-h-38 flex-col justify-center gap-2 px-4" in:fade={{ duration: 140 }}>
-						{#if player.canChangeVolume}
-							<div
-								class="grid grid-cols-[max-content_minmax(0,1fr)_max-content] items-center gap-2"
-							>
-								<IconButton
-									icon="volumeMid"
-									tooltip={m.playerDecreaseVolume()}
-									onclick={() => (player.volume -= 10)}
-								/>
-
-								<Slider label={m.playerVolume()} bind:value={player.volume} />
-
-								<IconButton
-									icon="volumeHigh"
-									tooltip={m.playerIncreaseVolume()}
-									onclick={() => (player.volume += 10)}
-								/>
-							</div>
-
-							<div class="border-t border-onSecondaryContainer/10"></div>
-						{/if}
-
-						<Button
-							kind="blank"
-							class="flex h-10 w-full items-center gap-1 rounded-lg pl-2 text-body-md"
-							onclick={() => {
-								dialogs.openDialog('equalizer')
-							}}
-						>
-							<div>{m.equalizerTitle()}</div>
-
-							<div class="ml-auto text-onSecondaryContainer">{equalizerPresetLabel}</div>
-
-							<Icon type="chevronRight" />
-						</Button>
-					</div>
+					{@render audioControls()}
 				{:else}
 					<div class="flex flex-col gap-6 px-4 py-5" in:fade={{ duration: 140 }}>
 						<Timeline class="w-full" />
@@ -300,7 +316,7 @@
 			class={[
 		'relative z-1 grow active-view-player:view-name-[pl-card]',
 	]}
-			list={playerSnippet}
+			list={isCompactHorizontal ? phonePlayerSnippet : playerSnippet}
 			details={queueSnippet}
 			noListStableGutter
 			noPlayerOverlayPadding

@@ -99,6 +99,7 @@
 
 <!-- svelte-ignore a11y_no_interactive_element_to_noninteractive_role -->
 <dialog
+	data-part="menu"
 	bind:this={dialog}
 	role="application"
 	tabindex="-1"
@@ -109,13 +110,13 @@
 >
 	{@render header?.({ close })}
 
-	<div role={type} class="flex flex-col py-2">
+	<div role={type} class="flex flex-col gap-0.5 p-1.5">
 		{#each items as item}
 			{#if 'separator' in item}
 				<!-- `separator` is a valid child of `role="menu"` but not of `role="listbox"` -->
 				<hr
 					role={type === 'menu' ? 'separator' : 'presentation'}
-					class="my-2 border-onSurfaceVariant/24"
+					class="my-1 border-onSurfaceVariant/24"
 				>
 			{:else}
 				<button
@@ -123,7 +124,7 @@
 					role={type === 'menu' ? 'menuitem' : 'option'}
 					type="button"
 					class={[
-						'interactable relative flex grow items-center px-4 py-2 text-left -outline-offset-2 select-none',
+						'interactable relative flex grow items-center rounded-xl px-3.5 py-2 text-left -outline-offset-2 select-none',
 						item.selected && 'bg-surfaceVariant text-primary',
 						textSize === 'lg' ? 'min-h-12 text-body-lg' : 'min-h-10 text-body-md',
 					]}

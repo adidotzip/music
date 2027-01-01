@@ -12,6 +12,10 @@ const YOUTUBE_AVATAR_SIZE = /(?:^|[=])s\d+-c(?:-|$)/
 
 const GOOGLE_IMAGE_SIZE = /=w\d+-h\d+(?=-|$)/
 const APPLE_IMAGE_SIZE = /\/\d+x\d+(?=bb\.\w+$)/
+/** Banners ask for the part of a picture that matters, `-p` is what makes the host look for it. */
+const GOOGLE_BANNER_SIZE = /=w\d+-h\d+(?=-p(?:-|$))/
+/** As wide as a phone at three times the density. */
+const PHONE_BANNER_SIZE = 1080
 /** Rows show covers in up to 56 pixels, at twice the density. */
 const ROW_COVER_SIZE = 120
 
@@ -73,3 +77,9 @@ export const getRowCoverUrl = <Url extends string | undefined>(url: Url): Url =>
 	url
 		?.replace(GOOGLE_IMAGE_SIZE, `=w${ROW_COVER_SIZE}-h${ROW_COVER_SIZE}`)
 		.replace(APPLE_IMAGE_SIZE, `/${ROW_COVER_SIZE}x${ROW_COVER_SIZE}`) as Url
+
+/** The square version of a banner, undefined when its host cannot crop it. */
+export const getSquareBannerUrl = (url: string): string | undefined =>
+	GOOGLE_BANNER_SIZE.test(url)
+		? url.replace(GOOGLE_BANNER_SIZE, `=w${PHONE_BANNER_SIZE}-h${PHONE_BANNER_SIZE}`)
+		: undefined

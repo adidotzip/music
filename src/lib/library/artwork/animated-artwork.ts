@@ -7,6 +7,8 @@ const WHITESPACE = /\s+/g
 interface AnimatedArtwork {
 	/** Playlist of an HLS stream. */
 	url: string
+	/** The same in portrait format, which not every cover has. */
+	urlTall?: string
 }
 
 interface ArtworkApiResponse {
@@ -42,7 +44,7 @@ export const getAnimatedArtwork = async (
 	const db = await getDatabase()
 	const cached = await db.get('animatedArtworks', key)
 	if (cached && Date.now() - cached.fetchedAt < CACHE_MAX_AGE) {
-		return { url: cached.url }
+		return { url: cached.url, urlTall: cached.urlTall ?? undefined }
 	}
 
 	const params = new URLSearchParams({ artist, album })
@@ -55,7 +57,7 @@ export const getAnimatedArtwork = async (
 		result = await fetchArtwork(params)
 	} catch (error) {
 		if (cached) {
-			return { url: cached.url }
+			return { url: cached.url, urlTall: cached.urlTall ?? undefined }
 		}
 
 		throw error
@@ -74,5 +76,5 @@ export const getAnimatedArtwork = async (
 		fetchedAt: Date.now(),
 	})
 
-	return { url }
+	return { url, urlTall: result?.url_tall ?? undefined }
 }

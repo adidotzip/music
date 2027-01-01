@@ -4,6 +4,7 @@
 	import type { DiscoverySong } from '#lib/discovery/song.ts'
 	import type { QueueOrigin } from '#lib/stores/player/queue.svelte.ts'
 	import { getArtistHref } from './catalog-navigation.ts'
+	import LatestRelease from './LatestRelease.svelte'
 	import MediaCard from './MediaCard.svelte'
 	import MediaShelf from './MediaShelf.svelte'
 	import ReleaseShelf from './ReleaseShelf.svelte'
@@ -54,6 +55,8 @@
 		}
 	}
 </script>
+
+<LatestRelease {profile} {store} />
 
 {#if songs.length > 0}
 	<section class="flex flex-col gap-2" aria-labelledby={headingId}>

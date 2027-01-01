@@ -13,9 +13,10 @@
 		store: SongsController
 		/** Rows show more details and actions, cards take less space. */
 		layout?: 'cards' | 'list'
+		actions?: Snippet
 	}
 
-	const { title, description, songs, store, layout = 'cards' }: Props = $props()
+	const { title, description, songs, store, layout = 'cards', actions }: Props = $props()
 
 	const menu = useMenu()
 	const dialogs = useDialogsStore()
@@ -27,7 +28,7 @@
 {#if songs.length === 0}
 <!-- Nothing meaningful to recommend here. -->
 {:else if layout === 'cards'}
-	<MediaShelf {title} {description} items={songs} key={(song) => song.videoId}>
+	<MediaShelf {title} {description} {actions} items={songs} key={(song) => song.videoId}>
 		{#snippet item(song, index)}
 			<MediaCard
 				title={song.title}
@@ -48,11 +49,14 @@
 	</MediaShelf>
 {:else}
 	<section class="flex flex-col gap-2" aria-labelledby={headingId}>
-		<header>
-			<h2 id={headingId} class="text-title-lg font-semibold text-onSurface">{title}</h2>
-			{#if description}
-				<p class="text-body-sm text-onSurfaceVariant">{description}</p>
-			{/if}
+		<header class="flex items-center gap-2">
+			<div class="min-w-0 grow">
+				<h2 id={headingId} class="text-title-lg font-semibold text-onSurface">{title}</h2>
+				{#if description}
+					<p class="text-body-sm text-onSurfaceVariant">{description}</p>
+				{/if}
+			</div>
+			{@render actions?.()}
 		</header>
 		<div class="grid grid-cols-1 gap-x-4 gap-y-1 xl:grid-cols-2" role="list">
 			{#each songs as song, index (song.videoId)}

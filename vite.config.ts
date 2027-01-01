@@ -161,13 +161,15 @@ export default defineConfig(async ({ command, isPreview }): Promise<UserConfig> 
 						'img-src': [
 							'self',
 							'blob:',
+							'data:',
 							...COVER_HOSTS,
 							...LYRICS_AVATAR_HOSTS,
 							// Covers of tracks saved by earlier versions.
 							'https://*.audius.co',
 						],
 						'media-src': ['self', 'blob:', ...ANIMATED_COVER_HOSTS],
-						'font-src': ['self'],
+						// Embedded data needs no request, so custom CSS can use it without telling anyone.
+						'font-src': ['self', 'data:'],
 						'connect-src': [
 							'self',
 							// Embedded covers are read back to hand them to the system's media controls.

@@ -16,11 +16,13 @@
 		store: SongsController
 		/** What the row says next to the artist. */
 		detail?: 'album' | 'none'
+		/** Shows the position in place of the cover. */
+		isNumbered?: boolean
 		/** Plays the song in the context of its list, instead of on its own. */
 		onplay?: () => void
 	}
 
-	const { song, position, store, detail = 'album', onplay }: Props = $props()
+	const { song, position, store, detail = 'album', isNumbered = false, onplay }: Props = $props()
 
 	const isActive = $derived(store.isActive(song))
 	const play = () => {
@@ -37,6 +39,7 @@
 </script>
 
 <div
+	data-part="song"
 	role="listitem"
 	class={[
 		'song-row group flex items-center gap-3 rounded-2xl px-3 py-2.5 transition-colors',
@@ -45,29 +48,45 @@
 			: 'hover:bg-surfaceContainer',
 	]}
 >
-	<span
-		class="hidden w-6 shrink-0 text-center text-label-md font-medium text-onSurfaceVariant tabular-nums @md:block"
-	>
-		{position}
-	</span>
-
-	<button
-		type="button"
-		class="interactable relative size-13 shrink-0 overflow-hidden rounded-xl bg-surfaceContainerHigh"
-		aria-label={m.trackPlay({ name: song.title })}
-		{@attach ripple()}
-		onclick={play}
-	>
-		<SongArtwork src={getRowCoverUrl(song.artwork)} iconClass="size-6" />
-		<div
-			class={[
-				'absolute inset-0 flex items-center justify-center bg-scrim/40 text-white transition-opacity',
-				isActive ? 'opacity-100' : 'opacity-0 group-hover:opacity-100',
-			]}
+	{#if isNumbered}
+		<button
+			type="button"
+			class="interactable size-9 shrink-0 justify-center rounded-xl text-title-sm text-onSurfaceVariant tabular-nums"
+			aria-label={m.trackPlay({ name: song.title })}
+			{@attach ripple()}
+			onclick={play}
 		>
-			<Icon type={store.isPlaying(song) ? 'pause' : 'play'} class="size-6" />
-		</div>
-	</button>
+			{#if isActive}
+				<Icon type={store.isPlaying(song) ? 'pause' : 'play'} class="size-6 text-primary" />
+			{:else}
+				{position}
+			{/if}
+		</button>
+	{:else}
+		<span
+			class="hidden w-6 shrink-0 text-center text-label-md font-medium text-onSurfaceVariant tabular-nums @md:block"
+		>
+			{position}
+		</span>
+
+		<button
+			type="button"
+			class="interactable relative size-13 shrink-0 overflow-hidden rounded-xl bg-surfaceContainerHigh"
+			aria-label={m.trackPlay({ name: song.title })}
+			{@attach ripple()}
+			onclick={play}
+		>
+			<SongArtwork src={getRowCoverUrl(song.artwork)} iconClass="size-6" />
+			<div
+				class={[
+					'absolute inset-0 flex items-center justify-center bg-scrim/40 text-white transition-opacity',
+					isActive ? 'opacity-100' : 'opacity-0 group-hover:opacity-100',
+				]}
+			>
+				<Icon type={store.isPlaying(song) ? 'pause' : 'play'} class="size-6" />
+			</div>
+		</button>
+	{/if}
 
 	<button type="button" class="flex min-w-0 flex-1 flex-col text-left" onclick={play}>
 		<div class="flex items-center gap-2">

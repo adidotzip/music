@@ -1,8 +1,9 @@
 <script lang="ts">
 	import Button from '#lib/components/Button.svelte'
+	import IconButton from '#lib/components/IconButton.svelte'
 	import Icon from '#lib/components/icon/Icon.svelte'
-	import type { MenuActionItem } from '#lib/components/menu/types.ts'
-	import SplitButton from '#lib/components/SplitButton.svelte'
+	import { usePageArtwork } from '#lib/components/page-artwork.svelte.ts'
+	import { getSquareBannerUrl } from '#lib/helpers/utils/youtube-image.ts'
 
 	interface Props {
 		name: string
@@ -16,8 +17,12 @@
 		canPlay: boolean
 		onplay: () => void
 		onshuffle: () => void
-		/** Other ways of playing the artist. */
-		playMenuItems?: readonly MenuActionItem[]
+		/** Plays songs similar to those of the artist. */
+		onradio?: () => void
+		/** The header of the page floats on top, so without a picture it needs space. */
+		isBelowHeader?: boolean
+		/** Lets the picture reach the edges of the page. */
+		pictureClass?: ClassValue
 		actions?: Snippet
 	}
 
@@ -31,66 +36,67 @@
 		canPlay,
 		onplay,
 		onshuffle,
-		playMenuItems,
+		onradio,
+		isBelowHeader = false,
+		pictureClass,
 		actions,
 	}: Props = $props()
 
 	const LONG_DESCRIPTION_LENGTH = 220
 
-	let brokenImage = $state('')
-	let brokenBanner = $state('')
+	let brokenImages = $state.raw<readonly string[]>([])
 	let isExpanded = $state(false)
 
-	const hasBanner = $derived(banner !== '' && banner !== brokenBanner)
+	const hasBanner = $derived(banner !== '' && !brokenImages.includes(banner))
+	const picture = $derived(
+		[banner, image].find((url) => url !== '' && !brokenImages.includes(url)) ?? '',
+	)
+	usePageArtwork(() => picture)
+
+	const squareBanner = $derived(hasBanner ? getSquareBannerUrl(banner) : undefined)
 	const shownFacts = $derived(facts.filter(Boolean))
 	const isLongDescription = $derived(description.length > LONG_DESCRIPTION_LENGTH)
 </script>
 
-<header class="@container flex flex-col">
-	{#if hasBanner}
-		<div class="h-36 overflow-hidden rounded-3xl bg-surfaceContainerHigh @xl:h-56 @4xl:h-72">
+<header data-part="artist-header" class="@container flex flex-col">
+	{#if picture}
+		<!-- A portrait is too small for wide pages, there it becomes a circle. -->
+		<picture
+			class={[
+				'picture block shrink-0 overflow-hidden',
+				hasBanner ? 'banner' : ['portrait', isBelowHeader ? 'below-header' : '@xl:mt-5'],
+				pictureClass,
+			]}
+		>
+			{#if squareBanner}
+				<source srcset={squareBanner} media="(width < 40rem)">
+			{/if}
 			<img
-				src={banner}
-				alt=""
+				src={picture}
+				alt={name}
 				decoding="async"
 				draggable="false"
 				class="size-full object-cover object-top"
-				onerror={() => (brokenBanner = banner)}
+				onerror={() => (brokenImages = [...brokenImages, picture])}
 			>
+		</picture>
+	{:else}
+		<div
+			class={[
+				'grid size-32 place-items-center rounded-full bg-surfaceContainerHigh @xl:size-40',
+				isBelowHeader ? 'mt-(--app-header-height)' : 'mt-5',
+			]}
+		>
+			<Icon type="person" class="size-16 text-onSurfaceVariant" />
 		</div>
 	{/if}
 
 	<div
-		class={[
-			'flex flex-col items-center gap-4 @xl:flex-row @xl:flex-wrap @xl:items-end @xl:gap-x-6',
-			hasBanner ? '-mt-14 @xl:px-6' : 'pt-2',
-		]}
+		class="mt-4 flex flex-col gap-5 @xl:flex-row @xl:flex-wrap @xl:items-end @xl:justify-between"
 	>
-		<div
-			class={[
-				'grid size-32 shrink-0 place-items-center overflow-hidden rounded-full bg-surfaceContainerHigh @xl:size-40',
-				hasBanner && 'ring-4 ring-surface',
-			]}
-		>
-			{#if image && image !== brokenImage}
-				<img
-					src={image}
-					alt={name}
-					decoding="async"
-					draggable="false"
-					class="size-full object-cover"
-					onerror={() => (brokenImage = image)}
-				>
-			{:else}
-				<Icon type="person" class="size-16 text-onSurfaceVariant" />
-			{/if}
-		</div>
-
-		<div
-			class="flex min-w-0 flex-1 flex-col items-center gap-1 text-center @xl:items-start @xl:text-left"
-		>
+		<div class="flex min-w-0 flex-col gap-1">
 			<h1
-				class="flex max-w-full items-center gap-2 text-headline-md font-semibold text-onSurface @4xl:text-display-sm"
+				class="flex max-w-full items-center gap-2 text-headline-lg font-semibold text-onSurface @4xl:text-display-md"
 			>
 				<span class="line-clamp-2 min-w-0 break-words">{name}</span>
 				{#if isVerified}
@@ -104,39 +110,36 @@
 					</span>
 				{/if}
 			</h1>
-			{#if shownFacts.length > 0}
-				<p class="text-body-md text-onSurfaceVariant">{shownFacts.join(' · ')}</p>
-			{/if}
+			{#each shownFacts as fact (fact)}
+				<p class="text-body-lg text-onSurfaceVariant">{fact}</p>
+			{/each}
 		</div>
 
-		<div
-			class="flex flex-wrap items-center justify-center gap-2 @xl:w-full @xl:justify-start @4xl:w-auto"
-		>
-			{#if playMenuItems}
-				<SplitButton
-					label={m.play()}
-					icon="play"
+		<div class="flex items-center gap-2">
+			<div class="connected grow">
+				{#if onradio}
+					<IconButton icon="radio" tooltip={m.artistRadio()} onclick={onradio} />
+				{/if}
+				<IconButton icon="shuffle" tooltip={m.shuffle()} disabled={!canPlay} onclick={onshuffle} />
+				<Button
+					kind="blank"
+					class={['play', !canPlay && 'opacity-54']}
 					disabled={!canPlay}
 					onclick={onplay}
-					menuItems={playMenuItems}
-				/>
-			{:else}
-				<Button kind="filled" disabled={!canPlay} onclick={onplay}>
-					<Icon type="play" />
-					{m.play()}
+				>
+					<Icon type="play" class="size-7" />
+					<span class="text-title-md">{m.play()}</span>
 				</Button>
-			{/if}
-			<Button kind="toned" disabled={!canPlay} onclick={onshuffle}>
-				<Icon type="shuffle" />
-				{m.shuffle()}
-			</Button>
+			</div>
 			{@render actions?.()}
 		</div>
 	</div>
 
 	{#if description}
 		<div class="mt-5 max-w-180 text-body-md text-onSurfaceVariant select-text">
-			<p class={['whitespace-pre-line', !isExpanded && isLongDescription && 'line-clamp-3']}>
+			<p
+				class={['whitespace-pre-line', !isExpanded && isLongDescription && 'line-clamp-2 @xl:line-clamp-3']}
+			>
 				{description}
 			</p>
 			{#if isLongDescription}
@@ -152,3 +155,66 @@
 		</div>
 	{/if}
 </header>
+
+<style lang="postcss">
+	@reference '../../../app.css';
+
+	/* Fades into the page, whatever its color is. */
+	.picture {
+		mask-image: linear-gradient(to bottom, #000 60%, transparent);
+	}
+
+	.banner,
+	.portrait {
+		aspect-ratio: 1;
+		max-height: 55dvh;
+	}
+
+	@container (width >= --theme(--container-xl)) {
+		.banner {
+			aspect-ratio: auto;
+			max-height: none;
+			height: clamp(--spacing(70), 45dvh, --spacing(110));
+		}
+
+		.portrait {
+			width: --spacing(40);
+			margin-inline: 0;
+			border-radius: 50%;
+			mask-image: none;
+		}
+
+		.below-header {
+			margin-top: var(--app-header-height);
+		}
+	}
+
+	.connected {
+		display: flex;
+		gap: --spacing(0.5);
+
+		& > :global(*) {
+			width: --spacing(14);
+			height: --spacing(13);
+			border-radius: var(--radius-sm);
+			background-color: var(--color-secondaryContainer);
+			color: var(--color-onSecondaryContainer);
+		}
+
+		& > :global(:first-child) {
+			border-start-start-radius: --spacing(6.5);
+			border-end-start-radius: --spacing(6.5);
+		}
+
+		& > :global(.play) {
+			flex-grow: 1;
+			justify-content: center;
+			gap: --spacing(2);
+			min-width: --spacing(40);
+			border-start-end-radius: --spacing(6.5);
+			border-end-end-radius: --spacing(6.5);
+			background-color: var(--color-primary);
+			color: var(--color-onPrimary);
+		}
+	}
+</style>

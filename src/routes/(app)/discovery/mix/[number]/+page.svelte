@@ -2,10 +2,13 @@
 	import { onMount } from 'svelte'
 	import CollectionView from '#lib/components/discovery/CollectionView.svelte'
 	import DiscoveryPage from '#lib/components/discovery/DiscoveryPage.svelte'
+	import { getMixCover } from '#lib/components/discovery/mix-cover.ts'
 	import PageMessage from '#lib/components/discovery/PageMessage.svelte'
 	import SongsPlaceholder from '#lib/components/discovery/SongsPlaceholder.svelte'
 	import { saveAsPlaylistWithFeedback } from '#lib/components/discovery/save-collection.ts'
+	import { getQueueMenuItems } from '#lib/components/discovery/song-menu-items.ts'
 	import { SongsController } from '#lib/components/discovery/songs-controller.svelte.ts'
+	import MenuButton from '#lib/components/MenuButton.svelte'
 	import { discoveryHome } from '#lib/discovery/recommendations/home-state.svelte.ts'
 
 	const { data } = $props()
@@ -26,12 +29,17 @@
 	}
 </script>
 
-<DiscoveryPage {title}>
+<DiscoveryPage {title} isHeaderOverlay={Boolean(mix)}>
+	{#snippet headerActions()}
+		{#if mix}
+			<MenuButton menuItems={() => getQueueMenuItems(mix.songs, title, store)} />
+		{/if}
+	{/snippet}
 	{#if mix}
 		<CollectionView
 			kind={m.discoveryMixes()}
 			{title}
-			image={mix.songs[0]?.artwork ?? ''}
+			image={getMixCover(mix)}
 			description={mix.artists.join(', ')}
 			songs={mix.songs}
 			{store}

@@ -183,18 +183,25 @@ export const getThemePaletteRgbEntries = (argb: number): ThemeEntry[] => {
 	})
 }
 
-const clearThemeCssVariables = (): void => {
-	for (const [key] of PALETTE_TOKENS_GENERATION_ENTRIES) {
-		document.documentElement.style.removeProperty(`--color-${key}`)
+const THEME_STYLE_ID = 'adi-music-theme'
+
+/** Not set as inline styles, which the CSS of the listener could not override. */
+const setThemeCss = (css: string): void => {
+	let style = document.getElementById(THEME_STYLE_ID)
+	if (!style) {
+		style = document.createElement('style')
+		style.id = THEME_STYLE_ID
+		document.head.append(style)
 	}
+	style.textContent = css
 }
 
 const setThemeCssVariables = (argb: number): void => {
-	const palette = getThemePaletteRgbEntries(argb)
+	const declarations = getThemePaletteRgbEntries(argb).map(
+		([key, hex]) => `--color-${key}: ${hex};`,
+	)
 
-	for (const [key, hex] of palette) {
-		document.documentElement.style.setProperty(`--color-${key}`, hex)
-	}
+	setThemeCss(`:root { ${declarations.join(' ')} }`)
 }
 
 /** @public */
@@ -203,7 +210,7 @@ export const updateThemeCssVariables = (
 	_isDark?: boolean,
 ): void => {
 	if (argbOrHex === null) {
-		clearThemeCssVariables()
+		setThemeCss('')
 		return
 	}
 

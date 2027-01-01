@@ -5,7 +5,9 @@
 	import { RemoteResource } from '#lib/components/discovery/remote-resource.svelte.ts'
 	import SongsPlaceholder from '#lib/components/discovery/SongsPlaceholder.svelte'
 	import { importPlaylistWithFeedback } from '#lib/components/discovery/save-collection.ts'
+	import { getQueueMenuItems } from '#lib/components/discovery/song-menu-items.ts'
 	import { SongsController } from '#lib/components/discovery/songs-controller.svelte.ts'
+	import MenuButton from '#lib/components/MenuButton.svelte'
 	import { getPlaylistPreview } from '#lib/discovery/catalog.ts'
 	import { formatProgress, playlistImports } from '#lib/discovery/playlist-imports.svelte.ts'
 
@@ -18,7 +20,12 @@
 	const songCount = $derived(playlist?.trackCount ?? undefined)
 </script>
 
-<DiscoveryPage title={playlist?.title || m.playlist()}>
+<DiscoveryPage title={playlist?.title || m.playlist()} isHeaderOverlay={Boolean(playlist)}>
+	{#snippet headerActions()}
+		{#if playlist}
+			<MenuButton menuItems={() => getQueueMenuItems(playlist.songs, playlist.title, store)} />
+		{/if}
+	{/snippet}
 	{#if playlist}
 		<CollectionView
 			kind={m.playlist()}
@@ -31,7 +38,8 @@
 			origin={{ type: 'playlist', name: playlist.title }}
 			save={progress
 				? {
-						label: `${m.libraryCancel()} · ${formatProgress(progress)}`,
+						label: m.libraryCancel(),
+						status: formatProgress(progress),
 						icon: 'close',
 						action: () => playlistImports.cancel(data.id),
 					}

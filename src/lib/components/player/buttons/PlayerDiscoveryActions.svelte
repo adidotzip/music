@@ -3,6 +3,8 @@
 	import { saveDiscoverySong } from '#lib/discovery/save-track.ts'
 	import { songFromTrack } from '#lib/discovery/song.ts'
 
+	const { class: className }: { class?: ClassValue } = $props()
+
 	const player = usePlayer()
 	const dialogs = useDialogsStore()
 
@@ -35,6 +37,7 @@
 	<IconButton
 		icon="addPlaylist"
 		tooltip={m.libraryAddToPlaylist()}
+		class={className}
 		disabled={isSaving}
 		onclick={addToPlaylist}
 	/>

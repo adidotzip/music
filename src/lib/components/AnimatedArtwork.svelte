@@ -13,6 +13,10 @@
 		fallbackIcon?: IconType | false
 		/** The picture stands still, for example while the music is paused. */
 		isPaused?: boolean
+		/** Prefers the portrait version. */
+		isTall?: boolean
+		/** Called with width by height once the picture moves, without it when it no longer can. */
+		onmotionchange?: (ratio: number | undefined) => void
 		class?: ClassValue
 		children?: Snippet
 	}
@@ -25,6 +29,8 @@
 		alt,
 		fallbackIcon,
 		isPaused = false,
+		isTall = false,
+		onmotionchange,
 		class: className,
 		children,
 	}: Props = $props()
@@ -77,7 +83,7 @@
 		try {
 			const artwork = await getAnimatedArtwork(artist, album, title)
 			if (artwork && !signal.aborted) {
-				await attachStream(element, artwork.url, signal)
+				await attachStream(element, (isTall && artwork.urlTall) || artwork.url, signal)
 			}
 		} catch (error) {
 			console.warn('Animated artwork is unavailable', error)
@@ -126,6 +132,7 @@
 		return () => {
 			controller.abort()
 			isPlaying = false
+			onmotionchange?.(undefined)
 			element.pause()
 			element.removeAttribute('src')
 			element.load()
@@ -162,8 +169,9 @@
 				playsinline
 				preload="none"
 				aria-hidden="true"
-				onplaying={() => {
+				onplaying={({ currentTarget }) => {
 					isPlaying = true
+					onmotionchange?.(currentTarget.videoWidth / currentTarget.videoHeight)
 				}}
 			></video>
 		{/if}

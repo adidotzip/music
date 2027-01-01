@@ -8,11 +8,12 @@
 		store: SongsController
 		detail?: 'album' | 'none'
 		firstPosition?: number
+		isNumbered?: boolean
 		/** Plays the song at this index in the context of the list. */
 		onplay?: (index: number) => void
 	}
 
-	const { songs, store, detail, firstPosition = 1, onplay }: Props = $props()
+	const { songs, store, detail, firstPosition = 1, isNumbered, onplay }: Props = $props()
 </script>
 
 <div class="@container flex flex-col gap-1" role="list">
@@ -21,6 +22,7 @@
 			{song}
 			{store}
 			{detail}
+			{isNumbered}
 			position={firstPosition + index}
 			onplay={onplay && (() => onplay(index))}
 		/>

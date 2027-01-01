@@ -205,6 +205,7 @@ export const createQueueRows = (player: QueueTabPlayer) => {
 	const listProps = {
 		source,
 		showFavoriteButton: false,
+		isUniform: true,
 		predefinedMenuItems: { playNext: false, addToQueue: false },
 		menuItems: trackMenuItems,
 		multiSelectMenuItems,

@@ -70,7 +70,9 @@ describe('theme CSS variables', () => {
 		updateThemeCssVariables('#cc9724')
 
 		for (const [role, hex] of getThemePaletteRgbEntries(0xff_cc_97_24)) {
-			expect(document.documentElement.style.getPropertyValue(`--color-${role}`)).toBe(hex)
+			expect(
+				getComputedStyle(document.documentElement).getPropertyValue(`--color-${role}`),
+			).toBe(hex)
 		}
 	})
 
@@ -78,7 +80,9 @@ describe('theme CSS variables', () => {
 		updateThemeCssVariables(0)
 
 		for (const [role, hex] of getThemePaletteRgbEntries(0)) {
-			expect(document.documentElement.style.getPropertyValue(`--color-${role}`)).toBe(hex)
+			expect(
+				getComputedStyle(document.documentElement).getPropertyValue(`--color-${role}`),
+			).toBe(hex)
 		}
 	})
 
@@ -87,7 +91,9 @@ describe('theme CSS variables', () => {
 		updateThemeCssVariables(null)
 
 		for (const role of PALETTE_TOKENS_KEYS) {
-			expect(document.documentElement.style.getPropertyValue(`--color-${role}`)).toBe('')
+			expect(
+				getComputedStyle(document.documentElement).getPropertyValue(`--color-${role}`),
+			).toBe('')
 		}
 	})
 
@@ -96,7 +102,9 @@ describe('theme CSS variables', () => {
 		updateThemeCssVariables('#6750a4')
 
 		for (const [role, hex] of getThemePaletteRgbEntries(argbFromHex('#6750a4'))) {
-			expect(document.documentElement.style.getPropertyValue(`--color-${role}`)).toBe(hex)
+			expect(
+				getComputedStyle(document.documentElement).getPropertyValue(`--color-${role}`),
+			).toBe(hex)
 		}
 	})
 })

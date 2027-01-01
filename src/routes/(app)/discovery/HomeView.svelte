@@ -4,6 +4,7 @@
 	import { getArtistHref, getPlaylistHref } from '#lib/components/discovery/catalog-navigation.ts'
 	import MediaCard from '#lib/components/discovery/MediaCard.svelte'
 	import MediaShelf from '#lib/components/discovery/MediaShelf.svelte'
+	import { getMixCover } from '#lib/components/discovery/mix-cover.ts'
 	import PageMessage from '#lib/components/discovery/PageMessage.svelte'
 	import SongsPlaceholder from '#lib/components/discovery/SongsPlaceholder.svelte'
 	import { getQueueMenuItems } from '#lib/components/discovery/song-menu-items.ts'
@@ -115,7 +116,7 @@
 					<MediaCard
 						{title}
 						subtitle={mix.artists.join(', ')}
-						image={mix.songs[0]?.artwork ?? ''}
+						image={getMixCover(mix)}
 						fallbackIcon="playlistMusic"
 						href={resolve('/(app)/discovery/mix/[number]', { number: String(mix.number) })}
 						oncontextmenu={(event) => showMixMenu(event, mix.songs, title)}

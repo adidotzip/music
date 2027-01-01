@@ -77,7 +77,7 @@
 	}
 </script>
 
-<section class="flex min-w-0 flex-col gap-2" aria-labelledby={headingId}>
+<section data-part="shelf" class="flex min-w-0 flex-col gap-2" aria-labelledby={headingId}>
 	<header class="flex min-h-11 items-center gap-2">
 		<div class="min-w-0 grow">
 			<h2 id={headingId} class="truncate text-title-lg font-semibold text-onSurface">{title}</h2>

@@ -76,7 +76,7 @@
 	class={[
 		'mx-auto flex w-full max-w-(--app-max-content-width) grow flex-col px-4 pt-(--safe-area-inset-top) pb-[calc(var(--bottom-overlay-height)+3rem)] sm:pr-8',
 		// The navigation rail moves to the bottom on handheld devices only.
-		isMobile() ? 'sm:pl-24' : 'pl-20 sm:pl-24',
+		isMobile() ? 'sm:pl-28' : 'pl-24 sm:pl-28',
 	]}
 >
 	<header class="flex flex-col gap-5 pt-5 pb-6 sm:pt-8">

@@ -2,13 +2,11 @@
 	import { MediaQuery } from 'svelte/reactivity'
 	import AnimatedArtwork from '#lib/components/AnimatedArtwork.svelte'
 	import Artwork from '#lib/components/Artwork.svelte'
-	import Button from '#lib/components/Button.svelte'
+	import CollectionHero from '#lib/components/CollectionHero.svelte'
 	import Header from '#lib/components/Header.svelte'
-	import Icon from '#lib/components/icon/Icon.svelte'
 	import MenuButton from '#lib/components/MenuButton.svelte'
 	import type { MenuActionItem, MenuItem } from '#lib/components/menu/types.ts'
 	import { getPlaylistMenuItems } from '#lib/components/playlists/playlist-menu-items.ts'
-	import SplitButton from '#lib/components/SplitButton.svelte'
 	import TracksListContainer from '#lib/components/tracks/TracksListContainer.svelte'
 	import {
 		createTrackRowsSource,
@@ -17,14 +15,19 @@
 		trackIdRows,
 	} from '#lib/components/tracks/track-rows.svelte.ts'
 	import type { TrackRowLocator } from '#lib/components/tracks/use-track-menu-items.ts'
-	import { type Playlist, UNKNOWN_ITEM } from '#lib/db/entities.ts'
+	import type { Playlist } from '#lib/db/entities.ts'
 	import { initPageQueries } from '#lib/db/query/page-query.svelte.ts'
+	import { createQuery } from '#lib/db/query/query.ts'
+	import { formatDuration } from '#lib/helpers/utils/format-duration.ts'
 	import {
 		createManagedArtwork,
 		getAlbumManagedArtworkSource,
+		getTrackManagedArtworkSource,
 	} from '#lib/library/artwork/managed-artwork.svelte.ts'
-	import { formatArtists, formatNameOrUnknown } from '#lib/library/format.ts'
+	import { formatArtists, formatNameOrUnknown, knownOrUndefined } from '#lib/library/format.ts'
+	import { getTracksDuration } from '#lib/library/get/ids.ts'
 	import type { AlbumData, TrackData } from '#lib/library/get/value.ts'
+	import { createTrackQuery } from '#lib/library/get/value-queries.ts'
 	import {
 		FAVORITE_PLAYLIST_ID,
 		removeTrackEntryFromPlaylist,
@@ -119,6 +122,12 @@
 		return items.length > 0 ? items : null
 	})
 
+	const headerMenuItems = $derived<MenuItem[]>([
+		...playMenuItems,
+		...(menuItems ? [{ separator: true } as const, ...menuItems] : []),
+	])
+	const hasHeader = $derived(!(isWideLayout.current && main.librarySplitLayoutEnabled))
+
 	const description = $derived(slug === 'playlists' && (item as Playlist).description)
 
 	const artists = $derived(slug === 'albums' && formatArtists((item as AlbumData).artists))
@@ -145,18 +154,45 @@
 			: trackIdRows(() => value.trackIds)
 	})
 
+	const durationQuery = createQuery({
+		key: () => [slug, item.id, rows.count],
+		fetcher: () => getTracksDuration(rows.trackIds()),
+	})
+
+	/** Playlists have no cover of their own, unless they were imported. */
+	const firstTrackQuery = createTrackQuery(
+		() => (slug === 'playlists' ? (rows.trackIds()[0] ?? 0) : 0),
+		{ allowEmpty: true },
+	)
+	const firstTrack = $derived(firstTrackQuery.value)
+	const trackArtworkSrc = createManagedArtwork(() =>
+		getTrackManagedArtworkSource(firstTrack, 'large'),
+	)
+	const coverSrc = $derived(
+		slug === 'playlists'
+			? ((item as Playlist).source?.artworkUrl ?? trackArtworkSrc() ?? firstTrack?.artworkUrl)
+			: artworkSrc(),
+	)
+
 	const tracksSource = createTrackRowsSource(() => rows, {
 		queueOrigin: () => queueOrigin,
 	})
 </script>
 
-{#if !(isWideLayout.current && main.librarySplitLayoutEnabled)}
-	<Header title={data.singularTitle()} />
+{#if hasHeader}
+	<Header isOverlay>
+		<MenuButton menuItems={() => headerMenuItems} />
+	</Header>
 {/if}
+
+{#snippet artistNames()}
+	{artists}
+{/snippet}
 
 {#snippet tracksList()}
 	<TracksListContainer
 		source={tracksSource}
+		isNumbered={slug === 'albums'}
 		predefinedMenuItems={{
 			viewAlbum: slug !== 'albums',
 			viewArtist: slug !== 'artists',
@@ -173,73 +209,61 @@
 			name={item.name}
 			trackCount={rows.count}
 			albumIds={data.artistAlbumsQuery.value}
-			{menuItems}
-			{playMenuItems}
+			menuItems={headerMenuItems}
+			{hasHeader}
 			onplay={(start) => player.playFrom(start, rows.trackIds(), queueOrigin)}
 			tracks={tracksList}
 		/>
 	{:else}
-		<section class="flex w-full flex-col gap-5 py-5 @2xl:flex-row @2xl:items-center">
-			{#if slug === 'albums'}
-				<AnimatedArtwork
-					artist={formatArtists((item as AlbumData).artists)}
-					album={(item as AlbumData).name}
-					src={artworkSrc()}
-					alt={item.name}
-					fallbackIcon="album"
-					class="mx-auto aspect-square w-full max-w-64 shrink-0 rounded-2xl @2xl:mx-0 @2xl:w-56"
-				/>
-			{:else}
-				<Artwork
-					src={artworkSrc() ?? (item as Playlist).source?.artworkUrl}
-					fallbackIcon="playlist"
-					class="mx-auto h-49 shrink-0 rounded-2xl"
-				/>
-			{/if}
-
-			<div class="flex min-w-0 grow flex-col justify-center gap-2 text-center @2xl:text-left">
-				<div class="text-label-lg text-onSurfaceVariant">
-					{data.singularTitle()}
-				</div>
-				<h1 class="text-headline-md font-semibold text-onSurface">
-					{formatNameOrUnknown(item.name)}
-				</h1>
-				{#if description}
-					<div class="text-body-md text-onSurfaceVariant">{description}</div>
-				{/if}
-				{#if artists}
-					<div class="text-body-lg text-onSurfaceVariant">{artists}</div>
-				{/if}
-				<div class="text-body-sm text-onSurfaceVariant">
-					{#if slug === 'albums' && (item as AlbumData).year !== UNKNOWN_ITEM}
-						{(item as AlbumData).year}
-						·
+		<div class="pb-5">
+			<CollectionHero
+				title={formatNameOrUnknown(item.name)}
+				subtitle={artists ? artistNames : undefined}
+				description={description || undefined}
+				facts={[
+					data.singularTitle(),
+					slug === 'albums' && knownOrUndefined((item as AlbumData).year),
+					m.libraryTracksCount({ count: rows.count }),
+					Boolean(durationQuery.value) && formatDuration(durationQuery.value ?? 0),
+				]}
+				hasCover={coverSrc !== undefined}
+				{coverSrc}
+				canPlay={rows.count > 0}
+				onplay={() => player.playFrom(0, rows.trackIds(), queueOrigin)}
+				onshuffle={() => player.playFrom('shuffle', rows.trackIds(), queueOrigin)}
+				save={{
+					label: m.libraryAddToPlaylist(),
+					icon: 'addPlaylist',
+					action: () => dialogs.openDialog('addToPlaylist', rows.trackIds()),
+				}}
+				isBelowHeader={hasHeader}
+				coverClass="-mx-4"
+			>
+				{#snippet cover()}
+					{#if slug === 'albums'}
+						<AnimatedArtwork
+							artist={formatArtists((item as AlbumData).artists)}
+							album={(item as AlbumData).name}
+							src={coverSrc}
+							alt={item.name}
+							fallbackIcon="album"
+							class="size-full"
+						/>
+					{:else}
+						<Artwork
+							src={coverSrc}
+							fallbackIcon={isFavoritesView ? 'favorite' : 'playlist'}
+							class="size-full"
+						/>
 					{/if}
-					{m.libraryTracksCount({ count: rows.count })}
-				</div>
-
-				<div class="mt-3 flex flex-wrap items-center justify-center gap-2 @2xl:justify-start">
-					<SplitButton
-						label={m.play()}
-						icon="play"
-						disabled={rows.count === 0}
-						onclick={() => player.playFrom(0, rows.trackIds(), queueOrigin)}
-						menuItems={playMenuItems}
-					/>
-					<Button
-						kind="toned"
-						disabled={rows.count === 0}
-						onclick={() => player.playFrom('shuffle', rows.trackIds(), queueOrigin)}
-					>
-						<Icon type="shuffle" />
-						{m.shuffle()}
-					</Button>
-					{#if menuItems}
-						<MenuButton tooltip={m.more()} menuItems={() => menuItems} />
+				{/snippet}
+				{#snippet actions()}
+					{#if !hasHeader}
+						<MenuButton menuItems={() => headerMenuItems} />
 					{/if}
-				</div>
-			</div>
-		</section>
+				{/snippet}
+			</CollectionHero>
+		</div>
 
 		{#if slug === 'playlists' && isCatalogAvailable}
 			<div class="pb-4">

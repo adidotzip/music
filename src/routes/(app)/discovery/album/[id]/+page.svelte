@@ -7,7 +7,9 @@
 	import { RemoteResource } from '#lib/components/discovery/remote-resource.svelte.ts'
 	import SongsPlaceholder from '#lib/components/discovery/SongsPlaceholder.svelte'
 	import { saveAsPlaylistWithFeedback } from '#lib/components/discovery/save-collection.ts'
+	import { getQueueMenuItems } from '#lib/components/discovery/song-menu-items.ts'
 	import { SongsController } from '#lib/components/discovery/songs-controller.svelte.ts'
+	import MenuButton from '#lib/components/MenuButton.svelte'
 	import { getAlbumDetails } from '#lib/discovery/catalog.ts'
 
 	const { data } = $props()
@@ -33,7 +35,12 @@
 	}
 </script>
 
-<DiscoveryPage title={album?.title ?? m.album()}>
+<DiscoveryPage title={album?.title ?? m.album()} isHeaderOverlay={Boolean(album)}>
+	{#snippet headerActions()}
+		{#if album}
+			<MenuButton menuItems={() => getQueueMenuItems(album.songs, album.title, store)} />
+		{/if}
+	{/snippet}
 	{#if album}
 		<CollectionView
 			kind={[getReleaseKindLabel(album.kind), album.year].filter(Boolean).join(' · ')}
@@ -41,7 +48,7 @@
 			image={album.thumbnail}
 			description={album.description}
 			songs={album.songs}
-			detail="none"
+			isNumbered
 			{store}
 			origin={{ type: 'album', name: album.title }}
 			save={{

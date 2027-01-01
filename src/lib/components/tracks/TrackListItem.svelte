@@ -29,6 +29,8 @@
 		selected: boolean
 		showReorderButton?: boolean
 		showFavoriteButton?: boolean
+		isNumbered?: boolean
+		isUniform?: boolean
 		reorderDragging?: boolean
 		reorderInsertBefore?: boolean
 		reorderInsertAfter?: boolean
@@ -42,14 +44,16 @@
 	const {
 		trackId,
 		style,
-		active,
-		activePlaying,
+		active: isActive,
+		activePlaying: isActivePlaying,
 		class: className,
 		selectionEnabled,
 		selectionHover,
 		selected,
 		showReorderButton = false,
 		showFavoriteButton = true,
+		isNumbered = false,
+		isUniform = false,
 		reorderDragging = false,
 		reorderInsertBefore = false,
 		reorderInsertAfter = false,
@@ -60,6 +64,9 @@
 		onReorderPointerDown,
 		toggleSelection,
 	}: Props = $props()
+
+	const active = $derived(isActive && !isUniform)
+	const activePlaying = $derived(isActivePlaying && !isUniform)
 
 	// rowIndexProp rerenders a lot even when it doesn't change
 	const rowIndex = $derived(rowIndexProp)
@@ -81,7 +88,7 @@
 
 	/** Only tracks with an online source can be in the library without their audio. */
 	const onlineState = $derived.by(() => {
-		if (!track || externalTrack || getSavedYouTubeVideoId(track) === undefined) {
+		if (isUniform || !track || externalTrack || getSavedYouTubeVideoId(track) === undefined) {
 			return undefined
 		}
 
@@ -97,6 +104,13 @@
 	const menu = useMenu()
 	const menuItemsWithItem = $derived(track && menuItems?.bind(null, track))
 </script>
+
+{#snippet playingBars()}
+	{const barClassName = 'playing-bar h-5 w-[3px] origin-bottom rounded-sm bg-current'}
+	<span class={barClassName}></span>
+	<span class={[barClassName, '[--ani-delay:0.2s]']}></span>
+	<span class={[barClassName, '[--ani-delay:0.4s]']}></span>
+{/snippet}
 
 <ListItem
 	{style}
@@ -152,20 +166,31 @@
 	{/if}
 
 	<div role="gridcell">
-		<Artwork
-			src={coverSrc}
-			alt={track?.name}
-			class={['mr-4 hidden! h-10 w-10 rounded-sm @xs:flex!', loading && 'opacity-50']}
-		>
-			{#if activePlaying}
-				{const barClassName = 'playing-bar h-5 w-[3px] origin-bottom rounded-sm bg-[white]'}
-				<div class="absolute inset-0 flex items-center justify-center gap-1 bg-scrim/40">
-					<span class={barClassName}></span>
-					<span class={[barClassName, '[--ani-delay:0.2s]']}></span>
-					<span class={[barClassName, '[--ani-delay:0.4s]']}></span>
-				</div>
-			{/if}
-		</Artwork>
+		{#if isNumbered}
+			<div
+				class="mr-3 flex w-7 items-center justify-center gap-1 text-title-sm text-primary tabular-nums"
+			>
+				{#if activePlaying}
+					{@render playingBars()}
+				{:else}
+					<span class={[!active && 'text-onSurfaceVariant']}>{track?.trackNo || rowIndex + 1}</span>
+				{/if}
+			</div>
+		{:else}
+			<Artwork
+				src={coverSrc}
+				alt={track?.name}
+				class={['mr-4 hidden! h-10 w-10 rounded-sm @xs:flex!', loading && 'opacity-50']}
+			>
+				{#if activePlaying}
+					<div
+						class="absolute inset-0 flex items-center justify-center gap-1 bg-scrim/40 text-white"
+					>
+						{@render playingBars()}
+					</div>
+				{/if}
+			</Artwork>
+		{/if}
 	</div>
 
 	{#if loading}
@@ -230,7 +255,7 @@
 			/>
 
 			<div
-				class={['items-center justify-end gap-1', selectionEnabled ? 'flex' : 'hidden @sm:flex']}
+				class={['items-center justify-end gap-1', selectionEnabled || isNumbered ? 'flex' : 'hidden @sm:flex']}
 			>
 				<div class="relative grid w-11 items-center justify-items-end">
 					{#if !selectionEnabled}

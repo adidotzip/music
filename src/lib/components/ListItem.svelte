@@ -31,6 +31,7 @@
 </script>
 
 <div
+	data-part="song"
 	{@attach ripple()}
 	{style}
 	{tabindex}

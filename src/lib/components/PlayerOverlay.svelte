@@ -22,6 +22,7 @@
 
 <div
 	id="mini-player"
+	data-part="mini-player"
 	class={[
 		'pointer-events-auto mx-auto w-full max-w-225 min-w-0 justify-between overflow-hidden rounded-2xl border border-primary/10 bg-secondaryContainer text-onSecondaryContainer contain-content view-name-[pl-card] sm:h-auto sm:rounded-3xl active-view-player:border-transparent',
 		className,

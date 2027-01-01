@@ -18,6 +18,7 @@
 		tabindex?: number
 		ariaLabel?: string
 		'aria-current'?: 'page'
+		'aria-pressed'?: boolean
 		tooltip?: string
 		children?: Snippet
 		onclick?: (event: MouseEvent) => void
@@ -53,6 +54,8 @@
 	this={(disabled ? 'button' : as) as AllowedButtonElement}
 	{@attach ripple({ stopPropagation: true })}
 	{@attach tooltip(tooltipMessage)}
+	data-part="button"
+	data-kind={kind}
 	{...restProps}
 	{tabindex}
 	{type}

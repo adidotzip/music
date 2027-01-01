@@ -103,6 +103,13 @@ export const getVisibleTracksCount = async (): Promise<number> => {
 	return count
 }
 
+/** How long all of them play, in seconds. */
+export const getTracksDuration = async (trackIds: readonly number[]): Promise<number> => {
+	const tracks = await getLibraryIndex('tracks')
+
+	return trackIds.reduce((total, id) => total + (tracks.get(id)?.duration ?? 0), 0)
+}
+
 export const dbGetAlbumTracksIdsByName = async (albumName: string): Promise<number[]> => {
 	const db = await getDatabase()
 	const tracksIds = await db.getAllKeysFromIndex(

@@ -17,6 +17,9 @@ export class MainStore {
 		return this.motion === 'auto' ? prefersReducedMotion.current : this.motion === 'reduced'
 	}
 
+	/** Picture of the playlist, album or artist on the page, whose color goes before that of the song. */
+	pageArtworkSrc: string | undefined = $state()
+
 	visualEffects: VisualEffectsOption = $state('auto')
 	#isRenderingSlow: boolean = $state(false)
 

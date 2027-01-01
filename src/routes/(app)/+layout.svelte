@@ -25,6 +25,7 @@
 	import { setPlayerStoreContext } from '#lib/stores/player/use-store.ts'
 	import AudioDropZone from './layout/AudioDropZone.svelte'
 	import { setupAppInstallPromptListeners } from './layout/app-install-prompt.ts'
+	import { describeDocument } from './layout/describe-document.svelte.ts'
 	import { scheduleLyricsCleanup } from './layout/schedule-lyrics-cleanup.ts'
 	import {
 		type DirectoriesPermissionPromptSnackbarArg,
@@ -54,6 +55,7 @@
 	setupGlobalMenu()
 	setupAppInstallPromptListeners()
 	scheduleLyricsCleanup()
+	describeDocument(player)
 
 	const { children } = $props()
 
@@ -72,10 +74,10 @@
 	const isBottomNavShown = $derived(mobileDestination !== undefined)
 
 	/** Returning to the library opens the collection that was looked at last. */
-	let lastCollection = $state<LibraryStoreName>('albums')
+	let lastCollection = $state<LibraryStoreName>('tracks')
 	$effect(() => {
 		const { slug } = page.params
-		if (slug === 'albums' || slug === 'artists' || slug === 'playlists') {
+		if (slug && mobileDestination === 'library') {
 			lastCollection = slug
 		}
 	})
@@ -84,7 +86,7 @@
 		resolve('/(app)/library/[[slug=libraryEntities]]', { slug })
 	const mobileHrefs = $derived({
 		search: `${getLibraryHref('tracks')}${SEARCH_HASH}`,
-		home: getLibraryHref('tracks'),
+		home: resolve('/(app)/home'),
 		discovery: resolve('/(app)/discovery'),
 		library: getLibraryHref(lastCollection),
 		settings: resolve('/(app)/settings'),

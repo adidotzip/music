@@ -10,6 +10,8 @@
 		value: number
 		disabled?: boolean
 		vertical?: boolean
+		/** A slim line with a short thumb. For horizontal sliders. */
+		thin?: boolean
 		onSeekStart?: () => void
 		onSeekEnd?: () => void
 	}
@@ -22,6 +24,7 @@
 		value = $bindable(0),
 		disabled,
 		vertical = false,
+		thin = false,
 		onSeekStart,
 		onSeekEnd,
 	}: Props = $props()
@@ -101,6 +104,7 @@
 </script>
 
 <div
+	data-part="slider"
 	class={['slider relative flex overflow-hidden select-none', vertical ? 'h-full' : 'w-full']}
 	bind:clientWidth={
 		null,
@@ -158,7 +162,8 @@
 		<div
 			class={[
 				'thumb rounded-lg transition-transform',
-				vertical ? 'h-1 w-full' : 'h-full w-1',
+				vertical ? 'h-1 w-full' : 'w-1',
+				!vertical && (thin ? 'my-3 h-5' : 'h-full'),
 				disabled ? 'bg-onSurface/38' : 'bg-primary',
 			]}
 		></div>
@@ -167,7 +172,8 @@
 	<div
 		class={[
 			'pointer-events-none absolute inset-0 self-end overflow-clip transition-[border-radius] duration-50 contain-strict',
-			vertical ? 'mx-auto h-(--slider-size) w-4' : 'my-auto h-4 w-(--slider-size)',
+			vertical ? 'mx-auto h-(--slider-size) w-4' : 'my-auto w-(--slider-size)',
+			!vertical && (thin ? 'h-1' : 'h-4'),
 		]}
 		style={getBarBorder()}
 	>
@@ -176,7 +182,7 @@
 				'absolute',
 				vertical
 					? 'rounded-t-0.5 inset-x-0 -bottom-full mx-auto h-full w-4'
-					: 'rounded-r-0.5 inset-y-0 -left-full my-auto h-4 w-full',
+					: 'rounded-r-0.5 inset-y-0 -left-full my-auto h-full w-full',
 				disabled ? 'bg-onSurface/38' : 'bg-primary',
 			]}
 			style={getTransform(vertical ? '+ 6px' : '- 6px')}
