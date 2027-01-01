@@ -1,10 +1,13 @@
 /** @public */
 export class SerialQueue {
-	#chain = Promise.resolve()
+	#chain: Promise<void> = Promise.resolve()
 
-	enqueue(promiseFn: () => Promise<void>): Promise<void> {
+	enqueue<T>(promiseFn: () => Promise<T>): Promise<T> {
 		const result = this.#chain.then(promiseFn)
-		this.#chain = result.catch(() => {})
+		this.#chain = result.then(
+			() => {},
+			() => {},
+		)
 
 		return result
 	}

@@ -1,6 +1,6 @@
 import type { Album, ImageRecord, Track } from '#lib/db/entities.ts'
 import { getOrInsertAsync } from '#lib/helpers/get-or-insert-async.ts'
-import { dbGetImageRecord, getMediumArtwork } from './images.ts'
+import { dbGetImageRecord, getLargeArtwork, getMediumArtwork } from './images.ts'
 
 class Artwork {
 	cacheKey: string
@@ -59,7 +59,7 @@ const scheduleCleanup = (artwork: Artwork) => {
 	}, oneMinute)
 }
 
-type ArtworkSourceImageSize = 'full' | 'medium' | 'small'
+type ArtworkSourceImageSize = 'large' | 'medium' | 'small'
 
 type ArtworkSource =
 	| {
@@ -75,8 +75,16 @@ type ArtworkSource =
 			size: ArtworkSourceImageSize
 	  }
 
-const getImage = (record: ImageRecord, size: ArtworkSourceImageSize): Promise<Blob> | Blob =>
-	size === 'medium' ? getMediumArtwork(record) : record[size]
+const getImage = (record: ImageRecord, size: ArtworkSourceImageSize): Promise<Blob> | Blob => {
+	switch (size) {
+		case 'large':
+			return getLargeArtwork(record)
+		case 'medium':
+			return getMediumArtwork(record)
+		default:
+			return record.small
+	}
+}
 
 const fetchArtwork = async (source: ArtworkSource): Promise<Artwork | undefined> => {
 	let blob: Blob | undefined

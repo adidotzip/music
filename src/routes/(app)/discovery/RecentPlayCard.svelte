@@ -13,7 +13,7 @@
 	const player = usePlayer()
 	const track = $derived(play.track)
 	const snapshot = $derived(play.entry.snapshot)
-	const storedArtwork = createManagedArtwork(() => getTrackManagedArtworkSource(track, 'full'))
+	const storedArtwork = createManagedArtwork(() => getTrackManagedArtworkSource(track, 'medium'))
 
 	const start = () => {
 		const song = snapshot && songFromSnapshot(snapshot)

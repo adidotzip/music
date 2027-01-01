@@ -9,7 +9,7 @@
 
 	interface Props {
 		fallbackIcon?: IconType | null
-		/** Shows the cover in its original quality where the display can make use of it. */
+		/** Shows the cover in more detail where the display can make use of it. */
 		isLarge?: boolean
 		class?: ClassValue
 		children?: Snippet
@@ -20,12 +20,12 @@
 	const track = $derived(player.activeTrack)
 	const nowPlaying = $derived(player.nowPlaying)
 
-	const originalSrc = createManagedArtwork(() =>
+	const largeSrc = createManagedArtwork(() =>
 		isLarge && (devicePixelRatio.current ?? 1) > 1
-			? getTrackManagedArtworkSource(track, 'full')
+			? getTrackManagedArtworkSource(track, 'large')
 			: undefined,
 	)
-	const src = $derived((originalSrc.isCurrent() && originalSrc()) || player.artworkSrc)
+	const src = $derived((largeSrc.isCurrent() && largeSrc()) || player.artworkSrc)
 </script>
 
 <AnimatedArtwork
