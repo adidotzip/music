@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { isPageVisible } from '#lib/helpers/page-visibility.svelte.ts'
 	import { getAnimatedArtwork } from '#lib/library/artwork/animated-artwork.ts'
 	import Artwork from './Artwork.svelte'
 	import type { IconType } from './icon/Icon.svelte'
@@ -10,6 +11,8 @@
 		src?: string
 		alt?: string
 		fallbackIcon?: IconType | false
+		/** The picture stands still, for example while the music is paused. */
+		isPaused?: boolean
 		class?: ClassValue
 		children?: Snippet
 	}
@@ -21,16 +24,26 @@
 		src,
 		alt,
 		fallbackIcon,
+		isPaused = false,
 		class: className,
 		children,
 	}: Props = $props()
 
+	/** Covers that are only scrolled past are not worth a request. */
+	const LOAD_DELAY_MS = 300
+	/** The same few seconds are repeated, so there is no need to load far ahead. */
+	const MAX_BUFFER_SECONDS = 10
 	const HLS_MIME_TYPE = 'application/vnd.apple.mpegurl'
 
 	const mainStore = useMainStore()
 
 	let video = $state<HTMLVideoElement | null>(null)
 	let isPlaying = $state(false)
+	let isInView = $state(false)
+	/** Loaded once it may move, and kept while it only pauses. */
+	let isNeeded = $state(false)
+
+	const canMove = $derived(isInView && !isPaused && isPageVisible())
 
 	/** Safari plays HLS natively, other browsers need a library. */
 	const attachStream = async (
@@ -49,7 +62,8 @@
 			return
 		}
 
-		const hls = new Hls()
+		// Decoding a large picture for a small tile takes many times the work.
+		const hls = new Hls({ capLevelToPlayerSize: true, maxBufferLength: MAX_BUFFER_SECONDS })
 		hls.loadSource(url)
 		hls.attachMedia(element)
 		signal.addEventListener('abort', () => hls.destroy())
@@ -75,6 +89,36 @@
 			return
 		}
 
+		const observer = new IntersectionObserver(([entry]) => {
+			isInView = entry?.isIntersecting ?? false
+		})
+		observer.observe(video)
+
+		return () => {
+			observer.disconnect()
+			isInView = false
+		}
+	})
+
+	$effect(() => {
+		if (!isInView) {
+			isNeeded = false
+		} else if (canMove && !isNeeded) {
+			const timer = setTimeout(() => {
+				isNeeded = true
+			}, LOAD_DELAY_MS)
+
+			return () => clearTimeout(timer)
+		}
+
+		return undefined
+	})
+
+	$effect(() => {
+		if (!(video && isNeeded)) {
+			return
+		}
+
 		const element = video
 		const controller = new AbortController()
 		void start(element, controller.signal)
@@ -85,6 +129,21 @@
 			element.pause()
 			element.removeAttribute('src')
 			element.load()
+		}
+	})
+
+	$effect(() => {
+		if (!(video && isNeeded)) {
+			return
+		}
+
+		// Starts a stream that is attached later as well.
+		video.autoplay = canMove
+		if (!canMove) {
+			video.pause()
+		} else if (video.currentSrc) {
+			// Rejects if it is paused again before it could start.
+			video.play().catch(() => {})
 		}
 	})
 </script>
@@ -99,7 +158,6 @@
 					isPlaying ? 'opacity-100' : 'opacity-0',
 				]}
 				muted
-				autoplay
 				loop
 				playsinline
 				preload="none"

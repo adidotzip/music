@@ -33,6 +33,7 @@
 	album={track?.album}
 	title={nowPlaying?.title}
 	{src}
+	isPaused={!player.playing}
 	alt={nowPlaying?.title}
 	fallbackIcon={fallbackIcon ?? (track ? undefined : false)}
 	class={className}

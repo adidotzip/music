@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Animated artwork stands still while the music is paused or the window is hidden, and only loads for albums that are on screen. It used to keep the processor busy all the time.
 - Lyrics come from several services instead of one: Unison, Adi Lyrics, LRC.red, LRCLIB and lrcmux, in the installed apps also Spicy Lyrics, Better Lyrics and YouTube Music. Title, artist, length and version are compared, so lyrics of covers, remixes and other songs are no longer shown. Lyrics synchronized by word are preferred.
 - Spicy Lyrics can be used with your own API key, which is entered in Settings. It is checked once and kept in the credential store of the system, and never leaves the device except to Spicy Lyrics.
 - The people who made and uploaded lyrics are credited below them, with their picture and a link to their profile.
