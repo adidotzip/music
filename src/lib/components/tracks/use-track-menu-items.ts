@@ -47,14 +47,6 @@ interface PredefinedMenuItem extends MenuActionItem {
 /** Absent when the row lacks what the item acts on, e.g. a track with no album. */
 type UnfilteredPredefinedMenuItem = PredefinedMenuItem | undefined
 
-const joinWithSeparator = (queueItems: MenuItem[], otherItems: MenuItem[]): MenuItem[] => {
-	if (queueItems.length === 0 || otherItems.length === 0) {
-		return [...queueItems, ...otherItems]
-	}
-
-	return [...queueItems, { separator: true }, ...otherItems]
-}
-
 /** Songs that no playlist contains have no album and artist in the library, they are online. */
 const viewRelated = async (
 	slug: 'albums' | 'artists',
@@ -99,33 +91,27 @@ export const useTrackMenuItems = (
 		)
 	}
 
-	/** Queue items lead, separated from the rest. */
-	const assemble = (
-		trackIds: readonly number[],
-		predefinedItems: UnfilteredPredefinedMenuItem[],
-		extraItems: MenuItem[],
-	): MenuItem[] =>
-		joinWithSeparator(filterPredefinedItems(queueMenuItems(trackIds)), [
-			...filterPredefinedItems(predefinedItems),
-			...extraItems,
-		])
+	const filterMoreItems = (items: UnfilteredPredefinedMenuItem[]): MenuItem[] => {
+		const more = filterPredefinedItems(items)
 
-	const queueMenuItems = (ids: readonly number[]): PredefinedMenuItem[] => [
-		{
-			key: 'playNext',
-			label: m.playerPlayNext(),
-			action: () => {
-				player.queue.enqueue(ids, 'next')
-			},
-		},
-		{
-			key: 'addToQueue',
-			label: m.playerAddToQueue(),
-			action: () => {
-				player.queue.enqueue(ids, 'last')
-			},
-		},
-	]
+		return more.length > 0 ? [{ label: m.more(), items: more }] : []
+	}
+
+	const queueMenuItem = (
+		ids: readonly number[],
+		position: 'next' | 'last',
+	): PredefinedMenuItem =>
+		position === 'next'
+			? {
+					key: 'playNext',
+					label: m.playerPlayNext(),
+					action: () => player.queue.enqueue(ids, 'next'),
+				}
+			: {
+					key: 'addToQueue',
+					label: m.playerAddToQueue(),
+					action: () => player.queue.enqueue(ids, 'last'),
+				}
 
 	const getMenuItems = (track: TrackData, row: TrackRowLocator) => {
 		const albumName = knownOrUndefined(track.album)
@@ -134,7 +120,8 @@ export const useTrackMenuItems = (
 		const downloadableSong =
 			hasOnlineCatalog() && !hasStoredAudio(track) ? songFromSavedTrack(track) : undefined
 
-		const predefinedItems: UnfilteredPredefinedMenuItem[] = [
+		const commonItems: UnfilteredPredefinedMenuItem[] = [
+			queueMenuItem([track.id], 'next'),
 			{
 				key: 'addToPlaylist',
 				label: m.libraryAddToPlaylist(),
@@ -149,6 +136,18 @@ export const useTrackMenuItems = (
 					void toggleFavoriteTrack(track.favorite, track.id)
 				},
 			},
+			downloadableSong
+				? {
+						key: 'download',
+						label: m.youtubeTrackDownload(),
+						action: () => {
+							void downloadSongWithFeedback(downloadableSong)
+						},
+					}
+				: undefined,
+		]
+		const otherItems: UnfilteredPredefinedMenuItem[] = [
+			queueMenuItem([track.id], 'last'),
 			albumName
 				? {
 						key: 'viewAlbum',
@@ -189,20 +188,15 @@ export const useTrackMenuItems = (
 					})
 				},
 			},
-			downloadableSong
-				? {
-						key: 'download',
-						label: m.youtubeTrackDownload(),
-						action: () => {
-							void downloadSongWithFeedback(downloadableSong)
-						},
-					}
-				: undefined,
 		]
 
 		const menuItems = getMenuItemsFn()
 
-		return assemble([track.id], predefinedItems, menuItems ? menuItems(track, row) : [])
+		return [
+			...filterPredefinedItems(commonItems),
+			...(menuItems ? menuItems(track, row) : []),
+			...filterMoreItems(otherItems),
+		]
 	}
 
 	const getMultiSelectMenuItems = (selection: SelectionSnapshot) => {
@@ -212,6 +206,8 @@ export const useTrackMenuItems = (
 		const uniqueTrackIds = [...new Set(trackIds)]
 
 		const predefinedItems: PredefinedMenuItem[] = [
+			queueMenuItem(trackIds, 'next'),
+			queueMenuItem(trackIds, 'last'),
 			{
 				key: 'addToPlaylist',
 				label: m.libraryAddToPlaylist(),
@@ -252,7 +248,10 @@ export const useTrackMenuItems = (
 
 		const consumerItems = getMultiSelectMenuItemsFn?.()
 
-		return assemble(trackIds, predefinedItems, consumerItems ? consumerItems(selection) : [])
+		return [
+			...filterPredefinedItems(predefinedItems),
+			...(consumerItems ? consumerItems(selection) : []),
+		]
 	}
 
 	return {

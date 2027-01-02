@@ -268,6 +268,7 @@
 	"settings": "設定",
 	"settingsAbout": "概要",
 	"settingsAddDirectory": "ディレクトリを追加",
+	"settingsAdvanced": "詳細設定",
 	"settingsAllDataLocal": "音楽ファイルとライブラリはお使いのデバイスに保存されます",
 	"settingsAnimatedArtwork": "アニメーションアートワーク",
 	"settingsAnimatedArtworkDescription": "動くカバーを探すため、表示・再生中の音楽のアーティスト、アルバム、曲名を artwork.m8tec.top に送信します",

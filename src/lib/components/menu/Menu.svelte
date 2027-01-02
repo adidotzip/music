@@ -11,7 +11,7 @@
 
 	const { data, onclose }: Props = $props()
 
-	const openAnimation = (menuEl: HTMLDialogElement) => {
+	const place = (menuEl: HTMLDialogElement) => {
 		const { options } = data
 
 		if (options?.width) {
@@ -33,6 +33,10 @@
 			: (options?.position ?? { top: 0, left: 0 })
 
 		positionMenu(menuEl, { ...rect, ...position })
+	}
+
+	const openAnimation = (menuEl: HTMLDialogElement) => {
+		place(menuEl)
 
 		void timeline([
 			[menuEl, { opacity: [0, 1] }, { duration: 45, easing: 'linear' }],
@@ -65,5 +69,6 @@
 	{openAnimation}
 	{closeAnimation}
 	{onKeydown}
+	onitemschange={place}
 	{onclose}
 />

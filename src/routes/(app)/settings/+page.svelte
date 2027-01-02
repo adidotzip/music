@@ -7,16 +7,16 @@
 	import { initPageQueries } from '#lib/db/query/page-query.svelte.ts'
 	import { getLyricsServiceNames } from '#lib/discovery/lyrics/providers/index.ts'
 	import { Debounced } from '#lib/helpers/debounced.svelte.ts'
-	import { hasOnlineCatalog, isAndroidApp } from '#lib/platform/desktop.ts'
+	import { isAndroidApp } from '#lib/platform/desktop.ts'
 	import { isFileSystemAccessSupported } from '#lib/platform/file-system.ts'
 	import { getLocale, type Locale, setLocale } from '#i18n/runtime'
+	import AdvancedSection from './components/AdvancedSection.svelte'
 	import AppearanceSection from './components/AppearanceSection.svelte'
-	import CustomCssSection from './components/CustomCssSection.svelte'
 	import DirectoriesList from './components/DirectoriesList.svelte'
 	import InstallAppBanner from './components/InstallAppBanner.svelte'
-	import LyricsSection from './components/LyricsSection.svelte'
 	import MissingFsApiBanner from './components/MissingFsApiBanner.svelte'
 	import PlayerSection from './components/PlayerSection.svelte'
+	import SettingsDisclosure from './components/SettingsDisclosure.svelte'
 	import SettingsListItem from './components/SettingsListItem.svelte'
 	import SettingsSection from './components/SettingsSection.svelte'
 	import SettingsSelectListItem from './components/SettingsSelectListItem.svelte'
@@ -53,8 +53,24 @@
 			<div class="flex items-center gap-2 text-title-sm">
 				{m.settingsDirectories()}
 			</div>
-			<div class="mt-1 mb-4 text-body-sm text-onSurfaceVariant">
-				<p>{m.settingsAllDataLocal()}</p>
+			<p class="mt-1 mb-4 text-body-sm text-onSurfaceVariant">{m.settingsAllDataLocal()}</p>
+
+			{#if !(isFileSystemAccessSupported || isAndroidApp())}
+				<MissingFsApiBanner />
+			{/if}
+			<DirectoriesList disabled={isDatabasePending} {directories} />
+
+			{#if isDatabasePending}
+				<div
+					class="mt-4 flex w-full items-center justify-center gap-4 rounded-md bg-tertiaryContainer/20 py-4"
+				>
+					{m.settingsDbOperationInProgress()}
+					<Spinner class="size-8" />
+				</div>
+			{/if}
+		</div>
+		<SettingsDisclosure title={m.aboutPrivacy()} class="border-t border-outlineVariant">
+			<div class="flex flex-col gap-2 px-4 pb-4 text-body-sm text-onSurfaceVariant">
 				<p>{m.settingsLyricsPrivacy({ services: lyricsServices })}</p>
 				<p>
 					{m.settingsSpicyLyricsSdkPrivacy()}
@@ -71,45 +87,27 @@
 				<p>{m.settingsLyricsTranslationPrivacy()}</p>
 				<p>{m.settingsArtistArtworkPrivacy()}</p>
 			</div>
-
-			{#if !(isFileSystemAccessSupported || isAndroidApp())}
-				<MissingFsApiBanner />
-			{/if}
-			<DirectoriesList disabled={isDatabasePending} {directories} />
-
-			{#if isDatabasePending}
-				<div
-					class="mt-4 flex w-full items-center justify-center gap-4 rounded-md bg-tertiaryContainer/20 py-4"
-				>
-					{m.settingsDbOperationInProgress()}
-					<Spinner class="size-8" />
-				</div>
-			{/if}
-		</div>
+		</SettingsDisclosure>
 	</section>
 
 	<InstallAppBanner class="settings-max-width mt-6" />
 
 	<AppearanceSection />
 	<PlayerSection />
-	{#if hasOnlineCatalog()}
-		<LyricsSection />
-	{/if}
-	<CustomCssSection />
 
 	<SettingsSection>
 		<SettingsSelectListItem
 			title={m.settingsLanguage()}
 			bind:selected={() => getLocale(), setLocale}
 			items={languageOptions}
+			bottomDivider
 		/>
-	</SettingsSection>
-
-	<SettingsSection>
 		<SettingsListItem title={m.settingsAbout()}>
 			<IconButton as="a" href={resolve('/(app)/about')} tooltip={m.about()} icon="chevronRight" />
 		</SettingsListItem>
 	</SettingsSection>
+
+	<AdvancedSection />
 </PlainLayout>
 
 <style lang="postcss">

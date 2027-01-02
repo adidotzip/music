@@ -21,6 +21,7 @@
 </script>
 
 <div
+	data-part="chips"
 	class="views -mx-4 flex items-center gap-2 overflow-x-auto px-4 sm:mx-0 sm:flex-wrap sm:px-0"
 	role="group"
 	aria-label={m.discoveryViews()}

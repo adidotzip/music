@@ -2,7 +2,7 @@
 	import Button from '#lib/components/Button.svelte'
 	import IconButton from '#lib/components/IconButton.svelte'
 	import Slider from '#lib/components/Slider.svelte'
-	import { isAndroidApp, isDesktopApp } from '#lib/platform/desktop.ts'
+	import { isDesktopApp } from '#lib/platform/desktop.ts'
 	import {
 		isDiscordPresenceEnabled,
 		setDiscordPresenceEnabled,
@@ -17,9 +17,6 @@
 
 	const player = usePlayer()
 	const dialogs = useDialogsStore()
-
-	// The native player of the Android app always plays without gaps.
-	const isGaplessPlaybackSupported = 'AudioDecoder' in globalThis && !isAndroidApp()
 
 	let discordPresenceEnabled = $state(isDiscordPresenceEnabled())
 </script>
@@ -62,16 +59,6 @@
 		</Button>
 	</SettingsListItem>
 
-	{#if isGaplessPlaybackSupported}
-		<SettingsSwitchListItem
-			title={m.settingsGaplessPlayback()}
-			description={m.settingsGaplessPlaybackDescription()}
-			tooltip={m.settingsGaplessPlaybackInfo()}
-			bind:checked={player.gaplessPlaybackEnabled}
-			bottomDivider
-		/>
-	{/if}
-
 	<SettingsListItem title={m.settingsPlaybackSpeed()} columnInCompactLayout>
 		{#snippet afterTitle()}
 			<span class="text-onSurfaceVariant"> {player.playbackRate}x </span>
@@ -96,20 +83,4 @@
 			</div>
 		</div>
 	</SettingsListItem>
-
-	<SettingsSwitchListItem
-		title={m.settingsPreservePitch()}
-		description={player.gaplessPlaybackEnabled
-				? m.settingsPreservePitchGaplessDescription()
-				: m.settingsPreservePitchDescription()}
-		disabled={player.gaplessPlaybackEnabled}
-		bind:checked={player.preservePitch}
-		bottomDivider
-	/>
-
-	<SettingsSwitchListItem
-		title={m.settingsPauseAfterEachTrack()}
-		description={m.settingsPauseAfterEachTrackDescription()}
-		bind:checked={player.pauseAfterTrackWhenRepeatIsOff}
-	/>
 </SettingsSection>

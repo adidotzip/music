@@ -2,12 +2,11 @@
 	import { goto } from '$app/navigation'
 	import { resolve } from '$app/paths'
 	import { page } from '$app/state'
-	import IconButton from '#lib/components/IconButton.svelte'
-	import MenuButton from '#lib/components/MenuButton.svelte'
+	import MenuButton, { type MenuItem } from '#lib/components/MenuButton.svelte'
 	import { focusLibrarySearch, SEARCH_HASH } from '#lib/components/mobile-destination.ts'
-	import Separator from '#lib/components/Separator.svelte'
 	import { debounce } from '#lib/helpers/utils/debounce.ts'
 	import { navigateToExternal } from '#lib/helpers/utils/navigate.ts'
+	import { isMobile } from '#lib/platform/ua.ts'
 	import type { PageData } from './$types.ts'
 
 	interface Props {
@@ -66,15 +65,23 @@
 		return menuItems
 	}
 
-	const sortMenuItems = $derived.by(() =>
-		sortOptions().map((option) => ({
+	const sortMenuItems = (): MenuItem[] => [
+		...sortOptions().map((option) => ({
 			label: option.name,
 			selected: store.sortByKey === option.key,
 			action: () => {
 				store.sortByKey = option.key
 			},
 		})),
-	)
+		{ separator: true },
+		{
+			label: m.libraryToggleSortOrder(),
+			selected: store.order === 'desc',
+			action: () => {
+				store.order = store.order === 'asc' ? 'desc' : 'asc'
+			},
+		},
+	]
 </script>
 
 <div
@@ -101,24 +108,12 @@
 		}}
 	>
 
-	<Separator vertical class="my-auto hidden h-6 shrink-0 @sm:flex" />
+	<MenuButton icon="sort" tooltip={m.libraryOpenSortMenu()} menuItems={sortMenuItems} />
 
-	{#if sortMenuItems.length > 1}
-		<MenuButton icon="sort" tooltip={m.libraryOpenSortMenu()} menuItems={sortMenuItems} />
-	{/if}
-
-	<IconButton
-		class={[store.order === 'desc' && 'rotate-180', 'shrink-0']}
-		icon="sortAscending"
-		tooltip={m.libraryToggleSortOrder()}
-		onclick={() => {
-			store.order = store.order === 'asc' ? 'desc' : 'asc'
-		}}
-	/>
-
-	<Separator vertical class="my-auto hidden h-6 shrink-0 @sm:flex" />
-
-	<MenuButton tooltip={m.libraryOpenApplicationMenu()} menuItems={generalMenuItems} width={200} />
+	<!-- Phones have the settings in their navigation. -->
+	<div class={[isMobile() && 'max-sm:hidden']}>
+		<MenuButton tooltip={m.libraryOpenApplicationMenu()} menuItems={generalMenuItems} width={200} />
+	</div>
 </div>
 
 <style>

@@ -97,14 +97,16 @@
 			return { icon: 'check', label: m.trackDownloaded() } as const
 		}
 
-		return track.isUnavailable
-			? ({ icon: 'alertCircle', label: m.trackUnavailable() } as const)
-			: ({ icon: 'cloud', label: m.trackOnlineOnly() } as const)
+		if (track.isUnavailable) {
+			return { icon: 'alertCircle', label: m.trackUnavailable() } as const
+		}
+
+		// Only worth a mark while it matters, otherwise every row of a playlist would have one.
+		return online.current === false
+			? ({ icon: 'cloud', label: m.trackOnlineOnly() } as const)
+			: undefined
 	})
-	const isPlayable = $derived(
-		onlineState?.icon !== 'alertCircle' &&
-			!(onlineState?.icon === 'cloud' && online.current === false),
-	)
+	const isPlayable = $derived(onlineState?.icon !== 'alertCircle' && onlineState?.icon !== 'cloud')
 
 	const menu = useMenu()
 	const menuItemsWithItem = $derived(track && menuItems?.bind(null, track))

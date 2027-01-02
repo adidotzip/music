@@ -10,7 +10,6 @@
 		saveSpicyLyricsKey,
 	} from '#lib/platform/spicy-lyrics-key.ts'
 	import SettingsListItem from './SettingsListItem.svelte'
-	import SettingsSection from './SettingsSection.svelte'
 
 	const SNACKBAR_ID = 'spicy-lyrics-key'
 	const PROVIDER_ID = 'spicy-lyrics'
@@ -83,25 +82,24 @@
 	})
 </script>
 
-<SettingsSection title={m.playerLyrics()}>
-	<SettingsListItem title={m.settingsSpicyLyricsKey()} {description}>
-		{#if status && status.state !== 'missing'}
-			<Button kind="toned" disabled={isBusy} onclick={remove}>
-				{m.settingsSpicyLyricsKeyRemove()}
-			</Button>
-		{/if}
-	</SettingsListItem>
-	<form class="flex items-start gap-2 px-4 pb-4" autocomplete="off" onsubmit={save}>
-		<TextField
-			bind:value={key}
-			name="spicy-lyrics-key"
-			type="password"
-			placeholder={m.settingsSpicyLyricsKey()}
-			maxLength={256}
-			class="grow"
-		/>
-		<Button type="submit" kind="toned" class="my-2" disabled={isBusy || !key.trim()}>
-			{m.settingsSpicyLyricsKeySave()}
+<div class="px-4 pt-4 text-title-sm text-onSurfaceVariant">{m.playerLyrics()}</div>
+<SettingsListItem title={m.settingsSpicyLyricsKey()} {description}>
+	{#if status && status.state !== 'missing'}
+		<Button kind="toned" disabled={isBusy} onclick={remove}>
+			{m.settingsSpicyLyricsKeyRemove()}
 		</Button>
-	</form>
-</SettingsSection>
+	{/if}
+</SettingsListItem>
+<form class="flex items-start gap-2 px-4 pb-4" autocomplete="off" onsubmit={save}>
+	<TextField
+		bind:value={key}
+		name="spicy-lyrics-key"
+		type="password"
+		placeholder={m.settingsSpicyLyricsKey()}
+		maxLength={256}
+		class="grow"
+	/>
+	<Button type="submit" kind="toned" class="my-2 shrink-0" disabled={isBusy || !key.trim()}>
+		{m.settingsSpicyLyricsKeySave()}
+	</Button>
+</form>

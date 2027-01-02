@@ -1,7 +1,9 @@
 <!-- biome-ignore-all lint/a11y/useValidAriaRole: false positives -->
 <script lang="ts">
+	import { tick } from 'svelte'
 	import { ripple } from '#lib/attachments/ripple.ts'
 	import { closeOnBackButton } from '#lib/platform/native-interface.ts'
+	import Icon from '../icon/Icon.svelte'
 	import type { MenuItem } from './types.ts'
 
 	type AnimationFn = (dialog: HTMLDialogElement) => unknown
@@ -15,6 +17,8 @@
 		closeAnimation: AnimationFn
 		/** Called once the close animation finishes */
 		onclose?: () => void
+		/** Called once the menu shows other items, which changes its size. */
+		onitemschange?: AnimationFn
 		onKeydown?: (e: KeyboardEvent, close: () => void) => void
 		header?: Snippet<[{ close: () => void }]>
 	}
@@ -27,12 +31,24 @@
 		openAnimation,
 		closeAnimation,
 		onclose,
+		onitemschange,
 		onKeydown,
 		header,
 	}: Props = $props()
 
 	let dialog: HTMLDialogElement | undefined = $state()
 	let closing = false
+	let moreItems = $state.raw<readonly MenuItem[]>()
+	const shownItems = $derived(moreItems ?? items)
+
+	const showMore = async (more: readonly MenuItem[]) => {
+		moreItems = more
+		await tick()
+		if (dialog) {
+			onitemschange?.(dialog)
+			dialog.querySelector('button')?.focus()
+		}
+	}
 
 	const close = () => {
 		if (closing || !dialog) {
@@ -111,7 +127,7 @@
 	{@render header?.({ close })}
 
 	<div role={type} class="flex flex-col gap-0.5 p-1.5">
-		{#each items as item}
+		{#each shownItems as item}
 			{#if 'separator' in item}
 				<!-- `separator` is a valid child of `role="menu"` but not of `role="listbox"` -->
 				<hr
@@ -125,15 +141,25 @@
 					type="button"
 					class={[
 						'interactable relative flex grow items-center rounded-xl px-3.5 py-2 text-left -outline-offset-2 select-none',
-						item.selected && 'bg-surfaceVariant text-primary',
+						'selected' in item && item.selected && 'bg-surfaceVariant text-primary',
 						textSize === 'lg' ? 'min-h-12 text-body-lg' : 'min-h-10 text-body-md',
 					]}
+					aria-haspopup={'items' in item ? 'menu' : undefined}
 					onclick={() => {
+						if ('items' in item) {
+							void showMore(item.items)
+
+							return
+						}
+
 						item.action()
 						close()
 					}}
 				>
 					{item.label}
+					{#if 'items' in item}
+						<Icon type="chevronRight" class="ml-auto opacity-60" />
+					{/if}
 				</button>
 			{/if}
 		{/each}

@@ -14,7 +14,6 @@
 	import { hasOnlineCatalog } from '#lib/platform/desktop.ts'
 	import { isMobile } from '#lib/platform/ua.ts'
 	import AlbumCard from './AlbumCard.svelte'
-	import CategoryChips from './CategoryChips.svelte'
 	import { getGreeting } from './greeting.ts'
 	import Mixes from './Mixes.svelte'
 	import PlaylistCard from './PlaylistCard.svelte'
@@ -117,8 +116,6 @@
 				/>
 			</div>
 		</header>
-
-		<CategoryChips />
 	</div>
 
 	{#if frequent.length > 0}

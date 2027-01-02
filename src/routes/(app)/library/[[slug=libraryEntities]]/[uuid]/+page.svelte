@@ -96,12 +96,17 @@
 		}
 
 		return [
-			{
-				label: m.libraryAddToPlaylist(),
-				action: () => {
-					dialogs.openDialog('addToPlaylist', rows.trackIds())
-				},
-			},
+			// Albums have a button for it.
+			...(slug === 'artists'
+				? [
+						{
+							label: m.libraryAddToPlaylist(),
+							action: () => {
+								dialogs.openDialog('addToPlaylist', rows.trackIds())
+							},
+						},
+					]
+				: []),
 			{
 				label: m.libraryRemoveFromLibrary(),
 				action: () => {

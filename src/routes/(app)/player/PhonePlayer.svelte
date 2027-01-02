@@ -8,7 +8,6 @@
 	import IconButton from '#lib/components/IconButton.svelte'
 	import Icon from '#lib/components/icon/Icon.svelte'
 	import MenuButton, { type MenuItem } from '#lib/components/MenuButton.svelte'
-	import PlayerDiscoveryActions from '#lib/components/player/buttons/PlayerDiscoveryActions.svelte'
 	import PlayerFavoriteButton from '#lib/components/player/buttons/PlayerFavoriteButton.svelte'
 	import RepeatButton from '#lib/components/player/buttons/RepeatButton.svelte'
 	import ShuffleButton from '#lib/components/player/buttons/ShuffleButton.svelte'
@@ -49,7 +48,8 @@
 	const streamedSongs = new SongsController(player, () => (streamedSong ? [streamedSong] : []))
 	const { getMenuItems } = useTrackMenuItems(
 		() => null,
-		() => ({}),
+		// The heart is next to the title already.
+		() => ({ addToFavorites: false }),
 	)
 
 	/**
@@ -61,16 +61,13 @@
 
 	const menuItems = (): MenuItem[] => {
 		if (streamedSong) {
-			return createSongMenuItems(streamedSong, streamedSongs, dialogs)
+			return createSongMenuItems(streamedSong, streamedSongs, dialogs, {
+				hasFavoriteButton: true,
+			})
 		}
 
 		return track ? getMenuItems(track, { index: 0, entryId: track.id }) : []
 	}
-
-	const views = [
-		{ isAudio: false, icon: 'musicNote', label: m.playerPlaybackControls() },
-		{ isAudio: true, icon: 'equalizer', label: m.playerAudio() },
-	] as const
 </script>
 
 {#snippet description()}
@@ -122,28 +119,9 @@
 			</BackButton>
 		</div>
 	{:else}
-		<div class="grid h-16 shrink-0 grid-cols-[1fr_max-content_1fr] items-center">
+		<div class="flex h-16 shrink-0 items-center justify-between">
 			<BackButton icon="chevronUp" class="surface rotate-180" />
-
-			<div class="connected" role="group" aria-label={m.playerViews()}>
-				{#each views as { isAudio, icon, label } (icon)}
-					<IconButton
-						{icon}
-						tooltip={label}
-						aria-pressed={isAudio === isAudioControlsOpen}
-						onclick={() => (isAudioControlsOpen = isAudio)}
-					/>
-				{/each}
-			</div>
-
-			<IconButton
-				as="a"
-				href={resolve('/(app)/player/history')}
-				icon="restore"
-				tooltip={m.playerOpenHistory()}
-				class="surface justify-self-end"
-				onclick={onopenlist}
-			/>
+			<MenuButton {menuItems} class="surface" />
 		</div>
 	{/if}
 
@@ -215,10 +193,7 @@
 		<div class="flex min-h-14 shrink-0 items-center gap-3">
 			{@render description()}
 
-			<div class="connected shrink-0">
-				<PlayerDiscoveryActions />
-				<PlayerFavoriteButton />
-			</div>
+			<PlayerFavoriteButton class="surface" />
 		</div>
 
 		<div class="flex min-h-38 shrink-0 flex-col justify-center">
@@ -261,18 +236,17 @@
 		</div>
 
 		<div class="flex shrink-0 items-center justify-between pt-2">
-			<div class="connected">
-				{@render queueLink()}
-				<ShuffleButton />
-				{@render lyricsLink()}
-				<RepeatButton />
-			</div>
-
-			<MenuButton
-				{menuItems}
-				alignment={{ horizontal: 'right', vertical: 'bottom' }}
-				class="surface"
+			<ShuffleButton />
+			<RepeatButton />
+			<IconButton
+				icon="equalizer"
+				tooltip={m.playerAudio()}
+				aria-pressed={isAudioControlsOpen}
+				class={isAudioControlsOpen ? 'surface' : undefined}
+				onclick={() => (isAudioControlsOpen = !isAudioControlsOpen)}
 			/>
+			{@render lyricsLink()}
+			{@render queueLink()}
 		</div>
 	{/if}
 </div>
@@ -290,32 +264,6 @@
 
 	.phone-player :global(.surface) {
 		background-color: var(--control-color);
-	}
-
-	.connected {
-		display: flex;
-		gap: --spacing(0.5);
-
-		& > :global(*) {
-			width: --spacing(13);
-			border-radius: var(--radius-sm);
-			background-color: var(--control-color);
-		}
-
-		& > :global(:first-child) {
-			border-start-start-radius: --spacing(6);
-			border-end-start-radius: --spacing(6);
-		}
-
-		& > :global(:last-child) {
-			border-start-end-radius: --spacing(6);
-			border-end-end-radius: --spacing(6);
-		}
-
-		& > :global([aria-pressed='true']) {
-			background-color: var(--color-onSurface);
-			color: var(--color-surface);
-		}
 	}
 
 	/* The largest square that fits, on short displays the height is what limits it. */

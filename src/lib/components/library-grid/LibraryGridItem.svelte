@@ -1,5 +1,4 @@
 <script lang="ts" module>
-	import { goto } from '$app/navigation'
 	import { resolve } from '$app/paths'
 	import { page } from '$app/state'
 	import type { RouteId } from '$app/types'
@@ -93,17 +92,11 @@
 		type === 'albums' ? dbGetAlbumTrackIds(itemId) : dbGetArtistTrackIds(itemId)
 
 	const menuItems = () => {
-		if (!(item && linkProps)) {
+		if (!item) {
 			return []
 		}
 
 		return [
-			{
-				label: m.libraryViewDetails(),
-				action: () => {
-					goto(linkProps.href, { replace: linkProps.shouldReplace })
-				},
-			},
 			{
 				label: m.playerAddToQueue(),
 				action: async () => {

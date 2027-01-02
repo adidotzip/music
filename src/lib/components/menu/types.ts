@@ -38,12 +38,18 @@ export interface MenuActionItem {
 	action: () => void
 }
 
+/** Rarely used items, shown in place of the others once it is chosen. */
+export interface MenuMoreItem {
+	label: string
+	items: readonly MenuItem[]
+}
+
 export interface MenuSeparatorItem {
 	separator: true
 }
 
 /** @public */
-export type MenuItem = MenuActionItem | MenuSeparatorItem
+export type MenuItem = MenuActionItem | MenuMoreItem | MenuSeparatorItem
 
 export interface MenuInternalData {
 	items: MenuItem[]

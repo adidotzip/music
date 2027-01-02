@@ -2,52 +2,23 @@
 	import Button from '#lib/components/Button.svelte'
 	import IconButton from '#lib/components/IconButton.svelte'
 	import Icon from '#lib/components/icon/Icon.svelte'
-	import type { AppMotionOption, VisualEffectsOption } from '#lib/stores/main/store.svelte.ts'
 	import SettingsListItem from './SettingsListItem.svelte'
 	import SettingsSection from './SettingsSection.svelte'
-	import SettingsSelectListItem from './SettingsSelectListItem.svelte'
 	import SettingsSwitchListItem from './SettingsSwitchListItem.svelte'
 
 	const mainStore = useMainStore()
 
 	let colorPicker = $state<HTMLInputElement | null>(null)
-
-	const motionOptions: { name: string; value: AppMotionOption }[] = [
-		{
-			name: m.settingsMotionAuto(),
-			value: 'auto',
-		},
-		{
-			name: m.settingsMotionReduced(),
-			value: 'reduced',
-		},
-		{
-			name: m.settingsMotionNormal(),
-			value: 'normal',
-		},
-	]
-
-	const visualEffectsOptions: { name: string; value: VisualEffectsOption }[] = [
-		{ name: m.settingsVisualEffectsAuto(), value: 'auto' },
-		{ name: m.settingsVisualEffectsReduced(), value: 'reduced' },
-		{ name: m.settingsVisualEffectsFull(), value: 'full' },
-	]
 </script>
 
 <SettingsSection title={m.settingsAppearance()}>
 	<SettingsSwitchListItem
 		title={m.settingPickColorFromArtwork()}
 		bind:checked={mainStore.pickColorFromArtwork}
-	/>
-
-	<SettingsSwitchListItem
-		title={m.settingsAnimatedArtwork()}
-		description={m.settingsAnimatedArtworkDescription()}
-		bind:checked={mainStore.animatedArtworkEnabled}
 		bottomDivider
 	/>
 
-	<SettingsListItem title={m.settingsPrimaryColor()} columnInCompactLayout bottomDivider>
+	<SettingsListItem title={m.settingsPrimaryColor()} columnInCompactLayout>
 		{#snippet afterTitle()}
 			{#if mainStore.customThemePaletteHex}
 				<div
@@ -98,17 +69,4 @@
 			</Button>
 		</div>
 	</SettingsListItem>
-
-	<SettingsSelectListItem
-		title={m.settingsMotion()}
-		bind:selected={mainStore.motion}
-		items={motionOptions}
-	/>
-
-	<SettingsSelectListItem
-		title={m.settingsVisualEffects()}
-		description={m.settingsVisualEffectsDescription()}
-		bind:selected={mainStore.visualEffects}
-		items={visualEffectsOptions}
-	/>
 </SettingsSection>

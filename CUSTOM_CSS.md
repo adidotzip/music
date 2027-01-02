@@ -69,7 +69,7 @@ Each part has a name that stays the same when the app changes. Use it as `[data-
 | `player-artwork` | Cover in the full player, with the title on wide windows |
 | `timeline` | Position in the song |
 | `lyrics` | Lyrics, see [below](#lyrics) |
-| `chips` | Shortcuts at the top of Home |
+| `chips` | Views and genres at the top of Discover |
 | `speed-dial`, `speed-dial-tile` | Speed dial on Home, one of its songs |
 | `shelf` | Row that scrolls sideways, with its title |
 | `card` | Cover with a caption on a shelf or in a grid |
