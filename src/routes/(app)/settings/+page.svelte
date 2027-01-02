@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { resolve } from '$app/paths'
 	import IconButton from '#lib/components/IconButton.svelte'
+	import { LANGUAGES } from '#lib/components/languages.ts'
 	import PlainLayout from '#lib/components/PlainLayout.svelte'
 	import Spinner from '#lib/components/Spinner.svelte'
 	import { isDatabaseOperationPending } from '#lib/db/lock-database.ts'
@@ -9,7 +10,7 @@
 	import { Debounced } from '#lib/helpers/debounced.svelte.ts'
 	import { isAndroidApp } from '#lib/platform/desktop.ts'
 	import { isFileSystemAccessSupported } from '#lib/platform/file-system.ts'
-	import { getLocale, type Locale, setLocale } from '#i18n/runtime'
+	import { getLocale, setLocale } from '#i18n/runtime'
 	import AdvancedSection from './components/AdvancedSection.svelte'
 	import AppearanceSection from './components/AppearanceSection.svelte'
 	import DirectoriesList from './components/DirectoriesList.svelte'
@@ -27,17 +28,10 @@
 
 	const directories = $derived(data.directoriesQuery.value)
 
-	const languageOptions: { name: string; value: Locale }[] = [
-		{ name: 'EN English', value: 'en' },
-		{ name: 'LT Lietuvių', value: 'lt' },
-		{ name: 'DE Deutsch', value: 'de' },
-		{ name: 'FR Français', value: 'fr' },
-		{ name: 'ES Español', value: 'es' },
-		{ name: 'HI हिन्दी', value: 'hi' },
-		{ name: 'JA 日本語', value: 'ja' },
-		{ name: 'ZH-CN 简体中文', value: 'zh-CN' },
-		{ name: 'ZH-TW 繁體中文', value: 'zh-TW' },
-	]
+	const languageOptions = LANGUAGES.map(({ value, name }) => ({
+		value,
+		name: `${value.toUpperCase()} ${name}`,
+	}))
 
 	const lyricsServices = new Intl.ListFormat(getLocale()).format(getLyricsServiceNames())
 

@@ -61,6 +61,7 @@ Each part has a name that stays the same when the app changes. Use it as `[data-
 
 | Part | What it is |
 | --- | --- |
+| `welcome` | Screen of the first start |
 | `navigation` | Rail at the side on wide windows |
 | `bottom-navigation` | Navigation at the bottom on phones |
 | `page-header` | Bar with the back button |

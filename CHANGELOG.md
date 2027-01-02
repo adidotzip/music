@@ -15,6 +15,7 @@
 - The queue is kept when the website or the desktop app is opened again, as it already was on Android.
 - Pausing right after starting a song always works, and no longer claims that the song could not be loaded. A streamed song that is paused while it loads stays silent.
 - Streamed songs play at the chosen speed. Only the first one did.
+- The first start greets you with a new welcome screen, where you can also choose the language.
 - Playing music takes about a third less processor time on phones, which kept the hidden seek bar of the desktop player up to date.
 - Home opens about a quarter faster, because what is further down is only created once it is about to be seen.
 - Downloading a long song needs about half of the memory it did in the desktop app.
