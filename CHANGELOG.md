@@ -15,6 +15,7 @@
 - The queue is kept when the website or the desktop app is opened again, as it already was on Android.
 - Pausing right after starting a song always works, and no longer claims that the song could not be loaded. A streamed song that is paused while it loads stays silent.
 - Streamed songs play at the chosen speed. Only the first one did.
+- Home opens about a quarter faster, because what is further down is only created once it is about to be seen.
 - Downloading a long song needs about half of the memory it did in the desktop app.
 - The time in the player no longer stops when a swipe across it scrolls the page, and the arrow keys move it by five seconds.
 - The player and the navigation fit phones held sideways and small laptops, where buttons used to be out of view.

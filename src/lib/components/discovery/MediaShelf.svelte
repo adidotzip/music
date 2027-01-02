@@ -8,6 +8,11 @@
 		layout?: 'grid' | 'scroll'
 		/** Covers change their width while they scroll, which would distort circles. */
 		shape?: 'cover' | 'circle'
+		/**
+		 * For shelves further down a page. Each carousel has the browser style the page anew, so
+		 * its items are only created once it is about to be seen.
+		 */
+		isDeferred?: boolean
 		actions?: Snippet
 		item: Snippet<[Item, number]>
 	}
@@ -26,6 +31,7 @@
 		key,
 		layout = 'scroll',
 		shape = 'cover',
+		isDeferred = false,
 		actions,
 		item: itemSnippet,
 	}: MediaShelfProps<Item> = $props()
@@ -33,6 +39,8 @@
 	const mainStore = useMainStore()
 	const headingId = $props.id()
 	let scroller = $state<HTMLDivElement>()
+	let isNear = $state(false)
+	const isShown = $derived(isNear || !isDeferred || layout !== 'scroll' || shape !== 'cover')
 	let canScrollBack = $state(false)
 	let canScrollOn = $state(false)
 
@@ -56,8 +64,8 @@
 		}
 
 		const element = scroller
-		updateScrollState()
-		// Its width follows the window, the one of its content the number of items.
+		// Its width follows the window, the one of its content the number of items. The observer
+		// also reports both at first, without having to lay out the page for it.
 		const observer = new ResizeObserver(updateScrollState)
 		for (const observed of [element, ...element.children]) {
 			observer.observe(observed)
@@ -69,6 +77,18 @@
 			element.removeEventListener('scroll', updateScrollState)
 		}
 	})
+
+	const showWhenNear = (placeholder: HTMLElement) => {
+		const observer = new IntersectionObserver(
+			([entry]) => {
+				isNear ||= entry?.isIntersecting ?? false
+			},
+			{ rootMargin: '25% 0px' },
+		)
+		observer.observe(placeholder)
+
+		return () => observer.disconnect()
+	}
 
 	const scrollByPage = (direction: 1 | -1) => {
 		scroller?.scrollBy({
@@ -112,7 +132,10 @@
 		{/if}
 	</header>
 
-	{#if layout === 'scroll'}
+	{#if !isShown}
+		<!-- As high as the items, so that nothing moves once they appear. -->
+		<div {@attach showWhenNear} class="h-48"></div>
+	{:else if layout === 'scroll'}
 		<Carousel
 			variant={shape === 'circle' ? 'uncontained' : 'multi-browse'}
 			label={title}

@@ -41,7 +41,12 @@
 
 {#if mixes && mixes.length > 0}
 	<div in:appear={{ duration: 300 }}>
-		<MediaShelf title={m.discoveryMixes()} items={mixes} key={({ number }) => String(number)}>
+		<MediaShelf
+			isDeferred
+			title={m.discoveryMixes()}
+			items={mixes}
+			key={({ number }) => String(number)}
+		>
 			{#snippet item(mix)}
 				<MediaCard
 					title={m.discoveryMix({ number: mix.number })}
