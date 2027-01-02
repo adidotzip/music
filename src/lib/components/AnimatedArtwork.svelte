@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { online } from 'svelte/reactivity/window'
 	import { isPageVisible } from '#lib/helpers/page-visibility.svelte.ts'
 	import { getAnimatedArtwork } from '#lib/library/artwork/animated-artwork.ts'
 	import Artwork from './Artwork.svelte'
@@ -109,7 +110,7 @@
 	$effect(() => {
 		if (!isInView) {
 			isNeeded = false
-		} else if (canMove && !isNeeded) {
+		} else if (canMove && !isNeeded && online.current !== false) {
 			const timer = setTimeout(() => {
 				isNeeded = true
 			}, LOAD_DELAY_MS)

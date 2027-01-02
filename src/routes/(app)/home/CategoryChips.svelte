@@ -3,19 +3,11 @@
 	import { resolve } from '$app/paths'
 	import Icon, { type IconType } from '#lib/components/icon/Icon.svelte'
 	import { FAVORITE_PLAYLIST_UUID, type LibraryStoreName } from '#lib/db/entities.ts'
-	import { hasOnlineCatalog } from '#lib/platform/desktop.ts'
-	import {
-		DISCOVERY_CATEGORY_IDS,
-		FOR_YOU_CATEGORY,
-		getCategoryLabel,
-	} from '../discovery/categories.ts'
-	import { openDiscoveryWithCategory } from '../discovery/discovery-store.svelte.ts'
 
 	interface Chip {
 		label: string
 		href: string
-		icon?: IconType
-		onclick?: () => void
+		icon: IconType
 	}
 
 	const getLibraryHref = (slug: LibraryStoreName) =>
@@ -34,28 +26,19 @@
 		{ label: m.albums(), icon: 'album', href: getLibraryHref('albums') },
 		{ label: m.artists(), icon: 'person', href: getLibraryHref('artists') },
 		{ label: m.tracks(), icon: 'musicNote', href: getLibraryHref('tracks') },
-		...(hasOnlineCatalog()
-			? DISCOVERY_CATEGORY_IDS.filter((id) => id !== FOR_YOU_CATEGORY).map((id) => ({
-					label: getCategoryLabel(id),
-					href: resolve('/(app)/discovery'),
-					onclick: () => openDiscoveryWithCategory(id),
-				}))
-			: []),
 	]
 </script>
 
 <nav
 	data-part="chips"
-	aria-label={m.homeCategories()}
+	aria-label={m.library()}
 	class="chips -mx-4 flex gap-2 overflow-x-auto px-4 py-1"
 >
-	{#each chips as { label, href, icon, onclick } (label)}
+	{#each chips as { label, href, icon } (label)}
 		{#snippet start()}
-			{#if icon}
-				<Icon type={icon} class="size-5 text-primary" />
-			{/if}
+			<Icon type={icon} class="size-5 text-primary" />
 		{/snippet}
-		<NophButton variant="tonal" size="s" {href} {onclick} start={icon ? start : undefined}>
+		<NophButton variant="tonal" size="s" {href} {start}>
 			{label}
 		</NophButton>
 	{/each}

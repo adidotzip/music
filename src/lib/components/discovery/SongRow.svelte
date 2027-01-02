@@ -1,6 +1,5 @@
 <script lang="ts">
 	import { ripple } from '#lib/attachments/ripple.ts'
-	import { tooltip } from '#lib/attachments/tooltip.ts'
 	import Icon from '#lib/components/icon/Icon.svelte'
 	import { type DiscoverySong, UNKNOWN_ALBUM } from '#lib/discovery/song.ts'
 	import { formatDuration } from '#lib/helpers/utils/format-duration.ts'
@@ -114,10 +113,9 @@
 		{#if store.getLibraryState(song)?.isDownloaded}
 			<span
 				class="inline-flex items-center gap-1 rounded-full bg-surfaceContainerHigh px-2.5 py-1 text-label-sm text-onSurfaceVariant"
-				{@attach tooltip(m.discoverySavedOffline())}
 			>
 				<Icon type="check" class="size-3.5 text-primary" />
-				{m.discoveryOffline()}
+				{m.trackDownloaded()}
 			</span>
 		{/if}
 		{#if song.duration > 0}

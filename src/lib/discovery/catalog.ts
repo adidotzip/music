@@ -98,6 +98,11 @@ export const searchPlaylists = (query: string): Promise<InnerTubeSearchEntity[]>
 		(await searchInnerTubeEntities(query, 'playlists')).map(withImage),
 	)
 
+export const searchAlbums = (query: string): Promise<InnerTubeSearchEntity[]> =>
+	fetchCached(`albums:${query}`, DAY_MS, async () =>
+		(await searchInnerTubeEntities(query, 'albums')).map(withImage),
+	)
+
 /**
  * Keeps one profile per artist. Auto-generated "Topic" channels are dropped in favour of
  * the real profile, artists who merely share a name are told apart by their ids.

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { online } from 'svelte/reactivity/window'
 	import { formatDuration } from '#lib/helpers/utils/format-duration.ts'
 	import { getItemLanguage } from '#lib/helpers/utils/text.ts'
 	import { getRowCoverUrl } from '#lib/helpers/utils/youtube-image.ts'
@@ -93,13 +94,17 @@
 		}
 
 		if (hasStoredAudio(track)) {
-			return { icon: 'check', label: m.discoverySavedOffline() } as const
+			return { icon: 'check', label: m.trackDownloaded() } as const
 		}
 
 		return track.isUnavailable
 			? ({ icon: 'alertCircle', label: m.trackUnavailable() } as const)
-			: undefined
+			: ({ icon: 'cloud', label: m.trackOnlineOnly() } as const)
 	})
+	const isPlayable = $derived(
+		onlineState?.icon !== 'alertCircle' &&
+			!(onlineState?.icon === 'cloud' && online.current === false),
+	)
 
 	const menu = useMenu()
 	const menuItemsWithItem = $derived(track && menuItems?.bind(null, track))
@@ -117,7 +122,7 @@
 	tabindex={-1}
 	class={[
 		'track-item-container group relative h-18 text-left',
-		onlineState?.icon === 'alertCircle' && 'opacity-60',
+		!isPlayable && 'opacity-60',
 		active ? 'bg-onSurfaceVariant/10 text-onSurfaceVariant' : 'color-onSurfaceVariant',
 		className,
 		selected && 'bg-primary/5',
@@ -211,7 +216,10 @@
 				<div class="flex items-center gap-1 overflow-hidden">
 					{#if onlineState}
 						<span role="img" aria-label={onlineState.label} title={onlineState.label}>
-							<Icon type={onlineState.icon} class="size-4 text-primary" />
+							<Icon
+								type={onlineState.icon}
+								class={['size-4', onlineState.icon === 'cloud' ? 'opacity-60' : 'text-primary']}
+							/>
 						</span>
 					{/if}
 					<span class="truncate">{formatArtists(track.artists)}</span>

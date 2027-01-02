@@ -26,6 +26,7 @@ import {
 import { hasStoredAudio } from '#lib/library/discovery-tracks.ts'
 import { type FileLoadFailReason, resolveTrackFile } from '#lib/library/file-resolver.ts'
 import { formatArtists } from '#lib/library/format.ts'
+import { getLibraryIndex } from '#lib/library/get/library-index.ts'
 import { getLibraryValue, preloadLibraryValue, type TrackData } from '#lib/library/get/value.ts'
 import { createTrackQuery } from '#lib/library/get/value-queries.ts'
 import { hasOnlineCatalog, isAndroidApp, isDesktopApp } from '#lib/platform/desktop.ts'
@@ -125,6 +126,7 @@ export class PlayerStore {
 	/** Songs in a row that failed to stream. */
 	#failedStreams = 0
 	#prefetchedTrackId: number | null = null
+	#isSteppingBack = false
 
 	lastTrackId = $state<number | null>(null)
 
@@ -254,6 +256,12 @@ export class PlayerStore {
 	 * follow a moment later, which must not be mistaken for an empty player.
 	 */
 	readonly hasActiveEntry = $derived(this.#queue.current !== null)
+
+	readonly #isStreaming = $derived(
+		this.activeTrack !== undefined &&
+			getYouTubeVideoId(this.activeTrack) !== undefined &&
+			!hasStoredAudio(this.activeTrack),
+	)
 
 	get volume() {
 		return this.canChangeVolume ? this.#volume : 100
@@ -663,12 +671,19 @@ export class PlayerStore {
 	 * Starts a fresh playback/history session for a selected row. Null is a queue
 	 * navigation no-op, so the existing session remains untouched.
 	 */
-	#beginEntryPlayback = (entry: QueueEntry | null, options: { gapless?: boolean } = {}): void => {
+	#beginEntryPlayback = (
+		entry: QueueEntry | null,
+		{
+			isSteppingBack = false,
+			...options
+		}: { gapless?: boolean; isSteppingBack?: boolean } = {},
+	): void => {
 		this.#listRequest += 1
 		if (entry === null) {
 			return
 		}
 
+		this.#isSteppingBack = isSteppingBack
 		const { trackId } = entry
 		this.lastTrackId = isExternalTrackId(trackId) ? null : trackId
 		this.#beginHistory(entry)
@@ -704,7 +719,7 @@ export class PlayerStore {
 			return
 		}
 
-		this.#beginEntryPlayback(this.#queue.stepBack(true))
+		this.#beginEntryPlayback(this.#queue.stepBack(true), { isSteppingBack: true })
 	}
 
 	/**
@@ -891,22 +906,24 @@ export class PlayerStore {
 			error: m.playerAudioErrorLoadError,
 		} as const
 
-		snackbar({
-			id: 'failed-to-load-audio',
-			message: errorMap[reason]({ name }),
-			duration: 10_000,
-		})
-		this.#skipFailedStream()
+		const message = errorMap[reason]({ name })
+		if (navigator.onLine || this.#native) {
+			this.#showError(message)
+			this.#skipFailedStream()
+		} else {
+			void this.#continueOffline(message)
+		}
+	}
+
+	#showError(message: string): void {
+		snackbar({ id: 'failed-to-load-audio', message, duration: 10_000 })
 	}
 
 	/** A song removed from YouTube must not end a playlist, a broken connection should. */
 	#skipFailedStream(): void {
-		const track = this.activeTrack
-		const isStream =
-			track !== undefined && getYouTubeVideoId(track) !== undefined && !hasStoredAudio(track)
 		this.#failedStreams += 1
 		if (
-			isStream &&
+			this.#isStreaming &&
 			isDesktopApp() &&
 			navigator.onLine &&
 			this.#failedStreams < MAX_FAILED_STREAMS &&
@@ -914,6 +931,58 @@ export class PlayerStore {
 		) {
 			this.#beginEntryPlayback(this.#queue.advance(false))
 		}
+	}
+
+	/**
+	 * Without a connection only songs on the device can play, so a list that contains others goes
+	 * on with the next of these, in the direction the listener was going.
+	 */
+	async #continueOffline(message: string): Promise<void> {
+		const request = this.#listRequest
+		const tracks = await getLibraryIndex('tracks')
+		if (request !== this.#listRequest) {
+			return
+		}
+
+		const isStored = (trackId: number | undefined): boolean =>
+			trackId !== undefined && tracks.get(trackId)?.isMetadataOnly === false
+		if (isStored(this.#queue.current?.trackId)) {
+			this.#showError(message)
+
+			return
+		}
+
+		this.#showError(m.discoveryOfflineMessage())
+
+		if (this.#isSteppingBack) {
+			let previous = this.#queue.stepBack(false)
+			while (previous && !isStored(previous.trackId)) {
+				previous = this.#queue.stepBack(false)
+			}
+			if (previous) {
+				this.#beginEntryPlayback(previous)
+
+				return
+			}
+		}
+
+		const upcoming = (['manual', 'source'] as const).flatMap((layer) =>
+			Array.from(
+				{ length: this.#queue.count(layer) },
+				(_, index) => this.#queue.itemAt(layer, index)?.trackId,
+			),
+		)
+		const skipped = upcoming.findIndex(isStored)
+		if (skipped < 0) {
+			this.pause()
+
+			return
+		}
+
+		for (let index = 0; index < skipped; index += 1) {
+			this.#queue.advance(false)
+		}
+		this.#beginEntryPlayback(this.#queue.advance(false))
 	}
 
 	#setupPlayHistoryUpdateEffect(): void {
@@ -930,7 +999,7 @@ export class PlayerStore {
 	#pauseStreamsWhenOffline(): () => void {
 		const handleOffline = () => {
 			// The native player goes on with what it has loaded already.
-			if (this.#activeExternalTrack && !this.#native) {
+			if (this.#isStreaming && !this.#native) {
 				this.pause()
 			}
 		}

@@ -1,4 +1,5 @@
 import { findArtist } from '#lib/discovery/catalog.ts'
+import { OfflineError } from '#lib/discovery/remote-cache.ts'
 import { hasOnlineCatalog } from '#lib/platform/desktop.ts'
 
 const CONCURRENT_LOOKUPS = 2
@@ -42,7 +43,9 @@ export const createArtistImage = (
 					}
 				})
 				.catch((error: unknown) => {
-					console.warn('Could not load the picture of an artist', error)
+					if (!(error instanceof OfflineError)) {
+						console.warn('Could not load the picture of an artist', error)
+					}
 				})
 				.finally(() => {
 					activeLookups -= 1

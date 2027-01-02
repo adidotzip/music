@@ -266,6 +266,10 @@ const findOrLoad = async (
 		return cached.lyrics
 	}
 
+	if (!navigator.onLine) {
+		throw new LyricsUnavailableError('There is no connection')
+	}
+
 	const providers = await getAvailableProviders(query)
 	signal.throwIfAborted()
 	// For example after the listener added a key for another service.

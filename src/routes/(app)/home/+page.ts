@@ -6,7 +6,9 @@ import {
 import {
 	getLatestFavoriteIds,
 	getRecentlyAdded,
+	getRecentPlaylists,
 	type RecentlyAddedItem,
+	type RecentPlaylist,
 } from '#lib/library/get/recent-items.ts'
 import { preloadLibraryValue } from '#lib/library/get/value.ts'
 import { createTracksCountPageQuery } from '#lib/library/tracks-queries.ts'
@@ -18,13 +20,14 @@ const SPEED_DIAL_ITEMS = 11
 
 interface LoadResult {
 	listeningQuery: PageQueryResult<ListeningOverview>
+	playlistsQuery: PageQueryResult<RecentPlaylist[]>
 	favoritesQuery: PageQueryResult<number[]>
 	recentlyAddedQuery: PageQueryResult<RecentlyAddedItem[]>
 	tracksCountQuery: PageQueryResult<number>
 }
 
 export const load: PageLoad = async (): Promise<LoadResult> => {
-	const [listeningQuery, favoritesQuery, recentlyAddedQuery, tracksCountQuery] =
+	const [listeningQuery, playlistsQuery, favoritesQuery, recentlyAddedQuery, tracksCountQuery] =
 		await Promise.all([
 			createPageQuery({
 				key: 'home-listening',
@@ -36,6 +39,27 @@ export const load: PageLoad = async (): Promise<LoadResult> => {
 							(change) =>
 								change.storeName === 'playHistory' ||
 								(change.storeName === 'tracks' && change.operation !== 'add'),
+						)
+					) {
+						refetch()
+					}
+				},
+			}),
+			createPageQuery({
+				key: 'home-playlists',
+				fetcher: async () => {
+					const playlists = await getRecentPlaylists(SHELF_ITEMS)
+					await Promise.all(
+						playlists.map(({ id }) => preloadLibraryValue('playlists', id)),
+					)
+
+					return playlists
+				},
+				onDatabaseChange: (changes, { refetch }) => {
+					if (
+						changes.some(
+							({ storeName }) =>
+								storeName === 'playlists' || storeName === 'playlistEntries',
 						)
 					) {
 						refetch()
@@ -77,5 +101,5 @@ export const load: PageLoad = async (): Promise<LoadResult> => {
 			createTracksCountPageQuery(),
 		])
 
-	return { listeningQuery, favoritesQuery, recentlyAddedQuery, tracksCountQuery }
+	return { listeningQuery, playlistsQuery, favoritesQuery, recentlyAddedQuery, tracksCountQuery }
 }

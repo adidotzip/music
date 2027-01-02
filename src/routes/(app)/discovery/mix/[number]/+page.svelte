@@ -29,7 +29,7 @@
 	}
 </script>
 
-<DiscoveryPage {title} isHeaderOverlay={Boolean(mix)}>
+<DiscoveryPage {title} activeSlug="home" isHeaderOverlay={Boolean(mix)}>
 	{#snippet headerActions()}
 		{#if mix}
 			<MenuButton menuItems={() => getQueueMenuItems(mix.songs, title, store)} />

@@ -74,7 +74,7 @@ const assertAudioIsStorable = ({ audio }: SongAudio): void => {
 
 /** A track stays useful without its cover, so a failed fetch is not an error. */
 const loadArtwork = async (url: string): Promise<ImageRecord | undefined> => {
-	if (!url) {
+	if (!(url && navigator.onLine)) {
 		return undefined
 	}
 
@@ -187,9 +187,10 @@ export const saveDiscoverySong = async (
 		assertAudioIsStorable(stored)
 	}
 
-	const image = await loadArtwork(song.artwork)
 	const db = await getDatabase()
 	const existing = await db.getFromIndex('tracks', 'uuid', songUuid(song.videoId))
+	const isCoverStored = Boolean(existing?.imageHash) && existing?.artworkUrl === song.artwork
+	const image = isCoverStored ? undefined : await loadArtwork(song.artwork)
 	const track = existing
 		? updateTrack(existing, song, stored, image)
 		: createTrack(song, stored, image)

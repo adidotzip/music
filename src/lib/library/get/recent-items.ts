@@ -56,3 +56,35 @@ export const getLatestFavoriteIds = async (limit: number): Promise<number[]> => 
 		.slice(0, limit)
 		.map(({ trackId }) => trackId)
 }
+
+export interface RecentPlaylist {
+	id: number
+	trackCount: number
+	/** Its cover stands for playlists that have none of their own. */
+	firstTrackId: number | undefined
+}
+
+/** The playlists that were created or added to last, newest first. */
+export const getRecentPlaylists = async (limit: number): Promise<RecentPlaylist[]> => {
+	const db = await getDatabase()
+	const tx = db.transaction(['playlists', 'playlistEntries'])
+	const entries = tx.objectStore('playlistEntries').index('playlistId')
+	const playlists = await Promise.all(
+		(await tx.objectStore('playlists').getAll()).map(async ({ id, createdAt }) => {
+			const last = await entries.openCursor(id, 'prev')
+
+			return { id, changedAt: Math.max(createdAt, last?.value.addedAt ?? 0) }
+		}),
+	)
+
+	return Promise.all(
+		playlists
+			.sort((a, b) => b.changedAt - a.changedAt || b.id - a.id)
+			.slice(0, limit)
+			.map(async ({ id }) => {
+				const [trackCount, first] = await Promise.all([entries.count(id), entries.get(id)])
+
+				return { id, trackCount, firstTrackId: first?.trackId }
+			}),
+	)
+}

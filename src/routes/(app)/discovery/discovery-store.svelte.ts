@@ -65,10 +65,6 @@ const writeSession = (session: DiscoverySession): void => {
 	}
 }
 
-/** The next visit shows this category instead of continuing the previous one. */
-export const openDiscoveryWithCategory = (category: DiscoveryCategoryId): void =>
-	writeSession({ activeCategory: category })
-
 /** A `title - artist` query asks for one song, so only its exact matches are kept. */
 const narrowToExactMatches = (query: string, songs: DiscoverySong[]): DiscoverySong[] => {
 	const separator = query.lastIndexOf(TITLE_ARTIST_SEPARATOR)

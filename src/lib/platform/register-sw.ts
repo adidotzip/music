@@ -2,6 +2,8 @@ import { resolve } from '$app/paths'
 import { isAndroidApp, isDesktopApp } from './desktop.ts'
 
 const UPDATE_CHECK_INTERVAL = 30 * 60 * 1000
+/** Switching between windows must not turn into a request each time. */
+const MIN_UPDATE_CHECK_INTERVAL = 10 * 60 * 1000
 
 const waitForPageToLoad = () => {
 	const { promise, resolve } = Promise.withResolvers<void>()
@@ -106,7 +108,14 @@ export const registerServiceWorker = async (options: RegisterSwOptions = {}) => 
 		}
 	})
 
+	let checkedAt = 0
 	const checkForUpdates = () => {
+		const isDue = Date.now() - checkedAt > MIN_UPDATE_CHECK_INTERVAL
+		if (!(isDue && navigator.onLine) || document.visibilityState === 'hidden') {
+			return
+		}
+
+		checkedAt = Date.now()
 		void registration.update().catch((error: unknown) => {
 			console.warn('[Adi Music] Could not check for web app updates:', error)
 		})

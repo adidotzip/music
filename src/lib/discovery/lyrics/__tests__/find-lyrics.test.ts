@@ -310,7 +310,7 @@ describe('cached lyrics', () => {
 		vi.setSystemTime(Date.now() + 31 * DAY_MS)
 		vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false)
 		use(createProvider('empty', undefined))
-		expect(await settle(findLyrics(query))).toBeUndefined()
+		await expect(settle(findLyrics(query))).rejects.toThrow(LyricsUnavailableError)
 
 		const db = await getDatabase()
 		expect(await db.count('lyrics')).toBe(1)

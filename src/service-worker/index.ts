@@ -21,6 +21,8 @@ const ASSETS = [
 	FALLBACK_PAGE,
 ]
 
+const ASSET_PATHS = new Set(ASSETS)
+
 self.addEventListener('install', (event) => {
 	// Create a new cache and add all files to it
 	async function addFilesToCache() {
@@ -62,7 +64,7 @@ self.addEventListener('fetch', (event) => {
 
 	const isNavigationRequest = request.mode === 'navigate'
 
-	if (!(ASSETS.includes(url.pathname) || isNavigationRequest)) {
+	if (!(ASSET_PATHS.has(url.pathname) || isNavigationRequest)) {
 		return
 	}
 

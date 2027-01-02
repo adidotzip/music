@@ -17,6 +17,7 @@ import type { DbBaseChange, DbStandardChange } from './events.ts'
 export interface AppDB extends DBSchema {
 	animatedArtworks: {
 		key: string
+		/** The url is empty when there is none. */
 		value: { key: string; url: string; urlTall?: string | null; fetchedAt: number }
 		indexes: Record<string, never>
 		meta: { operations: DbStandardChange<'animatedArtworks'> }

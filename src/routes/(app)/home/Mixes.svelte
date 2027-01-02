@@ -3,12 +3,39 @@
 	import MediaCard from '#lib/components/discovery/MediaCard.svelte'
 	import MediaShelf from '#lib/components/discovery/MediaShelf.svelte'
 	import { getMixCover } from '#lib/components/discovery/mix-cover.ts'
+	import { getQueueMenuItems } from '#lib/components/discovery/song-menu-items.ts'
+	import { SongsController } from '#lib/components/discovery/songs-controller.svelte.ts'
+	import type { HomeMix } from '#lib/discovery/recommendations/home.ts'
 	import { discoveryHome } from '#lib/discovery/recommendations/home-state.svelte.ts'
 
 	/** Mixes need something to go by, without it no space is kept for them. */
 	const { isExpected }: { isExpected: boolean } = $props()
 
+	const menu = useMenu()
 	const mixes = $derived(discoveryHome.home?.mixes)
+	const store = new SongsController(usePlayer())
+
+	const showMenu = (event: MouseEvent, { number, songs }: HomeMix) => {
+		event.preventDefault()
+		const title = m.discoveryMix({ number })
+		const items = [
+			{
+				label: m.play(),
+				action: () => void store.playList(songs, 0, { type: 'playlist', name: title }),
+			},
+			...getQueueMenuItems(songs, title, store),
+		]
+		menu.showFromEvent(event, items, {
+			anchor: false,
+			position: { top: event.y, left: event.x },
+		})
+	}
+
+	$effect(() => {
+		if (store.error) {
+			snackbar({ id: 'mix-error', message: store.error })
+		}
+	})
 </script>
 
 {#if mixes && mixes.length > 0}
@@ -20,6 +47,7 @@
 				image={getMixCover(mix)}
 				fallbackIcon="playlistMusic"
 				href={resolve('/(app)/discovery/mix/[number]', { number: String(mix.number) })}
+				oncontextmenu={(event) => showMenu(event, mix)}
 			/>
 		{/snippet}
 	</MediaShelf>

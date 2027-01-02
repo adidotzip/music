@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { online } from 'svelte/reactivity/window'
 	import ConnectedButtons from '#lib/components/ConnectedButtons.svelte'
 	import ArtistHero from '#lib/components/discovery/ArtistHero.svelte'
 	import ArtistSections from '#lib/components/discovery/ArtistSections.svelte'
@@ -34,11 +35,11 @@
 
 		return artist && getArtistProfile(artist.id)
 	}
-	const online = new RemoteResource(
+	const catalog = new RemoteResource(
 		() => (isCatalogAvailable ? knownOrUndefined(name) : undefined),
 		loadProfile,
 	)
-	const profile = $derived(online.value)
+	const profile = $derived(catalog.value)
 
 	let allSongs = $state.raw<{ artistId: string; songs: DiscoverySong[] }>()
 	const songs = $derived(
@@ -79,6 +80,10 @@
 			{/if}
 		{/snippet}
 	</ArtistHero>
+
+	{#if profile && online.current === false}
+		<p class="text-body-md text-onSurfaceVariant" role="status">{m.offlineSavedDetails()}</p>
+	{/if}
 
 	{#if profile}
 		<ConnectedButtons
