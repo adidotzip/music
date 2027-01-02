@@ -66,12 +66,16 @@
 			{/if}
 		</div>
 
-		<button type="button" class="text-left" onclick={play}>
-			<h3 class="truncate text-headline-sm font-semibold text-onSurface">{song.title}</h3>
-			<p class="mt-0.5 truncate text-body-md text-onSurfaceVariant">
-				{[song.artist, song.album, song.year].filter(Boolean).join(' · ')}
-			</p>
-		</button>
+		<h3 class="min-w-0">
+			<button type="button" class="block w-full text-left" onclick={play}>
+				<span class="block truncate text-headline-sm font-semibold text-onSurface"
+					>{song.title}</span
+				>
+				<span class="mt-0.5 block truncate text-body-md text-onSurfaceVariant">
+					{[song.artist, song.album, song.year].filter(Boolean).join(' · ')}
+				</span>
+			</button>
+		</h3>
 
 		<div class="mt-2 flex flex-wrap items-center gap-2">
 			<Button kind="filled" onclick={play}>
