@@ -43,7 +43,12 @@ export const persist = <T>(storeName: string, instance: T, keys: (keyof T & stri
 					return
 				}
 
-				localStorage.setItem(storageKey, JSON.stringify(updatedValue))
+				try {
+					localStorage.setItem(storageKey, JSON.stringify(updatedValue))
+				} catch (error) {
+					// Without space left the setting still applies, until the app is closed.
+					console.warn(`Could not store "${storageKey}"`, error)
+				}
 			})
 		}
 	})

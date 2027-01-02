@@ -87,3 +87,15 @@ describe('split button', () => {
 		}
 	})
 })
+
+describe('space key', () => {
+	it('belongs to a button only for those who got there with the keyboard', () => {
+		document.body.innerHTML = '<button type="button">Shuffle</button>'
+		const button = document.querySelector('button')
+		button?.dispatchEvent(new Event('pointerdown', { bubbles: true }))
+		expect(isSpaceKeyTarget(button)).toBe(false)
+
+		button?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', bubbles: true }))
+		expect(isSpaceKeyTarget(button)).toBe(true)
+	})
+})

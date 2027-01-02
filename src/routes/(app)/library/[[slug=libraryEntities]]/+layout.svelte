@@ -205,4 +205,10 @@
 	.collections :global([role='radiogroup'] label) {
 		padding-inline: --spacing(3);
 	}
+
+	@media (width < --theme(--breakpoint-xs)) {
+		.collections :global([role='radiogroup'] label) {
+			padding-inline: --spacing(2);
+		}
+	}
 </style>

@@ -38,6 +38,8 @@ export class YouTubeAudioEngine implements AudioEngineImpl {
 	#duration: number
 	#buffering = $state(true)
 	#ended = false
+	/** The video starts on its own, even when the listener paused while it was loading. */
+	#hasBeenStarted = false
 	#disposed = false
 	#removeMetadataListener: () => void
 	#equalizer: EqualizerSettings | null = null
@@ -143,6 +145,9 @@ export class YouTubeAudioEngine implements AudioEngineImpl {
 					this.#ended = true
 					this.onEnded?.()
 				} else if (message.state === 1) {
+					if (!this.#hasBeenStarted) {
+						this.#send('pause')
+					}
 					this.#sendMetadata()
 					this.#ended = false
 					this.#awaitEqualizer()
@@ -208,6 +213,7 @@ export class YouTubeAudioEngine implements AudioEngineImpl {
 	}
 
 	async play(): Promise<void> {
+		this.#hasBeenStarted = true
 		await this.#ready
 		if (!this.#disposed) {
 			this.#send('play')

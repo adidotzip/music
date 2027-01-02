@@ -46,7 +46,8 @@
 	onclick={clickHandler}
 	{onpointerenter}
 	onkeydown={(e) => {
-		if (e.key === 'Enter') {
+		// The buttons within the row have actions of their own.
+		if (e.key === 'Enter' && e.target === e.currentTarget) {
 			clickHandler(e)
 		}
 	}}

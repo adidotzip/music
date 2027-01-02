@@ -70,6 +70,9 @@ export const isAndroid = runOnce((): boolean => {
 	return isAndroidRegex.test(navigator.userAgent)
 })
 
+/** Whether there is a pointer that can rest on something, such as a mouse. */
+export const hasHover = runOnce((): boolean => window.matchMedia('(any-hover: hover)').matches)
+
 export const isChromiumBased = runOnce((): boolean => {
 	// All of our supported Chromium versions will have this property
 	if (navigator.userAgentData) {

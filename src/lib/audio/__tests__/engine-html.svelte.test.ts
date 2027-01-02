@@ -108,6 +108,27 @@ describe('createHTMLAudioEngine', () => {
 		expect(sourceWhenConnected).toBe('')
 	})
 
+	it('stays silent when it is paused before the graph has resumed', async () => {
+		const { engine, graph } = await makeEngine()
+		const { promise, resolve } = Promise.withResolvers<void>()
+		vi.mocked(graph.resume).mockReturnValue(promise)
+		const started = engine.play()
+		engine.pause()
+		resolve()
+		await started
+
+		expect(mockAudio.play).not.toHaveBeenCalled()
+	})
+
+	it('does not take a start that a pause interrupted for a failure', async () => {
+		const { engine } = await makeEngine()
+		mockAudio.play.mockRejectedValueOnce(new DOMException('interrupted', 'AbortError'))
+		await expect(engine.play()).resolves.toBeUndefined()
+
+		mockAudio.play.mockRejectedValueOnce(new DOMException('no decoder', 'NotSupportedError'))
+		await expect(engine.play()).rejects.toThrow('no decoder')
+	})
+
 	it('sets playbackRate on the audio element before loading', async () => {
 		await makeEngine({ playbackRate: 1.5 })
 		expect(mockAudio.playbackRate).toBe(1.5)

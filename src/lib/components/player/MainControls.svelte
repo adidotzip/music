@@ -15,7 +15,7 @@
 >
 	<ShuffleButton />
 
-	<ButtonGroup aria-label="Playback">
+	<ButtonGroup aria-label={m.playerPlaybackControls()}>
 		<IconButton
 			variant="tonal"
 			width="narrow"

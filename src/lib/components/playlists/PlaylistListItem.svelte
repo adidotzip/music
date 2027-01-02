@@ -67,14 +67,14 @@
 	{style}
 	tabindex={-1}
 	class={['h-14 text-left', active && 'bg-onSurfaceVariant/10 text-onSurfaceVariant', className]}
-	ariaLabel={`Play ${playlist?.name}`}
+	ariaLabel={playlist?.name ?? ''}
 	{rowIndex}
 	onclick={() => {
 		invariant(playlist)
 		onclick?.(playlist)
 	}}
 >
-	<div role="cell" class="track-item grow items-center gap-5">
+	<div role="cell" class="track-item min-w-0 grow items-center gap-5">
 		{#if typeof icon === 'function'}
 			{#if playlist}
 				{@render icon(playlist)}
@@ -103,9 +103,9 @@
 				<div class="h-2 rounded-xs bg-onSurface/10"></div>
 			</div>
 		{:else if query.error}
-			Error loading playlist
+			<div class="truncate text-error">{m.errorUnexpected()}</div>
 		{:else if playlist}
-			<div class="flex flex-col truncate">
+			<div class="truncate">
 				{playlist.name}
 			</div>
 		{/if}
@@ -116,7 +116,7 @@
 
 <style>
 	.track-item {
-		--grid-cols: auto 1fr;
+		--grid-cols: auto minmax(0, 1fr);
 		display: grid;
 		grid-template-columns: var(--grid-cols);
 	}

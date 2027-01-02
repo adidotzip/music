@@ -145,7 +145,8 @@ export class PlayerStore {
 		return this.#controller.currentTime
 	}
 	get duration() {
-		return this.#controller.duration
+		// Until a song is loaded, its tags tell how long it is.
+		return this.#controller.duration || (this.activeTrack?.duration ?? 0)
 	}
 	get loading() {
 		return this.#controller.loading
@@ -286,10 +287,13 @@ export class PlayerStore {
 
 		this.#native = isAndroidApp() ? this.#createNativeController() : undefined
 		this.#controller = this.#native ?? this.#createPlaybackController()
+		persistQueue(this.#queue, this.#externalTracks)
 		if (this.#native) {
-			persistQueue(this.#queue, this.#externalTracks)
 			void this.#connectNativePlayer(this.#native)
 			this.#setupNativeQueueEffect(this.#native)
+		} else if (this.#queue.current) {
+			this.#beginHistory(this.#queue.current)
+			void this.#removeMissingTrack(this.#queue.current)
 		} else {
 			void this.#restoreLastTrack()
 		}
@@ -305,6 +309,25 @@ export class PlayerStore {
 		this.#discordPresence = new DiscordPresenceController(this)
 	}
 
+	/** The library can have been changed by a tab that did not know this queue. */
+	async #removeMissingTrack({ trackId }: QueueEntry): Promise<void> {
+		if (isExternalTrackId(trackId)) {
+			return
+		}
+
+		try {
+			const track = await getLibraryValue('tracks', trackId, true)
+			if (!track && this.#queue.removeTracks(new Set([trackId]))) {
+				this.#controller.abort()
+				this.#beginHistory(this.#queue.current)
+				this.lastTrackId = null
+			}
+		} catch (error) {
+			console.warn('Could not check the song of the last session', error)
+		}
+	}
+
+	/** For sessions of earlier versions, which remembered nothing but the song. */
 	async #restoreLastTrack(): Promise<void> {
 		const trackId = this.lastTrackId
 		if (trackId === null || trackId <= 0) {
@@ -323,6 +346,7 @@ export class PlayerStore {
 				return
 			}
 			this.#queue.setSource([trackId], 0)
+			this.#beginHistory(this.#queue.current)
 		} catch {
 			if (this.lastTrackId === trackId) {
 				this.lastTrackId = null
@@ -559,7 +583,7 @@ export class PlayerStore {
 
 	#setupPreloadEffect(): void {
 		$effect(() => {
-			const duration = this.duration
+			const duration = this.#controller.duration
 			const current = this.currentTime
 			const remaining = duration - current
 
@@ -644,6 +668,8 @@ export class PlayerStore {
 	/** Starts the current row, or explicitly activates the first queued row when idle. */
 	play = (): void => {
 		if (this.#activeExternalTrack && !navigator.onLine) {
+			this.#showError(m.discoveryOfflineMessage())
+
 			return
 		}
 
@@ -988,7 +1014,7 @@ export class PlayerStore {
 	#setupPlayHistoryUpdateEffect(): void {
 		$effect(() => {
 			const currentTime = this.currentTime
-			const duration = this.duration
+			const duration = this.#controller.duration
 			if (currentTime > 0) {
 				this.#failedStreams = 0
 			}

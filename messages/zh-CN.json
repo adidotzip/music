@@ -361,6 +361,8 @@
 	"trackOnlineOnly": "仅限在线",
 	"trackPlay": "播放 {name}",
 	"trackRemoveFromFavorites": "从收藏夹中移除",
+	"trackReorder": "在列表中移动",
+	"trackSelect": "选择",
 	"tracks": "曲目",
 	"trackUnavailable": "在 YouTube Music 上不可用",
 	"trackViewAlbum": "查看专辑",

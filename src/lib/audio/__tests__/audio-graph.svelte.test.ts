@@ -66,4 +66,14 @@ describe('AudioGraph', () => {
 
 		expect(context.resume).toHaveBeenCalledOnce()
 	})
+
+	it('suspends a context that is only about to be resumed', async () => {
+		await graph.suspend()
+		const resumed = graph.resume()
+		expect(context.state).toBe('suspended')
+		await Promise.all([resumed, graph.suspend()])
+
+		expect(context.state).toBe('suspended')
+		expect(context.suspend).toHaveBeenCalledTimes(2)
+	})
 })

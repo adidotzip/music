@@ -175,10 +175,12 @@
 			data-part="player-artwork"
 			class="player-artwork-section relative z-1 h-full w-full px-4 [grid-area:artwork]"
 		>
-			<PlayerArtwork
-				isLarge
-				class="aspect-square h-auto max-h-90 w-full max-w-90 place-self-center rounded-3xl bg-onSecondary active-view-player:view-name-[pl-artwork]"
-			/>
+			<div class="artwork-area grid size-full place-items-center">
+				<PlayerArtwork
+					isLarge
+					class="artwork rounded-3xl bg-onSecondary active-view-player:view-name-[pl-artwork]"
+				/>
+			</div>
 
 			<div class="flex min-h-18 w-full shrink-0 items-center">
 				{#if nowPlaying}
@@ -338,12 +340,16 @@
 		padding-top: var(--safe-area-inset-top);
 		padding-bottom: calc(calc(var(--spacing, 0.25rem) * 6) + var(--safe-area-max-inset-bottom));
 		display: grid;
+		/* The cover takes what the controls leave, so that all of them stay on the display. */
+		height: 100dvh;
+		min-height: --spacing(120);
 		grid-template-columns: 1fr;
 		grid-template-rows: max-content minmax(calc(var(--spacing, 0.25rem) * 35), 1fr) auto;
 		grid-template-areas: 'header' 'artwork' 'controls';
 	}
 
 	.player-content-horizontal {
+		min-height: --spacing(70);
 		grid-template-columns: 1fr minmax(0, calc(var(--spacing, 0.25rem) * 75)) minmax(
 				0,
 				calc(var(--spacing, 0.25rem) * 125)
@@ -362,9 +368,12 @@
 		gap: calc(var(--spacing, 0.25rem) * 4);
 	}
 
-	.player-artwork-section > :first-child {
-		min-height: 0;
-		align-self: center;
+	.artwork-area {
+		container-type: size;
+	}
+
+	.artwork-area :global(.artwork) {
+		width: min(100cqi, 100cqb, --spacing(90));
 	}
 
 	.player-artwork-section > :last-child {

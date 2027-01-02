@@ -361,6 +361,8 @@
 	"trackOnlineOnly": "オンラインのみ",
 	"trackPlay": "{name} を再生",
 	"trackRemoveFromFavorites": "お気に入りから削除",
+	"trackReorder": "リスト内で移動",
+	"trackSelect": "選択",
 	"tracks": "トラック",
 	"trackUnavailable": "YouTube Music で利用できません",
 	"trackViewAlbum": "アルバムを表示",

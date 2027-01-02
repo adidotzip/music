@@ -496,6 +496,19 @@ source {
 	grid-area: 1 / 1;
 }
 
+/* Space for the controls of the player in two rows. Phones have none, in either orientation. */
+@custom-variant roomy {
+	@media (width >= 40rem) and (height >= 30rem) {
+		@slot;
+	}
+}
+
+@custom-variant cramped {
+	@media (width < 40rem) or (height < 30rem) {
+		@slot;
+	}
+}
+
 @custom-variant active-view-player {
 	html:active-view-transition-type(player) & {
 		@slot;

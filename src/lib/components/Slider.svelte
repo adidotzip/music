@@ -6,14 +6,20 @@
 		label: string
 		min?: number
 		max?: number
-		step?: number
+		step?: number | 'any'
 		value: number
 		disabled?: boolean
 		vertical?: boolean
 		/** A slim line with a short thumb. For horizontal sliders. */
 		thin?: boolean
+		/** Distance that an arrow key moves the slider, by default a single step. */
+		keyboardStep?: number
+		/** What the value means, e.g. a time. Announced in place of the number. */
+		valueText?: string
 		onSeekStart?: () => void
 		onSeekEnd?: () => void
+		/** The browser took the gesture over, e.g. to scroll the page. */
+		onSeekCancel?: () => void
 	}
 
 	let {
@@ -25,9 +31,47 @@
 		disabled,
 		vertical = false,
 		thin = false,
+		keyboardStep,
+		valueText,
 		onSeekStart,
 		onSeekEnd,
+		onSeekCancel,
 	}: Props = $props()
+
+	// A touch is reported by pointer and by touch events, but is one gesture only.
+	let isSeeking = false
+	const startSeek = () => {
+		if (!(isSeeking || disabled)) {
+			isSeeking = true
+			onSeekStart?.()
+		}
+	}
+	const endSeek = () => {
+		if (isSeeking) {
+			isSeeking = false
+			onSeekEnd?.()
+		}
+	}
+	const cancelSeek = () => {
+		if (isSeeking) {
+			isSeeking = false
+			onSeekCancel?.()
+		}
+	}
+
+	const KEY_DIRECTIONS: Record<string, number> = {
+		ArrowRight: 1,
+		ArrowUp: 1,
+		ArrowLeft: -1,
+		ArrowDown: -1,
+	}
+	const keydownHandler = (event: KeyboardEvent) => {
+		const direction = KEY_DIRECTIONS[event.key]
+		if (keyboardStep && direction && !disabled) {
+			event.preventDefault()
+			value = clamp(value + direction * keyboardStep, min, max)
+		}
+	}
 
 	const progressPercentage = $derived.by(() => {
 		const percentage = ((value - min) * 100) / (max - min)
@@ -126,6 +170,7 @@
 	<input
 		type="range"
 		aria-label={label}
+		aria-valuetext={valueText}
 		bind:value
 		{disabled}
 		{min}
@@ -136,18 +181,13 @@
 			vertical ? 'vertical-input h-full w-11' : 'horizontal-input h-11 w-full',
 		]}
 		style={vertical ? 'writing-mode: vertical-lr; direction: rtl;' : ''}
-		onpointerdown={() => {
-			onSeekStart?.()
-		}}
-		onpointerup={() => {
-			onSeekEnd?.()
-		}}
-		ontouchstart={() => {
-			onSeekStart?.()
-		}}
-		ontouchend={() => {
-			onSeekEnd?.()
-		}}
+		onkeydown={keydownHandler}
+		onpointerdown={startSeek}
+		onpointerup={endSeek}
+		onpointercancel={cancelSeek}
+		ontouchstart={startSeek}
+		ontouchend={endSeek}
+		ontouchcancel={cancelSeek}
 	>
 
 	<div

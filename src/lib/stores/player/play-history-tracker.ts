@@ -54,7 +54,9 @@ export class PlayHistoryTracker {
 		const threshold = Math.min(TIME_THRESHOLD_SECONDS, this.#duration * PERCENT_THRESHOLD)
 		if (this.#maxPlayedTime >= threshold) {
 			this.#recorded = true
-			void dbAddToPlayHistory(this.#trackId, this.#snapshot)
+			dbAddToPlayHistory(this.#trackId, this.#snapshot).catch((error: unknown) => {
+				console.warn('Could not add a song to the history', error)
+			})
 		}
 	}
 

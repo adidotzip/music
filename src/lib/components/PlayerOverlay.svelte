@@ -22,14 +22,14 @@
 <div
 	id="mini-player"
 	data-part="mini-player"
-	class="pointer-events-auto mx-auto w-full max-w-225 min-w-0 justify-between overflow-hidden rounded-2xl border border-primary/10 bg-secondaryContainer text-onSecondaryContainer contain-content view-name-[pl-card] sm:h-auto sm:rounded-3xl active-view-player:border-transparent"
+	class="pointer-events-auto mx-auto w-full max-w-225 min-w-0 justify-between overflow-hidden rounded-2xl border border-primary/10 bg-secondaryContainer text-onSecondaryContainer contain-content view-name-[pl-card] roomy:h-auto roomy:rounded-3xl active-view-player:border-transparent"
 >
 	<div
-		class="flex size-full min-w-0 flex-col items-center justify-between gap-3 sm:px-4 sm:pt-2 sm:pb-4"
+		class="flex size-full min-w-0 flex-col items-center justify-between gap-3 roomy:px-4 roomy:pt-2 roomy:pb-4"
 	>
-		<Timeline class="max-sm:hidden" />
+		<Timeline class="cramped:hidden" />
 		<div
-			class="grid h-min w-full min-w-0 grow grid-cols-[minmax(0,1fr)_max-content] items-center gap-2 sm:grid-cols-[minmax(0,1fr)_max-content_minmax(0,1fr)]"
+			class="grid h-min w-full min-w-0 grow grid-cols-[minmax(0,1fr)_max-content] items-center gap-2 roomy:grid-cols-[minmax(0,1fr)_max-content_minmax(0,1fr)]"
 		>
 			<div class="flex min-w-0 items-center">
 				<Button
@@ -42,7 +42,8 @@
 					kind="blank"
 					disabled={!track}
 					tooltip={m.playerOpenFullPlayer()}
-					class="group flex min-w-0 grow items-center rounded-lg pr-2 max-sm:p-2 sm:h-11 sm:max-w-45"
+					ariaLabel={nowPlaying ? undefined : m.playerOpenFullPlayer()}
+					class="group flex min-w-0 grow items-center rounded-lg pr-2 cramped:p-2 roomy:h-11 roomy:max-w-45"
 				>
 					<div
 						class="relative -z-1 size-11 shrink-0 overflow-hidden rounded-lg bg-onSecondary active-view-player:view-name-[pl-artwork]"
@@ -80,15 +81,15 @@
 				<PlayerFavoriteButton />
 			</div>
 
-			<div class="ml-auto flex shrink-0 items-center gap-1.5 pr-1 sm:hidden">
+			<div class="ml-auto flex shrink-0 items-center gap-1.5 pr-1 roomy:hidden">
 				<PlayToggleButton />
 
 				<PlayNextButton class="max-xss:hidden" />
 			</div>
 
-			<MainControls class="hidden justify-self-center sm:flex" />
+			<MainControls class="hidden justify-self-center roomy:flex" />
 
-			<div class="ml-auto hidden min-w-0 items-center justify-end gap-2 sm:flex">
+			<div class="ml-auto hidden min-w-0 items-center justify-end gap-2 roomy:flex">
 				{#if player.canChangeVolume}
 					<VolumeSlider />
 				{/if}

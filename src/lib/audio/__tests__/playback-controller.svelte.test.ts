@@ -299,6 +299,77 @@ describe('PlaybackController', () => {
 		})
 	})
 
+	describe('failures', () => {
+		beforeEach(() => {
+			vi.spyOn(console, 'error').mockImplementation(() => {})
+		})
+
+		it('ignores the failed start of a song that was replaced', async () => {
+			using s = setup()
+			s.seedTrack(1)
+			const { promise, reject } = Promise.withResolvers<void>()
+			const engine = makeHTMLEngine()
+			engine.play.mockReturnValue(promise)
+			mockCreateHTMLAudioEngine.mockResolvedValueOnce(engine)
+			await s.controller.play(1)
+			await s.controller.play(2)
+			reject(new Error('gone'))
+			await promise.catch(() => {})
+			await Promise.resolve()
+
+			expect(s.controller.playing).toBe(true)
+			expect(s.onError).not.toHaveBeenCalled()
+		})
+
+		it('stops when a song breaks off, and loads it anew from there', async () => {
+			using s = setup()
+			s.seedTrack(1)
+			const broken = makeHTMLEngine()
+			mockCreateHTMLAudioEngine.mockResolvedValueOnce(broken)
+			await s.controller.play(1)
+			broken.currentTime = 42
+			broken.onError?.()
+			broken.onError?.()
+
+			expect(s.onError).toHaveBeenCalledOnce()
+			expect(s.controller.playing).toBe(false)
+			expect(s.controller.currentTime).toBe(42)
+
+			const engine = makeHTMLEngine()
+			mockCreateHTMLAudioEngine.mockResolvedValueOnce(engine)
+			await s.controller.play(1)
+			expect(engine.seek).toHaveBeenCalledWith(42)
+			expect(s.controller.playing).toBe(true)
+		})
+	})
+
+	describe('seeking before a song is loaded', () => {
+		it('starts from the chosen position', async () => {
+			using s = setup()
+			s.seedTrack(1)
+			const engine = makeHTMLEngine()
+			mockCreateHTMLAudioEngine.mockResolvedValueOnce(engine)
+			s.controller.seek(90)
+			expect(s.controller.currentTime).toBe(90)
+
+			await s.controller.play(1)
+			expect(engine.seek).toHaveBeenCalledExactlyOnceWith(90)
+			expect(s.controller.currentTime).toBe(90)
+		})
+
+		it('does not carry the position over to another song', async () => {
+			using s = setup()
+			s.seedTrack(1)
+			s.controller.seek(90)
+			const engine = makeHTMLEngine()
+			mockCreateHTMLAudioEngine.mockResolvedValueOnce(engine)
+			await s.controller.play(2, { fromBeginning: true })
+
+			expect(engine.seek).not.toHaveBeenCalled()
+			expect(s.controller.currentTime).toBe(0)
+		})
+	})
+
 	describe('equalizer of streams', () => {
 		const settings = { preamp: 0.5, bands: [] }
 
@@ -325,6 +396,14 @@ describe('PlaybackController', () => {
 			s.controller.setEqualizer(null)
 			expect(stream.setEqualizer).toHaveBeenLastCalledWith(null)
 			expect(s.controller.output).toBe('stream')
+		})
+
+		it('plays every stream at the chosen speed', async () => {
+			using s = setup()
+			s.controller.setPlaybackRate(1.5, true)
+			const stream = await playStream(s, vi.fn())
+
+			expect(stream.setPlaybackRate).toHaveBeenCalledWith(1.5)
 		})
 
 		it('goes on in the audio graph if the frame cannot process its audio', async () => {

@@ -10,6 +10,7 @@
 	import { getSavedYouTubeVideoId, hasStoredAudio } from '#lib/library/discovery-tracks.ts'
 	import { formatArtists, formatNameOrUnknown } from '#lib/library/format.ts'
 	import { createTrackQuery, type TrackData } from '#lib/library/get/value-queries.ts'
+	import { hasHover } from '#lib/platform/ua.ts'
 	import Artwork from '../Artwork.svelte'
 	import PlayPauseIcon from '../animated-icons/PlayPauseIcon.svelte'
 	import FavoriteButton from '../FavoriteButton.svelte'
@@ -34,6 +35,8 @@
 		showFavoriteButton?: boolean
 		isNumbered?: boolean
 		isUniform?: boolean
+		/** There is space for the title only. What would be hidden is not created at all. */
+		isNarrow?: boolean
 		reorderDragging?: boolean
 		reorderInsertBefore?: boolean
 		reorderInsertAfter?: boolean
@@ -57,6 +60,7 @@
 		showFavoriteButton = true,
 		isNumbered = false,
 		isUniform = false,
+		isNarrow = false,
 		reorderDragging = false,
 		reorderInsertBefore = false,
 		reorderInsertAfter = false,
@@ -70,6 +74,10 @@
 
 	// rowIndexProp rerenders a lot even when it doesn't change
 	const rowIndex = $derived(rowIndexProp)
+
+	const canHover = hasHover()
+	/** Shown on hover, in place of the duration. With a touch a song is selected by holding it. */
+	const isSelectionButtonShown = $derived(selectionEnabled || canHover)
 
 	const player = usePlayer()
 	const externalTrack = $derived(player.getExternalTrack(trackId))
@@ -226,6 +234,7 @@
 				<button
 					type="button"
 					tabindex={-1}
+					aria-label={m.trackReorder()}
 					class="interactable flex size-11 shrink-0 touch-none items-center justify-center rounded-full"
 					onclick={(e) => {
 						e.preventDefault()
@@ -237,7 +246,7 @@
 				</button>
 			{/if}
 
-			{#if showFavoriteButton}
+			{#if showFavoriteButton && !isNarrow}
 				<FavoriteButton
 					class={['hidden @sm:flex', selectionEnabled && 'invisible']}
 					trackId={track.id}
@@ -252,28 +261,34 @@
 				menuItems={menuItemsWithItem}
 			/>
 
-			<div
-				class={['items-center justify-end gap-1', selectionEnabled || isNumbered ? 'flex' : 'hidden @sm:flex']}
-			>
-				<div class="relative grid w-11 items-center justify-items-end">
-					{#if !selectionEnabled}
-						<div
-							class="text-right tabular-nums stack-in-grid group-focus-within:opacity-0 group-hover:opacity-0"
-						>
-							{formatDuration(track.duration)}
-						</div>
-					{/if}
+			{#if selectionEnabled || isNumbered || !isNarrow}
+				<div
+					class={['items-center justify-end gap-1', selectionEnabled || isNumbered ? 'flex' : 'hidden @sm:flex']}
+				>
+					<div class="relative grid w-11 items-center justify-items-end">
+						{#if !selectionEnabled}
+							<div
+								class={[
+									'text-right tabular-nums stack-in-grid',
+									isSelectionButtonShown && 'group-focus-within:opacity-0 group-hover:opacity-0',
+								]}
+							>
+								{formatDuration(track.duration)}
+							</div>
+						{/if}
 
-					<IconButton
-						tabindex={-1}
-						tooltip={''}
-						class={[
+						{#if isSelectionButtonShown}
+							<IconButton
+								tabindex={-1}
+								tooltip={m.trackSelect()}
+								aria-pressed={selected}
+								class={[
 							'stack-in-grid',
 							selectionEnabled
 								? ''
 								: 'opacity-0 group-focus-within:opacity-100 group-hover:opacity-100',
 						]}
-						onclick={(e) => {
+								onclick={(e) => {
 							// If selection is not enabled, enable it
 							// otherwise let parent handle toggling
 							if (!selectionEnabled) {
@@ -281,20 +296,22 @@
 								toggleSelection?.()
 							}
 						}}
-					>
-						<div
-							class={[
+							>
+								<div
+									class={[
 								'flex size-5 items-center justify-center rounded-sm border-2',
 								selected && 'border-primary bg-primary text-onPrimary',
 							]}
-						>
-							{#if selected}
-								<Icon type="check" class="size-5" />
-							{/if}
-						</div>
-					</IconButton>
+								>
+									{#if selected}
+										<Icon type="check" class="size-5" />
+									{/if}
+								</div>
+							</IconButton>
+						{/if}
+					</div>
 				</div>
-			</div>
+			{/if}
 		</div>
 	{:else if query.error}
 		<div class="text-error">{m.trackLoadError()}</div>

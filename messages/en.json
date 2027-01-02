@@ -361,6 +361,8 @@
 	"trackOnlineOnly": "Online only",
 	"trackPlay": "Play {name}",
 	"trackRemoveFromFavorites": "Remove from favorites",
+	"trackReorder": "Move in the list",
+	"trackSelect": "Select",
 	"tracks": "Tracks",
 	"trackUnavailable": "Unavailable on YouTube Music",
 	"trackViewAlbum": "View album",
