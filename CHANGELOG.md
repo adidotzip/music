@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- Artists and albums of songs in playlists are listed in the library, no matter whether the songs are downloaded. Differently written names lead to the same artist or album, and albums that only share a name are kept apart. The first start after the update prepares this once.
+- Home is about your own music: what you play, your playlists, favorites and additions. New music is on Discover only.
+- Menus, settings and the phone player show fewer options at once. The rest is behind More and Advanced.
+- Without a connection nothing is requested anymore, and a playlist goes on with the next song that is on the device.
+- New animations throughout the app, which follow its setting for reduced motion. Pages open without waiting for them.
+- On phones, covers reach the edge of the display, pulling down no longer reloads the app, and the small player only appears once there is something to play.
 - The player takes far less memory on displays with a high density, such as those of Macs. Every large cover used to stay decoded in its original size, about 40 MB for each song that was played with the player open.
 - Animated artwork stands still while the music is paused or the window is hidden, and only loads for albums that are on screen. It used to keep the processor busy all the time.
 - Lyrics come from several services instead of one: Unison, Adi Lyrics, LRC.red, LRCLIB, lrcmux and Spicy Lyrics, in the installed apps also Better Lyrics and YouTube Music. Title, artist, length and version are compared, so lyrics of covers, remixes and other songs are no longer shown. Lyrics synchronized by word are preferred.

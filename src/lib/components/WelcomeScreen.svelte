@@ -1,8 +1,8 @@
 <script lang="ts">
 	import { onMount } from 'svelte'
-	import { fade, fly } from 'svelte/transition'
 	import Button from '#lib/components/Button.svelte'
 	import Icon from '#lib/components/icon/Icon.svelte'
+	import { appear } from '#lib/helpers/animations.ts'
 	import { isAndroidApp } from '#lib/platform/desktop.ts'
 
 	const STORAGE_KEY = 'adi-music-welcome-v1'
@@ -42,7 +42,7 @@
 	<div
 		class="welcome-backdrop fixed inset-0 z-50 grid place-items-center overflow-y-auto bg-scrim/55 px-4 py-8 backdrop-blur-md"
 		role="presentation"
-		transition:fade={{ duration: 260 }}
+		transition:appear={{ duration: 260 }}
 	>
 		<div
 			class="welcome-card relative w-full max-w-lg overflow-hidden rounded-4xl border border-outlineVariant/30 bg-surfaceContainerLow p-6 shadow-2xl sm:p-8"
@@ -51,7 +51,7 @@
 			aria-modal="true"
 			aria-labelledby="welcome-title"
 			aria-describedby="welcome-description"
-			transition:fly={{ y: 24, duration: 520, easing: (t) => 1 - (1 - t) ** 4 }}
+			transition:appear={{ y: 24, duration: 400 }}
 		>
 			<div
 				class="mb-7 flex size-14 items-center justify-center rounded-2xl bg-secondaryContainer text-onSecondaryContainer"

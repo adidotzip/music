@@ -87,6 +87,12 @@ Browse `src/lib/components/` — names are self-describing. Non-obvious conventi
 - `TracksListContainer` takes a `source` prop (`TrackListSource`), resolved on demand so nothing materializes the list. Use `createTrackRowsSource` with `trackIdRows` / `playlistEntryRows` (`components/tracks/track-rows.svelte.ts`) for flat lists; only a sectioned list hand-builds a source — see `routes/(app)/player/queue-rows.svelte.ts`. The contracts (row identity, `size`/`keyAt` hot-path constraints, `hasEntry`) are documented on the types in `TracksListContainer.svelte` — read them before writing a source.
 - Use `ListDetailsLayout.svelte` for master-detail views (library + player).
 
+### Motion
+
+- Animations started by scripts go through `animate`, `appear` and `linger` in `#lib/helpers/animations.ts`, which follow the reduced motion setting. Do not use `element.animate` or `svelte/transition` directly.
+- Use the easings of the theme (`--ease-spatial*` for what moves, `--ease-effects` for color and opacity), and animate `transform`, `translate`, `scale` and `opacity` only.
+- Menus show what is used often and put the rest into a `MenuMoreItem`. Rarely changed settings belong to `AdvancedSection.svelte`.
+
 ## State Management
 
 Context-based stores built on runes: `MainStore` (settings, theme) and `PlayerStore` (playback) in `src/lib/stores/`, `DialogsStore` in `src/lib/components/global-dialogs/`. Read the store classes for their APIs.
@@ -104,6 +110,7 @@ IndexedDB via `idb`, with change events (`#lib/db/events.ts`) driving reactive q
 
 - **Every DB write must dispatch `dispatchDatabaseChangedEvent`** (`#lib/db/events.ts`) — it is what updates reactive queries, other tabs, and the player queue. Writing to `idb` without it silently leaves the UI stale.
 - **Every transaction that writes `tracks`, `albums` or `artists` must call `recordLibraryChanges`** (`#lib/library/get/library-index.ts`) before it ends. Lists are sorted and searched in that index, because WebKit needs seconds to walk a large store. Read the ids of a list with `getLibraryItemIds`, never with a cursor.
+- **Every transaction that writes `tracks` or `playlistEntries` must call `dbUpdateTrackLinksWithTx`** (`#lib/library/links.ts`) at its end. It is the only place that creates and removes albums and artists. Songs that only exist online have links for as long as a playlist contains them. Find the album or artist of a track through `trackLinks` or the `key` index, never by comparing names, which are written differently by every source (`#lib/db/identity.ts`).
 - Do not replace records whose blobs may be in use, such as `images`: WebKit deletes the files behind blobs that were already read. Add to a store of its own instead (`scaledImages`).
 - Route data: queries are created in `+page.ts` / `+layout.ts` loaders and the component must call `initPageQueries(() => data)` before reading their `.value`.
 

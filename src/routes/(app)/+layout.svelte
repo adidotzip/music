@@ -21,6 +21,7 @@
 	import type { LibraryStoreName } from '#lib/db/entities.ts'
 	import { appear } from '#lib/helpers/animations.ts'
 	import { isSpaceKeyTarget } from '#lib/helpers/input.ts'
+	import { ensureLibraryLinks } from '#lib/library/links.ts'
 	import { isMobile } from '#lib/platform/ua.ts'
 	import { PlayerStore } from '#lib/stores/player/player.svelte.ts'
 	import { setPlayerStoreContext } from '#lib/stores/player/use-store.ts'
@@ -122,6 +123,10 @@
 	})
 
 	if (browser) {
+		// Only takes a while once, after an update from a version without links.
+		ensureLibraryLinks().catch((error: unknown) => {
+			console.error('Could not link the songs to their albums and artists', error)
+		})
 		void setupDirectoriesPermissionPrompt(directoriesPermissionSnackbar)
 	}
 </script>

@@ -53,6 +53,8 @@ export type LibraryTransaction = IDBPTransaction<
 	'readwrite'
 >
 
+const READ_BATCH_SIZE = 250
+
 type NewRecord<T> = Omit<T, 'id'> & { id?: number }
 
 const isInLibrary = async (tx: LibraryTransaction, track: Track): Promise<boolean> =>
@@ -129,14 +131,24 @@ class TrackLinker {
 	readonly #leftAlbumIds = new Set<number>()
 	readonly #leftArtistIds = new Set<number>()
 	readonly #changes: DatabaseChangeDetails[] = []
+	/** Later requests of the transaction see them, so nothing has to wait until they are done. */
+	readonly #writes: Promise<unknown>[] = []
 
 	constructor(tx: LibraryTransaction) {
 		this.#tx = tx
 	}
 
 	async update(trackIds: readonly number[]): Promise<DatabaseChangeDetails[]> {
-		for (const trackId of new Set(trackIds)) {
-			await this.#updateTrack(trackId)
+		const ids = [...new Set(trackIds)]
+		for (let start = 0; start < ids.length; start += READ_BATCH_SIZE) {
+			// Requested at once, waiting for each record would take several times as long.
+			const loaded = await Promise.all(
+				ids.slice(start, start + READ_BATCH_SIZE).map((id) => this.#load(id)),
+			)
+			for (const [trackId, track, previous] of loaded) {
+				await this.#updateTrack(trackId, track, previous)
+			}
+			await Promise.all(this.#writes.splice(0))
 		}
 		for (const album of this.#changedAlbums.values()) {
 			await this.#tx.objectStore('albums').put(album)
@@ -147,16 +159,26 @@ class TrackLinker {
 		return this.#changes
 	}
 
-	async #updateTrack(trackId: number): Promise<void> {
-		const links = this.#tx.objectStore('trackLinks')
+	/** The track is missing if it was removed or is not part of the library. */
+	async #load(
+		trackId: number,
+	): Promise<[trackId: number, track: Track | undefined, previous: TrackLink | undefined]> {
 		const [track, previous] = await Promise.all([
 			this.#tx.objectStore('tracks').get(trackId),
-			links.get(trackId),
+			this.#tx.objectStore('trackLinks').get(trackId),
 		])
-		const next =
-			track && (await isInLibrary(this.#tx, track))
-				? await this.#link(track, previous)
-				: undefined
+		const isListed = track !== undefined && (await isInLibrary(this.#tx, track))
+
+		return [trackId, isListed ? track : undefined, previous]
+	}
+
+	async #updateTrack(
+		trackId: number,
+		track: Track | undefined,
+		previous: TrackLink | undefined,
+	): Promise<void> {
+		const links = this.#tx.objectStore('trackLinks')
+		const next = track && (await this.#link(track, previous))
 
 		if (previous?.albumId !== undefined && previous.albumId !== next?.albumId) {
 			this.#leftAlbumIds.add(previous.albumId)
@@ -169,7 +191,7 @@ class TrackLinker {
 
 		if (!next) {
 			if (previous) {
-				await links.delete(trackId)
+				this.#writes.push(links.delete(trackId))
 				this.#changes.push({
 					storeName: 'trackLinks',
 					key: trackId,
@@ -184,7 +206,7 @@ class TrackLinker {
 			previous?.albumId !== next.albumId ||
 			!hasSameItems(previous?.artistIds ?? [], next.artistIds)
 		) {
-			await links.put(next)
+			this.#writes.push(links.put(next))
 			this.#changes.push({
 				storeName: 'trackLinks',
 				key: trackId,
@@ -415,7 +437,7 @@ export const dbUpdateTrackLinksWithTx = (
 /** Increase it when the rules change, the links of all tracks are then created anew. */
 const LINKS_VERSION = 1
 /** Short transactions leave room for whatever else needs the database in the meantime. */
-const BATCH_SIZE = 250
+const BATCH_SIZE = 1000
 
 const linkAllTracks = async (): Promise<void> => {
 	const db = await getDatabase()
