@@ -17,7 +17,7 @@ pub struct AudioInfo {
 }
 
 /// The counterpart is `src/lib/discovery/audio-download.ts`.
-pub fn encode_audio(info: &AudioInfo, audio: &[u8]) -> Result<Vec<u8>, String> {
+pub fn encode_audio(info: &AudioInfo, audio: Vec<u8>) -> Result<Vec<u8>, String> {
     encode_frame(info, audio)
 }
 
@@ -34,7 +34,7 @@ mod tests {
             saved_path: None,
             save_error: None,
         };
-        let response = encode_audio(&info, &[1, 2, 3]).unwrap();
+        let response = encode_audio(&info, vec![1, 2, 3]).unwrap();
         let length = u32::from_le_bytes(response[..4].try_into().unwrap()) as usize;
         let header: serde_json::Value = serde_json::from_slice(&response[4..4 + length]).unwrap();
         assert_eq!(header["durationSeconds"], 12);
