@@ -17,6 +17,7 @@
 		/** Prefers the portrait version. */
 		isTall?: boolean
 		/** Called with width by height once the picture moves, without it when it no longer can. */
+		isCrossfaded?: boolean
 		onmotionchange?: (ratio: number | undefined) => void
 		class?: ClassValue
 		children?: Snippet
@@ -31,6 +32,7 @@
 		fallbackIcon,
 		isPaused = false,
 		isTall = false,
+		isCrossfaded = false,
 		onmotionchange,
 		class: className,
 		children,
@@ -157,7 +159,7 @@
 </script>
 
 <div class={['relative overflow-hidden', className]}>
-	<Artwork {src} {alt} {fallbackIcon} class="size-full">
+	<Artwork {src} {alt} {fallbackIcon} {isCrossfaded} class="size-full">
 		{#if mainStore.animatedArtworkEnabled && !mainStore.isReducedMotion && !mainStore.isReducedEffects}
 			<video
 				bind:this={video}

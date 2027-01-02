@@ -66,7 +66,7 @@
 		'interactable',
 		KIND_CLASS_MAP[kind],
 		kind !== 'blank' &&
-			'base-button flex h-10 items-center justify-center gap-2 rounded-full px-5 text-label-lg transition-[background-color,border-color,transform,outline-width] duration-150 active:scale-[0.98]',
+			'base-button flex h-10 items-center justify-center gap-2 rounded-full px-5 text-label-lg',
 		restProps.class,
 	]}
 >
@@ -77,6 +77,18 @@
 
 <style lang="postcss">
 	@reference '../../app.css';
+
+	.base-button {
+		transition:
+			scale 383ms var(--ease-spatialFast),
+			background-color 150ms var(--ease-effects),
+			border-color 150ms var(--ease-effects),
+			outline-width 150ms linear;
+
+		&:active:not([disabled]) {
+			scale: 0.95;
+		}
+	}
 
 	.filled-button {
 		background: var(--color-primary);

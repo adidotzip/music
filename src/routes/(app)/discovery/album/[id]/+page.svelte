@@ -3,9 +3,9 @@
 	import { getArtistHref } from '#lib/components/discovery/catalog-navigation.ts'
 	import DiscoveryPage from '#lib/components/discovery/DiscoveryPage.svelte'
 	import PageMessage from '#lib/components/discovery/PageMessage.svelte'
+	import ProfilePlaceholder from '#lib/components/discovery/ProfilePlaceholder.svelte'
 	import { getReleaseKindLabel } from '#lib/components/discovery/release-label.ts'
 	import { RemoteResource } from '#lib/components/discovery/remote-resource.svelte.ts'
-	import SongsPlaceholder from '#lib/components/discovery/SongsPlaceholder.svelte'
 	import { saveAsPlaylistWithFeedback } from '#lib/components/discovery/save-collection.ts'
 	import { getQueueMenuItems } from '#lib/components/discovery/song-menu-items.ts'
 	import { SongsController } from '#lib/components/discovery/songs-controller.svelte.ts'
@@ -35,7 +35,7 @@
 	}
 </script>
 
-<DiscoveryPage title={album?.title ?? m.album()} isHeaderOverlay={Boolean(album)}>
+<DiscoveryPage title={album?.title ?? m.album()} isHeaderOverlay={!resource.error}>
 	{#snippet headerActions()}
 		{#if album}
 			<MenuButton menuItems={() => getQueueMenuItems(album.songs, album.title, store)} />
@@ -74,6 +74,6 @@
 	{:else if resource.error}
 		<PageMessage icon="album" message={m.catalogLoadError()} onretry={resource.retry} />
 	{:else}
-		<SongsPlaceholder />
+		<ProfilePlaceholder isCentered />
 	{/if}
 </DiscoveryPage>

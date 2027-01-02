@@ -108,7 +108,7 @@
 	{/if}
 
 	<IconButton
-		class={[store.order === 'desc' && 'rotate-180', 'shrink-0 transition-transform']}
+		class={[store.order === 'desc' && 'rotate-180', 'shrink-0']}
 		icon="sortAscending"
 		tooltip={m.libraryToggleSortOrder()}
 		onclick={() => {

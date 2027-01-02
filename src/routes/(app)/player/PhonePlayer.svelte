@@ -1,6 +1,6 @@
 <script lang="ts">
-	import { fade } from 'svelte/transition'
 	import { resolve } from '$app/paths'
+	import PlayPauseIcon from '#lib/components/animated-icons/PlayPauseIcon.svelte'
 	import BackButton from '#lib/components/BackButton.svelte'
 	import Button from '#lib/components/Button.svelte'
 	import { createSongMenuItems } from '#lib/components/discovery/song-menu-items.ts'
@@ -17,6 +17,7 @@
 	import Slider from '#lib/components/Slider.svelte'
 	import { useTrackMenuItems } from '#lib/components/tracks/use-track-menu-items.ts'
 	import { songFromTrack } from '#lib/discovery/song.ts'
+	import { appear } from '#lib/helpers/animations.ts'
 	import { getItemLanguage } from '#lib/helpers/utils/text.ts'
 
 	interface Props {
@@ -74,10 +75,12 @@
 
 {#snippet description()}
 	{#if nowPlaying}
-		<div class="grid min-w-0 grow" lang={getItemLanguage(track?.language)}>
-			<div class="truncate text-headline-sm font-semibold">{nowPlaying.title}</div>
-			<div class="truncate text-body-lg text-onSurface/70">{nowPlaying.artist}</div>
-		</div>
+		{#key track?.id}
+			<div class="grid min-w-0 grow" lang={getItemLanguage(track?.language)} in:appear={{ y: 8 }}>
+				<div class="truncate text-headline-sm font-semibold">{nowPlaying.title}</div>
+				<div class="truncate text-body-lg text-onSurface/70">{nowPlaying.artist}</div>
+			</div>
+		{/key}
 	{/if}
 {/snippet}
 
@@ -222,7 +225,7 @@
 			{#if isAudioControlsOpen}
 				{@render audioControls()}
 			{:else}
-				<div class="flex flex-col gap-3" in:fade={{ duration: 140 }}>
+				<div class="flex flex-col gap-3" in:appear={{ duration: 140 }}>
 					<Timeline isStacked />
 
 					<div class="flex h-17 gap-2">
@@ -242,7 +245,7 @@
 							disabled={!player.canTogglePlay}
 							onclick={player.togglePlay}
 						>
-							<Icon type={player.playing ? 'pause' : 'play'} />
+							<PlayPauseIcon playing={player.playing} />
 							<span class="truncate">{player.playing ? m.playerPause() : m.playerPlay()}</span>
 						</Button>
 						<IconButton

@@ -1,6 +1,37 @@
+const MAX_REMEMBERED = 30
+/** Going back to a page should not even ask the database. */
+const REMEMBERED_MS = 10 * 60_000
+
+interface RememberedValue {
+	value: unknown
+	loadedAt: number
+}
+
+type LoadResource<T> = (key: string) => Promise<T>
+
+const rememberedByLoader = new WeakMap<object, Map<string, RememberedValue>>()
+
+const recall = <T>(load: LoadResource<T>, key: string): RememberedValue | undefined => {
+	const found = rememberedByLoader.get(load)?.get(key)
+
+	return found && Date.now() - found.loadedAt < REMEMBERED_MS ? found : undefined
+}
+
+const remember = <T>(load: LoadResource<T>, key: string, value: T): void => {
+	const values = rememberedByLoader.get(load) ?? new Map<string, RememberedValue>()
+	rememberedByLoader.set(load, values)
+	values.delete(key)
+	values.set(key, { value, loadedAt: Date.now() })
+	const [oldest] = values.keys()
+	if (values.size > MAX_REMEMBERED && oldest !== undefined) {
+		values.delete(oldest)
+	}
+}
+
 /**
  * Loads the online data of the current key. Responses of an earlier key are discarded, so
- * moving quickly between pages never shows the data of the wrong one.
+ * moving quickly between pages never shows the data of the wrong one. What was loaded a moment
+ * ago is there right away, so a page that is opened again neither flickers nor loses its place.
  * Must be created while a component initializes.
  */
 export class RemoteResource<T> {
@@ -11,8 +42,12 @@ export class RemoteResource<T> {
 	error: unknown = $state.raw()
 	loading = $state(false)
 
-	/** @param getKey Nothing is loaded while it returns undefined. */
-	constructor(getKey: () => string | undefined, load: (key: string) => Promise<T>) {
+	/**
+	 * @param getKey Nothing is loaded while it returns undefined.
+	 * @param load Responses are remembered by this function, so it must not be created anew for
+	 * every component.
+	 */
+	constructor(getKey: () => string | undefined, load: LoadResource<T>) {
 		$effect.pre(() => {
 			void this.#attempt
 			const key = getKey()
@@ -36,7 +71,7 @@ export class RemoteResource<T> {
 		this.#attempt += 1
 	}
 
-	#start(key: string | undefined, load: (key: string) => Promise<T>): () => void {
+	#start(key: string | undefined, load: LoadResource<T>): () => void {
 		if (key !== this.#loadedKey) {
 			this.value = undefined
 		}
@@ -47,9 +82,18 @@ export class RemoteResource<T> {
 			return () => {}
 		}
 
+		const remembered = recall(load, key)
+		if (remembered) {
+			this.value = remembered.value as T
+			this.loading = false
+
+			return () => {}
+		}
+
 		let isCurrent = true
 		load(key)
 			.then((value) => {
+				remember(load, key, value)
 				if (isCurrent) {
 					this.value = value
 				}

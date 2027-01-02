@@ -18,7 +18,7 @@
 	{...rest}
 	kind="blank"
 	class={[
-		'flex size-11 shrink-0 items-center justify-center rounded-full',
+		'icon-button flex size-11 shrink-0 items-center justify-center rounded-full',
 		rest.class,
 		rest.disabled && 'opacity-54',
 	]}
@@ -29,3 +29,21 @@
 		<Icon type={icon} />
 	{/if}
 </Button>
+
+<style lang="postcss">
+	@reference '../../app.css';
+
+	/* Callers turn some icons around. */
+	:global(.icon-button) {
+		transition:
+			scale 383ms var(--ease-spatialFast),
+			rotate 383ms var(--ease-spatialFast),
+			background-color 150ms var(--ease-effects),
+			opacity 150ms var(--ease-effects),
+			outline-width 150ms linear;
+	}
+
+	:global(.icon-button:active:not([disabled])) {
+		scale: 0.88;
+	}
+</style>

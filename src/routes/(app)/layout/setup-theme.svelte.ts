@@ -104,6 +104,7 @@ export const setupTheme = (): void => {
 	$effect(() => {
 		document.documentElement.toggleAttribute('data-reduced-effects', mainStore.isReducedEffects)
 		document.documentElement.toggleAttribute('data-reduced-motion', mainStore.isReducedMotion)
+		document.documentElement.toggleAttribute('data-full-motion', !mainStore.isReducedMotion)
 	})
 	let updateGeneration = 0
 	let appliedColor: number | string | null | undefined

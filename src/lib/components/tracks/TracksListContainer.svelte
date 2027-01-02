@@ -210,7 +210,7 @@
 				activePlaying={player.playing && active}
 				style={`transform: translateY(${item.start}px)`}
 				class={[
-					'virtual-item top-0 left-0 w-full',
+					'virtual-item moving-row top-0 left-0 w-full',
 					drag !== null && 'no-drag-hover hover:bg-transparent!',
 				]}
 				rowIndex={item.index}
@@ -289,6 +289,14 @@
 {/if}
 
 <style lang="postcss">
+	/* Rows close the gap of a removed one. Scrolling never moves them within the list. */
+	:global(.virtual-item.moving-row) {
+		transition:
+			transform 300ms var(--ease-standard),
+			background-color 150ms var(--ease-effects),
+			opacity 150ms var(--ease-effects);
+	}
+
 	:global(.no-drag-hover .interactable) {
 		pointer-events: none;
 	}

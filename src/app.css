@@ -144,6 +144,10 @@ html:root {
 	--e-incoming80outgoing40: cubic-bezier(0.4, 0, 0.2, 1);
 	--e-standardDecelerate: cubic-bezier(0, 0, 0, 1);
 	--e-standardAccelerate: cubic-bezier(0.3, 0, 1, 1);
+	/* Springs of Material 3 Expressive. Spatial ones are for what moves, effects for the rest. */
+	--e-spatial: var(--m3-timing-function-spatial);
+	--e-spatialFast: var(--m3-timing-function-fast-spatial);
+	--e-effects: var(--m3-timing-function);
 }
 
 @theme inline {
@@ -154,6 +158,9 @@ html:root {
 	--ease-incoming80outgoing40: var(--e-incoming80outgoing40);
 	--ease-standardDecelerate: var(--e-standardDecelerate);
 	--ease-standardAccelerate: var(--e-standardAccelerate);
+	--ease-spatial: var(--e-spatial);
+	--ease-spatialFast: var(--e-spatialFast);
+	--ease-effects: var(--e-effects);
 }
 
 html {
@@ -165,6 +172,8 @@ html {
 	width: 100%;
 	overflow-y: scroll;
 	overflow-x: hidden;
+	/* Pulling down at the top would reload the app on Android, and end the music with it. */
+	overscroll-behavior-y: contain;
 	touch-action: manipulation;
 	-webkit-touch-callout: none; /* Disable the iOS popup when long-press on a link */
 	/* Chrome implementation with fixed elements is very buggy */
@@ -216,17 +225,6 @@ body {
 	flex-grow: 1;
 	width: 100%;
 	min-width: 0;
-}
-
-@media (prefers-reduced-motion: reduce) {
-	*,
-	*::before,
-	*::after {
-		animation-duration: 0.01ms !important;
-		animation-iteration-count: 1 !important;
-		scroll-behavior: auto !important;
-		transition-duration: 0.01ms !important;
-	}
 }
 
 source {
@@ -544,7 +542,7 @@ source {
 
 	.virtual-item {
 		position: absolute !important;
-		/* Rows never move, a layer for each of them would only make every repaint slower. */
+		/* Rows rarely move, a layer for each of them would only make every repaint slower. */
 		contain: strict;
 	}
 
@@ -572,4 +570,29 @@ html[data-reduced-effects] *,
 html[data-reduced-effects] *::before,
 html[data-reduced-effects] *::backdrop {
 	backdrop-filter: none !important;
+}
+
+html[data-reduced-motion] *,
+html[data-reduced-motion] *::before,
+html[data-reduced-motion] *::after {
+	animation-duration: 0.01ms !important;
+	animation-delay: 0s !important;
+	animation-iteration-count: 1 !important;
+	scroll-behavior: auto !important;
+	transition-duration: 0.01ms !important;
+	transition-delay: 0s !important;
+}
+
+/* The app has a setting of its own, which takes precedence once it is known. */
+@media (prefers-reduced-motion: reduce) {
+	html:not([data-full-motion]) *,
+	html:not([data-full-motion]) *::before,
+	html:not([data-full-motion]) *::after {
+		animation-duration: 0.01ms !important;
+		animation-delay: 0s !important;
+		animation-iteration-count: 1 !important;
+		scroll-behavior: auto !important;
+		transition-duration: 0.01ms !important;
+		transition-delay: 0s !important;
+	}
 }

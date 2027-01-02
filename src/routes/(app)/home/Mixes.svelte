@@ -7,6 +7,7 @@
 	import { SongsController } from '#lib/components/discovery/songs-controller.svelte.ts'
 	import type { HomeMix } from '#lib/discovery/recommendations/home.ts'
 	import { discoveryHome } from '#lib/discovery/recommendations/home-state.svelte.ts'
+	import { appear } from '#lib/helpers/animations.ts'
 
 	/** Mixes need something to go by, without it no space is kept for them. */
 	const { isExpected }: { isExpected: boolean } = $props()
@@ -39,18 +40,20 @@
 </script>
 
 {#if mixes && mixes.length > 0}
-	<MediaShelf title={m.discoveryMixes()} items={mixes} key={({ number }) => String(number)}>
-		{#snippet item(mix)}
-			<MediaCard
-				title={m.discoveryMix({ number: mix.number })}
-				subtitle={mix.artists.join(', ')}
-				image={getMixCover(mix)}
-				fallbackIcon="playlistMusic"
-				href={resolve('/(app)/discovery/mix/[number]', { number: String(mix.number) })}
-				oncontextmenu={(event) => showMenu(event, mix)}
-			/>
-		{/snippet}
-	</MediaShelf>
+	<div in:appear={{ duration: 300 }}>
+		<MediaShelf title={m.discoveryMixes()} items={mixes} key={({ number }) => String(number)}>
+			{#snippet item(mix)}
+				<MediaCard
+					title={m.discoveryMix({ number: mix.number })}
+					subtitle={mix.artists.join(', ')}
+					image={getMixCover(mix)}
+					fallbackIcon="playlistMusic"
+					href={resolve('/(app)/discovery/mix/[number]', { number: String(mix.number) })}
+					oncontextmenu={(event) => showMenu(event, mix)}
+				/>
+			{/snippet}
+		</MediaShelf>
+	</div>
 {:else if !mixes && discoveryHome.loading && isExpected}
 	<!-- As tall as the shelf, so that the sections below stay where they are. -->
 	<div class="flex flex-col gap-2" aria-hidden="true">

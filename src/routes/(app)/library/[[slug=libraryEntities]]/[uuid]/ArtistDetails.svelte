@@ -1,3 +1,13 @@
+<script lang="ts" module>
+	import { type ArtistProfile, findArtist, getArtistProfile } from '#lib/discovery/catalog.ts'
+
+	const loadProfile = async (artistName: string): Promise<ArtistProfile | null> => {
+		const artist = await findArtist(artistName)
+
+		return artist && getArtistProfile(artist.id)
+	}
+</script>
+
 <script lang="ts">
 	import { online } from 'svelte/reactivity/window'
 	import ConnectedButtons from '#lib/components/ConnectedButtons.svelte'
@@ -9,7 +19,6 @@
 	import LibraryGridItem from '#lib/components/library-grid/LibraryGridItem.svelte'
 	import MenuButton from '#lib/components/MenuButton.svelte'
 	import type { MenuItem } from '#lib/components/menu/types.ts'
-	import { type ArtistProfile, findArtist, getArtistProfile } from '#lib/discovery/catalog.ts'
 	import type { DiscoverySong } from '#lib/discovery/song.ts'
 	import { formatArtists, formatNameOrUnknown, knownOrUndefined } from '#lib/library/format.ts'
 	import { hasOnlineCatalog } from '#lib/platform/desktop.ts'
@@ -30,11 +39,6 @@
 
 	const isCatalogAvailable = hasOnlineCatalog()
 
-	const loadProfile = async (artistName: string): Promise<ArtistProfile | null> => {
-		const artist = await findArtist(artistName)
-
-		return artist && getArtistProfile(artist.id)
-	}
 	const catalog = new RemoteResource(
 		() => (isCatalogAvailable ? knownOrUndefined(name) : undefined),
 		loadProfile,

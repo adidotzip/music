@@ -31,6 +31,15 @@
 		{ id: 'settings', label: m.settings(), icon: 'cogOutline' },
 	]
 
+	const activeTab = $derived(tabs.findIndex(({ id }) => id === active))
+	/** While no tab is active the indicator fades out where it was. */
+	let lastTab = $state(untrack(() => activeTab))
+	$effect.pre(() => {
+		if (activeTab >= 0) {
+			lastTab = activeTab
+		}
+	})
+
 	/** Opening the same page again would only repeat its transition. */
 	const reselect = (event: MouseEvent, id: MobileDestination) => {
 		if (new URL(hrefs[id], location.href).href !== location.href) {
@@ -53,15 +62,21 @@
 		class="pointer-events-auto mx-auto flex max-w-100 items-center gap-2 active-view-regular:view-name-[bottom-bar]"
 	>
 		<div
-			class="flex min-w-0 grow rounded-full bg-secondaryContainer p-1 text-onSecondaryContainer shadow-lg"
+			class="tabs relative flex min-w-0 grow rounded-full bg-secondaryContainer p-1 text-onSecondaryContainer shadow-lg"
+			style:--tabs={tabs.length}
+			style:--active-tab={Math.max(0, lastTab)}
 		>
+			<div
+				class={['indicator rounded-full bg-primary', activeTab < 0 && 'opacity-0']}
+				aria-hidden="true"
+			></div>
 			{#each tabs as { id, label, icon } (id)}
 				<a
 					href={hrefs[id]}
 					aria-current={id === active ? 'page' : undefined}
 					class={[
 						'interactable flex h-14 min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-full px-1 transition-colors duration-200',
-						id === active && 'bg-primary text-onPrimary',
+						id === active && 'text-onPrimary',
 					]}
 					{@attach ripple()}
 					onclick={(event) => reselect(event, id)}
@@ -89,3 +104,18 @@
 		</a>
 	</nav>
 </div>
+
+<style lang="postcss">
+	@reference '../../app.css';
+
+	.indicator {
+		position: absolute;
+		inset-block: --spacing(1);
+		left: --spacing(1);
+		width: calc((100% - --spacing(2)) / var(--tabs));
+		transform: translateX(calc(var(--active-tab) * 100%));
+		transition:
+			transform 383ms var(--ease-spatialFast),
+			opacity 150ms var(--ease-effects);
+	}
+</style>

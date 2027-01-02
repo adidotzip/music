@@ -19,6 +19,7 @@
 	import { onViewTransitionPrepare } from '#lib/components/view-transitions.svelte.ts'
 	import WelcomeScreen from '#lib/components/WelcomeScreen.svelte'
 	import type { LibraryStoreName } from '#lib/db/entities.ts'
+	import { appear } from '#lib/helpers/animations.ts'
 	import { isSpaceKeyTarget } from '#lib/helpers/input.ts'
 	import { isMobile } from '#lib/platform/ua.ts'
 	import { PlayerStore } from '#lib/stores/player/player.svelte.ts'
@@ -72,6 +73,10 @@
 			: undefined,
 	)
 	const isBottomNavShown = $derived(mobileDestination !== undefined)
+	/** Phones have no space for a player that has nothing to play. */
+	const isMiniPlayerShown = $derived(
+		!(page.data.noPlayerOverlay || (isHandHeldDevice && !player.canTogglePlay)),
+	)
 
 	/** Returning to the library opens the collection that was looked at last. */
 	let lastCollection = $state<LibraryStoreName>('tracks')
@@ -189,8 +194,10 @@
 		class="persistent-footer col-[1/6] grid grid-cols-subgrid gap-y-2 pb-(--safe-area-max-inset-bottom)"
 		class:has-bottom-navigation={isBottomNavShown}
 	>
-		{#if !page.data.noPlayerOverlay}
-			<PlayerOverlay class="overlay-content col-[2/5] mb-2" />
+		{#if isMiniPlayerShown}
+			<div class="overlay-content col-[2/5] mb-2" in:appear={{ y: 24, duration: 300 }}>
+				<PlayerOverlay />
+			</div>
 		{/if}
 
 		{#if isBottomNavShown}
@@ -235,7 +242,15 @@
 	}
 
 	@media (width < --theme(--breakpoint-sm)) {
+		/* What scrolls below the floating bars must not compete with them. */
 		.persistent-footer.has-bottom-navigation {
+			background: linear-gradient(
+				to top,
+				var(--color-surface) 35%,
+				--alpha(var(--color-surface) / 70%) 65%,
+				transparent
+			);
+
 			:global(.overlay-content) {
 				margin-bottom: 0;
 			}
@@ -251,9 +266,10 @@
 		}
 	}
 
-	@keyframes -global-view-regular-fade-out {
+	@keyframes -global-view-regular-out {
 		to {
 			opacity: 0;
+			transform: var(--view-regular-out);
 		}
 	}
 
@@ -263,15 +279,9 @@
 		}
 	}
 
-	@keyframes -global-view-regular-out {
-		to {
-			scale: var(--view-regular-out);
-		}
-	}
-
 	@keyframes -global-view-regular-in {
 		from {
-			scale: var(--view-regular-in);
+			transform: var(--view-regular-in);
 		}
 	}
 
@@ -287,25 +297,45 @@
 		}
 	}
 
+	/* Everything stays usable, a transition only shows pictures of the pages. */
+	:global(html::view-transition) {
+		pointer-events: none;
+	}
+
 	:global(html:active-view-transition-type(regular)) {
-		--view-regular-out: 1.1;
-		--view-regular-in: 0.9;
+		/* Details come from the side where "back" does not lead. */
+		--view-regular-out: translateX(calc(var(--spacing) * -6));
+		--view-regular-in: translateX(calc(var(--spacing) * 10));
 
 		&:active-view-transition-type(backwards) {
-			--view-regular-out: 0.9;
-			--view-regular-in: 1.1;
+			--view-regular-out: translateX(calc(var(--spacing) * 6));
+			--view-regular-in: translateX(calc(var(--spacing) * -10));
+		}
+
+		&:active-view-transition-type(destination) {
+			--view-regular-out: none;
+			--view-regular-in: scale(0.97);
 		}
 
 		&::view-transition-old(root) {
-			animation:
-				view-regular-fade-out 90ms var(--ease-outgoing40) forwards,
-				view-regular-out 300ms var(--ease-incoming80outgoing40);
+			animation: view-regular-out 90ms var(--ease-standardAccelerate) both;
 		}
 
 		&::view-transition-new(root) {
 			animation:
-				view-regular-fade-in 210ms 90ms var(--ease-incoming80) backwards,
-				view-regular-in 300ms var(--ease-incoming80outgoing40);
+				view-regular-fade-in 180ms 60ms var(--ease-effects) backwards,
+				view-regular-in 320ms var(--ease-standardDecelerate) backwards;
+		}
+
+		/* Both pages have them in the same place. */
+		&::view-transition-old(navigation-rail):not(:only-child),
+		&::view-transition-old(bottom-bar):not(:only-child) {
+			display: none;
+		}
+
+		&::view-transition-new(navigation-rail):not(:only-child),
+		&::view-transition-new(bottom-bar):not(:only-child) {
+			animation: none;
 		}
 
 		&::view-transition-old(pl-card) {
@@ -317,11 +347,19 @@
 		}
 
 		&::view-transition-new(bottom-bar):only-child {
-			animation: view-bottom-bar-in 300ms var(--ease-standard) forwards;
+			animation: view-bottom-bar-in 320ms var(--ease-standardDecelerate) forwards;
 		}
 
 		&::view-transition-old(bottom-bar):only-child {
-			animation: view-bottom-bar-out 300ms var(--ease-standard) forwards;
+			animation: view-bottom-bar-out 200ms var(--ease-standardAccelerate) forwards;
+		}
+	}
+
+	/* Only the list or the details change, next to everything that stays. */
+	:global(html:active-view-transition-type(library)) {
+		&::view-transition-old(root),
+		&::view-transition-new(root) {
+			animation-duration: 150ms;
 		}
 	}
 </style>

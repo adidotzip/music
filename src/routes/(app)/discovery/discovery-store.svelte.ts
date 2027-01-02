@@ -4,13 +4,14 @@ import {
 	type ArtistProfile,
 	findQueriedArtist,
 	getArtistProfile,
+	searchAlbums,
 	searchArtists,
+	searchPlaylists,
 } from '#lib/discovery/catalog.ts'
 import {
 	type InnerTubeEntitySearchKind,
 	type InnerTubeSearchEntity,
 	searchInnerTube,
-	searchInnerTubeEntities,
 } from '#lib/discovery/innertube.ts'
 import {
 	cacheSearchResults,
@@ -35,6 +36,11 @@ import {
 
 export type DiscoveryTab = 'discover' | 'saved'
 export type DiscoverySearchKind = 'songs' | InnerTubeEntitySearchKind
+
+const ENTITY_SEARCHES: Record<
+	InnerTubeEntitySearchKind,
+	(query: string) => Promise<InnerTubeSearchEntity[]>
+> = { artists: searchArtists, albums: searchAlbums, playlists: searchPlaylists }
 
 const SESSION_KEY = 'adi-discovery.session.v1'
 const MAX_RESULTS = 20
@@ -371,10 +377,7 @@ export class DiscoveryStore extends SongsController {
 
 		this.#isSearchingEntities = true
 		try {
-			const entities =
-				kind === 'artists'
-					? await searchArtists(query)
-					: await searchInnerTubeEntities(query, kind)
+			const entities = await ENTITY_SEARCHES[kind](query)
 			if (searchId !== this.#searchId) {
 				return
 			}

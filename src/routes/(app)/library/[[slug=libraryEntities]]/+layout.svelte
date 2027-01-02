@@ -93,26 +93,32 @@
 				{/if}
 
 				{#if slug === 'playlists'}
-					<div class="mb-4 flex flex-wrap items-center justify-end gap-2">
+					<div class="mb-4 flex items-center justify-end gap-2">
 						{#if canImportYouTubePlaylist}
 							<Button
 								kind="toned"
+								class="min-w-0 grow"
 								onclick={() => {
 									dialogs.openDialog('importYouTubePlaylist')
 								}}
 							>
 								<Icon type="playlist" />
-								{m.youtubeImportTitle()}
+								<span class="truncate">{m.youtubeImportTitle()}</span>
 							</Button>
 						{/if}
 						<Button
 							kind="outlined"
+							class={['shrink-0', canImportYouTubePlaylist && 'size-10 px-0!']}
+							tooltip={canImportYouTubePlaylist ? m.libraryNewPlaylist() : undefined}
+							ariaLabel={m.libraryNewPlaylist()}
 							onclick={() => {
 								dialogs.openDialog('newPlaylist')
 							}}
 						>
 							<Icon type="plus" />
-							{m.libraryNewPlaylist()}
+							{#if !canImportYouTubePlaylist}
+								{m.libraryNewPlaylist()}
+							{/if}
 						</Button>
 					</div>
 				{/if}

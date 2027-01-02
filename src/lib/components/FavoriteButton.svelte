@@ -1,5 +1,6 @@
 <script lang="ts">
 	import IconButton from '#lib/components/IconButton.svelte'
+	import { animate, getEasing } from '#lib/helpers/animations.ts'
 	import { toggleFavoriteTrack } from '#lib/library/playlists-actions.ts'
 
 	interface FavoriteButtonProps {
@@ -12,26 +13,16 @@
 	const { trackId, favorite, tabindex, class: className }: FavoriteButtonProps = $props()
 	const clickHandler = async (e: MouseEvent) => {
 		e.stopPropagation()
+		const icon = (e.currentTarget as HTMLElement).querySelector('svg')
 
 		const success = await toggleFavoriteTrack(favorite, trackId)
-		if (!success) {
-			return
+		if (success && icon) {
+			animate(
+				icon,
+				{ transform: ['scale(0.6)', 'scale(1)'] },
+				{ duration: 400, easing: getEasing('spatialFast') },
+			)
 		}
-
-		const icon = (e.target as HTMLElement)?.querySelector('svg')
-		if (!icon) {
-			return
-		}
-
-		icon.animate(
-			{
-				transform: ['scale(1)', 'scale(0.6)', 'scale(1)'],
-			},
-			{
-				duration: 400,
-				easing: 'cubic-bezier(0.4, 0, 0.2, 1)',
-			},
-		)
 	}
 </script>
 

@@ -2,6 +2,7 @@
 	import { ripple } from '#lib/attachments/ripple.ts'
 	import Icon from '#lib/components/icon/Icon.svelte'
 	import { type DiscoverySong, UNKNOWN_ALBUM } from '#lib/discovery/song.ts'
+	import { appear } from '#lib/helpers/animations.ts'
 	import { formatDuration } from '#lib/helpers/utils/format-duration.ts'
 	import { getRowCoverUrl } from '#lib/helpers/utils/youtube-image.ts'
 	import ExplicitBadge from './ExplicitBadge.svelte'
@@ -40,6 +41,7 @@
 <div
 	data-part="song"
 	role="listitem"
+	in:appear={{ y: 8 }}
 	class={[
 		'song-row group flex items-center gap-3 rounded-2xl px-3 py-2.5 transition-colors',
 		isActive

@@ -1,7 +1,7 @@
 <script module lang="ts">
 	import type { AnimationConfig } from 'svelte/animate'
 	import Icon, { type IconType } from '#lib/components/icon/Icon.svelte'
-	import { type AnimationSequence, animateBackdrop, timeline } from '#lib/helpers/animations.ts'
+	import { animate, animateBackdrop, getEasing } from '#lib/helpers/animations.ts'
 	import { closeOnBackButton } from '#lib/platform/native-interface.ts'
 
 	export interface DialogOpenAccessor<S> {
@@ -81,118 +81,38 @@
 
 	$effect(() => (state.isOpen ? closeOnBackButton(close) : undefined))
 
-	const getParts = (dialog: HTMLDialogElement) => {
-		const dialogHeader = dialog.querySelector<HTMLElement>('[data-dialog-header]')
-		const dialogBody = dialog.querySelector<HTMLElement>('[data-dialog-content]')
-		const dialogFooter = dialog.querySelector<HTMLElement>('[data-dialog-footer]')
-
-		return { dialogHeader, dialogBody, dialogFooter }
-	}
-
-	const wholeAnimationDuration = 400
+	const EXIT_DURATION = 150
 
 	const animateIn = (dialog: HTMLDialogElement) => {
-		const { dialogHeader, dialogBody, dialogFooter } = getParts(dialog)
-
-		const fade = (el: HTMLElement | null): AnimationSequence | null =>
-			el ? [el, { opacity: [0, 1] }, { duration: 300, at: '<' }] : null
-		const fadeContent = (el: HTMLElement | null): AnimationSequence | null =>
-			el
-				? [
-						el,
-						{ opacity: [0, 1] },
-						{ duration: 250, delay: 75, easing: 'linear', fill: 'both', at: '<' },
-					]
-				: null
-
-		animateBackdrop(dialog, {
-			duration: 300,
-			easing: 'linear',
-		})
-
-		const frames: readonly AnimationSequence[] = [
-			[
-				dialog,
-				{
-					transform: ['translateY(-20px)', 'none'],
-					clipPath: ['inset(0% 0% 100% 0% round 24px)', 'inset(0% 0% 0% 0% round 24px)'],
-				},
-				{
-					duration: wholeAnimationDuration,
-				},
-			] satisfies AnimationSequence,
-			fade(dialogHeader),
-			fadeContent(dialogBody),
-			fade(dialogFooter),
-			dialogFooter &&
-				([
-					dialogFooter,
-					{ transform: ['translateY(-60px)', 'none'] },
-					{ duration: 400, at: '<' },
-				] satisfies AnimationSequence),
-		].filter((x) => x !== null && x !== undefined)
-
-		timeline(frames, {
-			defaultOptions: {
-				// ease-standard
-				easing: 'cubic-bezier(0.2, 0, 0, 1)',
-			},
-		})
+		animateBackdrop(dialog, { duration: 200 })
+		animate(dialog, { opacity: [0, 1] }, { duration: 150, easing: getEasing('effects') })
+		animate(
+			dialog,
+			{ transform: ['translateY(24px) scale(0.92)', 'none'] },
+			{ duration: 400, easing: getEasing('spatialFast') },
+		)
 	}
 
 	const animateOut = (dialog: HTMLDialogElement) => {
-		const { dialogHeader, dialogBody, dialogFooter } = getParts(dialog)
-
-		const fade = (el: HTMLElement | null): AnimationSequence | null =>
-			el ? [el, { opacity: [1, 0] }, { duration: 300, at: '<' }] : null
-
-		animateBackdrop(dialog, {
-			isOut: true,
-			duration: 300,
-			easing: 'linear',
-		})
-
-		const frames: readonly AnimationSequence[] = [
-			[
-				dialog,
-				{
-					transform: ['none', 'translateY(-20px)'],
-					clipPath: ['inset(0% 0% 0% 0% round 24px)', 'inset(0% 0% 100% 0% round 24px)'],
-				},
-				{
-					duration: wholeAnimationDuration,
-				},
-			] satisfies AnimationSequence,
-			dialogFooter &&
-				([
-					dialogFooter,
-					{ transform: ['none', 'translateY(-60px)'] },
-					{ duration: wholeAnimationDuration, at: '<' },
-				] satisfies AnimationSequence),
-			fade(dialogFooter),
-			fade(dialogBody),
-			fade(dialogHeader),
-		].filter((x) => x !== null && x !== undefined)
-
-		return timeline(frames, {
-			defaultOptions: {
-				// ease-standard
-				easing: 'cubic-bezier(0.2, 0, 0, 1)',
-			},
-		})
+		animateBackdrop(dialog, { isOut: true, duration: EXIT_DURATION })
+		animate(
+			dialog,
+			{ opacity: [1, 0], transform: ['none', 'scale(0.96)'] },
+			{ duration: EXIT_DURATION, easing: getEasing('standardAccelerate'), fill: 'forwards' },
+		)
 	}
 
 	const onOpenAction = (dialog: HTMLDialogElement) => {
 		dialog.showModal()
-		void animateIn(dialog)
+		animateIn(dialog)
 	}
 
 	const outAni = (dialog: HTMLDialogElement): AnimationConfig => {
-		void animateOut(dialog)
+		animateOut(dialog)
 
 		// TODO. A hack until svelte supports non duration based animations
 		return {
-			duration: wholeAnimationDuration,
+			duration: EXIT_DURATION,
 		}
 	}
 </script>
