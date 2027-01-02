@@ -7,6 +7,15 @@ plugins {
 
 val media3Version = "1.11.2"
 
+/**
+ * The Android version the tests run on, see robolectric.properties. Robolectric would download it
+ * during the tests and give up at the first error, Gradle tries again and keeps it.
+ */
+val robolectricAndroid = configurations.create("robolectricAndroid") {
+    isCanBeConsumed = false
+    isTransitive = false
+}
+
 android {
     namespace = "me.adidotzip.music.android"
     compileSdk = 37
@@ -39,6 +48,20 @@ kotlin {
     }
 }
 
+val copyRobolectricAndroid = tasks.register<Sync>("copyRobolectricAndroid") {
+    from(robolectricAndroid)
+    into(layout.buildDirectory.dir("robolectric"))
+}
+
+tasks.withType<Test>().configureEach {
+    dependsOn(copyRobolectricAndroid)
+    systemProperty("robolectric.offline", "true")
+    systemProperty(
+        "robolectric.dependency.dir",
+        layout.buildDirectory.dir("robolectric").get().asFile.path,
+    )
+}
+
 dependencies {
     implementation("androidx.core:core-ktx:1.16.0")
     implementation("androidx.appcompat:appcompat:1.7.1")
@@ -50,6 +73,8 @@ dependencies {
     testImplementation("junit:junit:4.13.2")
     testImplementation("com.squareup.okhttp3:mockwebserver:4.12.0")
     testImplementation("org.robolectric:robolectric:4.16.1")
+    // Every Robolectric version expects exactly one build of it, named in its DefaultSdkProvider.
+    robolectricAndroid("org.robolectric:android-all-instrumented:14-robolectric-10818077-i7")
     testImplementation("com.fasterxml.jackson.core:jackson-databind:2.15.3")
     androidTestImplementation("androidx.test:runner:1.7.0")
     androidTestImplementation("androidx.test.ext:junit:1.3.0")
