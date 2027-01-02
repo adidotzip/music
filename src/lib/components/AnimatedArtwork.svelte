@@ -80,7 +80,8 @@
 			return
 		}
 
-		const { default: Hls } = await import('hls.js')
+		// The pictures have no sound or subtitles, which make up a third of the library.
+		const { default: Hls } = await import('hls.js/light')
 		if (signal.aborted || !Hls.isSupported()) {
 			return
 		}

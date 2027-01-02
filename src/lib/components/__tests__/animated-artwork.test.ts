@@ -21,7 +21,7 @@ const { Hls } = vi.hoisted(() => {
 
 	return { Hls }
 })
-vi.mock('hls.js', () => ({ default: Hls }))
+vi.mock('hls.js/light', () => ({ default: Hls }))
 vi.mock('#lib/library/artwork/animated-artwork.ts', () => ({ getAnimatedArtwork: vi.fn() }))
 
 const URL = 'https://x.test/a.m3u8'
