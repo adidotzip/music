@@ -139,8 +139,7 @@ const isPlaying = (title) => {
 
 const openApp = () => shell(`am start -W -n ${PACKAGE}/.MainActivity`)
 /** The mini player only exists while there is something to play, the navigation always does. */
-const isPageReady = () =>
-	evaluate(`document.querySelector('nav a[href$="/settings"]') !== null`)
+const isPageReady = () => evaluate(`document.querySelector('nav a[href$="/settings"]') !== null`)
 const getMiniPlayer = () => evaluate(`document.querySelector('#mini-player').innerText`)
 
 /** Silence as 16 bit mono with an ID3 tag. */
