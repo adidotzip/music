@@ -150,6 +150,8 @@ export class PlaybackController implements PlaybackBackend {
 	#equalizer: EqualizerSettings | null = null
 	/** The stream whose audio is being fetched, so that it is not fetched twice. */
 	#replacing: EngineStateReady | null = null
+	/** Position chosen before there was an engine, playback starts from it. */
+	#pendingSeek: number | null = $state(null)
 
 	playing = $state(false)
 	duration = $state(0)
@@ -171,7 +173,11 @@ export class PlaybackController implements PlaybackBackend {
 	readonly output: PlaybackOutput | undefined = $derived(
 		this.#current.status === 'ready' ? getOutput(this.#current.engine) : undefined,
 	)
-	currentTime = $derived(this.#current.status === 'ready' ? this.#current.engine.currentTime : 0)
+	currentTime = $derived(
+		this.#current.status === 'ready'
+			? this.#current.engine.currentTime
+			: (this.#pendingSeek ?? 0),
+	)
 
 	constructor(graph: AudioGraph, options: AudioPlayerOptions) {
 		this.#graph = graph
@@ -184,16 +190,17 @@ export class PlaybackController implements PlaybackBackend {
 	 */
 	async play(trackId: number, options: SwitchAndPlayOptions = {}): Promise<void> {
 		this.playing = true
+		if (options.fromBeginning) {
+			this.#pendingSeek = null
+		}
+
 		const current = this.#current
 		if (current.status === 'ready' && current.trackId === trackId) {
 			if (options.fromBeginning || current.engine.ended) {
 				this.seek(0)
 			}
 
-			void current.engine.play().catch(() => {
-				this.playing = false
-				this.#options.onError('error')
-			})
+			this.#startEngine(current)
 
 			return
 		}
@@ -215,6 +222,8 @@ export class PlaybackController implements PlaybackBackend {
 
 		const transition = createStateTransition(trackId)
 		this.#current = transition.loading()
+		// The length of the song before would be shown next to the position of this one.
+		this.duration = 0
 
 		const result = await this.#tryLoadingEngine(trackId, {
 			reason: 'load',
@@ -301,12 +310,15 @@ export class PlaybackController implements PlaybackBackend {
 		this.#teardownAndIdleNext()
 		if (this.#current.status === 'ready') {
 			this.#current.engine.seek(time)
+		} else {
+			this.#pendingSeek = time
 		}
 	}
 
 	abort(): void {
 		this.playing = false
 		this.duration = 0
+		this.#pendingSeek = null
 
 		this.#teardownCurrent()
 		this.#current = idle()
@@ -469,17 +481,18 @@ export class PlaybackController implements PlaybackBackend {
 	#promoteToCurrent(readyState: EngineStateReady): void {
 		const { engine } = readyState
 		engine.onEnded = () => this.#options.onTrackEnded()
-		// An engine can report the same failure twice, or fail after it was replaced.
-		const reportError = () => {
-			if (this.#current === readyState) {
-				this.#options.onError('error')
-			}
-		}
-		engine.onError = reportError
+		engine.onError = () => this.#handleEngineFailure(readyState)
+		const startAt = this.#pendingSeek
+		this.#pendingSeek = null
 		this.#current = readyState
 		this.duration = engine.duration
+		if (startAt !== null) {
+			engine.seek(startAt)
+		}
 		this.#applyVolume(readyState)
 		if (engine instanceof YouTubeAudioEngine) {
+			// Other engines are created with the rate, a frame always starts at the normal one.
+			engine.setPlaybackRate(this.#playbackRate)
 			engine.onEqualizerUnavailable = () => {
 				if (this.#current === readyState) {
 					void this.#replaceStream(readyState)
@@ -489,13 +502,36 @@ export class PlaybackController implements PlaybackBackend {
 		this.#applyEqualizer(engine)
 
 		if (this.playing) {
-			void engine.play().catch(() => {
-				if (this.#current === readyState) {
-					this.playing = false
-					reportError()
-				}
-			})
+			this.#startEngine(readyState)
 		}
+	}
+
+	#startEngine(state: EngineStateReady): void {
+		state.engine.play().catch((error: unknown) => {
+			// Another song can have been started in the meantime, which goes on.
+			if (this.#current === state) {
+				console.error('[engine error]:', error)
+				this.playing = false
+				this.#options.onError('error')
+			}
+		})
+	}
+
+	/**
+	 * An engine can report the same failure twice, or fail after it was replaced. It is of no
+	 * use anymore, so playing the song again loads it anew and goes on where it broke off.
+	 */
+	#handleEngineFailure(state: EngineStateReady): void {
+		if (this.#current !== state) {
+			return
+		}
+
+		const position = state.engine.currentTime
+		this.#teardown(state)
+		this.playing = false
+		this.#pendingSeek = position > 0 ? position : null
+		this.#current = failed(state.trackId, 'error')
+		this.#options.onError('error')
 	}
 
 	#teardown(transition: Readonly<EngineState>) {

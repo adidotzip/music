@@ -170,7 +170,10 @@
 		if (e.key === ' ' && !isSpaceKeyTarget(e.target)) {
 			e.preventDefault()
 
-			player.togglePlay()
+			// Holding the key down must not start and stop the music over and over.
+			if (!e.repeat) {
+				player.togglePlay()
+			}
 		}
 	}}
 />

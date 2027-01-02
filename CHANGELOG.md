@@ -10,6 +10,18 @@
 - New animations throughout the app, which follow its setting for reduced motion. Pages open without waiting for them.
 - On phones, covers reach the edge of the display, pulling down no longer reloads the app, and the small player only appears once there is something to play.
 - The player takes far less memory on displays with a high density, such as those of Macs. Every large cover used to stay decoded in its original size, about 40 MB for each song that was played with the player open.
+- Animated artwork works in the Android app. It relied on a player of the web view that fails, and was left out without notice on phones with 4 GB of memory or less, although it was turned on.
+- The player of narrow windows and phones looks the same with animated artwork as without it.
+- The queue is kept when the website or the desktop app is opened again, as it already was on Android.
+- Pausing right after starting a song always works, and no longer claims that the song could not be loaded. A streamed song that is paused while it loads stays silent.
+- Streamed songs play at the chosen speed. Only the first one did.
+- The first start greets you with a new welcome screen, where you can also choose the language.
+- Playing music takes about a third less processor time on phones, which kept the hidden seek bar of the desktop player up to date.
+- Home opens about a quarter faster, because what is further down is only created once it is about to be seen.
+- Downloading a long song needs about half of the memory it did in the desktop app.
+- The time in the player no longer stops when a swipe across it scrolls the page, and the arrow keys move it by five seconds.
+- The player and the navigation fit phones held sideways and small laptops, where buttons used to be out of view.
+- Space presses a button that was reached with the keyboard. Otherwise it still starts and pauses the music.
 - Animated artwork stands still while the music is paused or the window is hidden, and only loads for albums that are on screen. It used to keep the processor busy all the time.
 - Lyrics come from several services instead of one: Unison, Adi Lyrics, LRC.red, LRCLIB, lrcmux and Spicy Lyrics, in the installed apps also Better Lyrics and YouTube Music. Title, artist, length and version are compared, so lyrics of covers, remixes and other songs are no longer shown. Lyrics synchronized by word are preferred.
 - The website also shows lyrics from Spicy Lyrics, made by its community or from Apple Music, without a key. Spicy Lyrics checks with Cloudflare Turnstile that visitors are not bots.

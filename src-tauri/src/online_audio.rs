@@ -12,6 +12,8 @@ use crate::{http, music_folder, ytdlp};
 
 const TOO_LARGE: &str = "This track is too large to store in the offline library.";
 const RANGE_BYTES: usize = 8 * 1024 * 1024;
+/// Space for the details that are put in front of the audio, see `encode_frame`.
+const FRAME_HEADROOM: usize = 4 * 1024;
 /// The song already plays meanwhile, so an answer that takes longer is of no use.
 const STREAM_TIMEOUT: Duration = Duration::from_secs(60);
 const DOWNLOAD_TIMEOUT: Duration = Duration::from_secs(10 * 60);
@@ -93,6 +95,10 @@ async fn fetch_in_ranges(url: &str, user_agent: &str) -> Result<Vec<u8>, String>
             return Err(TOO_LARGE.into());
         }
         let received = audio.len();
+        if let Some(total) = total {
+            // A buffer that grows by doubling needs several times the memory of a long song.
+            audio.reserve_exact((total + FRAME_HEADROOM).saturating_sub(received));
+        }
         while let Some(chunk) = response.chunk().await.map_err(|error| error.to_string())? {
             if audio.len() + chunk.len() > MAX_AUDIO_BYTES {
                 return Err(TOO_LARGE.into());
@@ -161,7 +167,7 @@ pub async fn stream_track_bytes(app: tauri::AppHandle, video_id: String) -> Resu
                 saved_path: None,
                 save_error: None,
             };
-            return encode_audio(&info, &audio).map(Response::new);
+            return encode_audio(&info, audio).map(Response::new);
         }
         Err(error) => error,
     };
@@ -264,7 +270,7 @@ pub async fn download_track_bytes(
         saved_path,
         save_error,
     };
-    encode_audio(&info, &audio).map(Response::new)
+    encode_audio(&info, audio).map(Response::new)
 }
 
 #[cfg(test)]

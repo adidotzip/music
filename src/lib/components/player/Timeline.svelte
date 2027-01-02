@@ -13,6 +13,7 @@
 	const player = usePlayer()
 
 	const max = 1000
+	const KEYBOARD_SEEK_SECONDS = 5
 
 	let seeking = $state(false)
 	let seekingValue = $state(0)
@@ -58,6 +59,9 @@
 		thin={isStacked}
 		disabled={!player.activeTrack}
 		{max}
+		step="any"
+		keyboardStep={player.duration > 0 ? (KEYBOARD_SEEK_SECONDS / player.duration) * max : undefined}
+		valueText={`${currentTime()} / ${formatDuration(player.duration)}`}
 		bind:value={getSliderValue, setSliderValue}
 		onSeekStart={() => {
 			if (!seeking) {
@@ -70,6 +74,9 @@
 			seeking = false
 
 			playerSeek(seekingValue)
+		}}
+		onSeekCancel={() => {
+			seeking = false
 		}}
 	/>
 

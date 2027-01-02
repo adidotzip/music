@@ -152,7 +152,7 @@
 	{/if}
 
 	{#if playlists.length > 0}
-		<MediaShelf title={m.playlists()} items={playlists} key={({ id }) => String(id)}>
+		<MediaShelf isDeferred title={m.playlists()} items={playlists} key={({ id }) => String(id)}>
 			{#snippet actions()}
 				<ShowAllLink href={playlistsHref} section={m.playlists()} />
 			{/snippet}
@@ -163,7 +163,7 @@
 	{/if}
 
 	{#if favoriteIds.length > 0}
-		<MediaShelf title={m.favorites()} items={favoriteIds} key={String}>
+		<MediaShelf isDeferred title={m.favorites()} items={favoriteIds} key={String}>
 			{#snippet actions()}
 				<ShowAllLink href={favoritesHref} section={m.favorites()} />
 			{/snippet}
@@ -179,6 +179,7 @@
 
 	{#if recentlyAdded.length > 0}
 		<MediaShelf
+			isDeferred
 			title={m.homeRecentlyAdded()}
 			items={recentlyAdded}
 			key={({ type, id }) => `${type}:${id}`}

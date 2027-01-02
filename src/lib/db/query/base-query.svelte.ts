@@ -130,6 +130,11 @@ export class QueryImpl<K extends QueryKey, Result> {
 				this.#setLoadedState(result, normalizedKey)
 			}
 		} catch (e) {
+			// A newer request has taken over, the failure of this one says nothing about it.
+			if (controller.signal.aborted) {
+				return
+			}
+
 			this.#setErrorState(e, normalizedKey)
 		}
 	}
@@ -184,13 +189,12 @@ export class QueryImpl<K extends QueryKey, Result> {
 				onDatabaseChange((changes) => {
 					this.options.onDatabaseChange?.(changes, {
 						mutate: (v) => {
-							let value: Result | undefined
-							if (typeof v === 'function') {
-								const accessor = v as (prev: Result | undefined) => Result
-								value = accessor(this.state.value)
-							}
+							const value =
+								typeof v === 'function'
+									? (v as (prev: Result | undefined) => Result)(this.state.value)
+									: v
 
-							this.#setLoadedState(value as Result, normalizeKey(this.#getKey()))
+							this.#setLoadedState(value, normalizeKey(this.#getKey()))
 						},
 						refetch: this.#refetch,
 					})

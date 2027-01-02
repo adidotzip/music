@@ -132,7 +132,7 @@ pub async fn download_audio(
             saved_path,
             save_error,
         },
-        &audio,
+        audio,
     )
 }
 

@@ -27,7 +27,7 @@ fn read_tags(android: &AdiAndroid<Wry>, request: &Request<Vec<u8>>) -> Result<Ve
         .or_else(|_| android.read_basic_tags(&address).map(|tags| (tags, Vec::new())))
         .map_err(|error| (StatusCode::UNPROCESSABLE_ENTITY, error))?;
 
-    encode_frame(&tags, &cover).map_err(|error| (StatusCode::INTERNAL_SERVER_ERROR, error))
+    encode_frame(&tags, cover).map_err(|error| (StatusCode::INTERNAL_SERVER_ERROR, error))
 }
 
 /// Only pages of the app may read the library, the web view keeps the answer from all others.

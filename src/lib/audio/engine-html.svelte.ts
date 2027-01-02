@@ -1,4 +1,4 @@
-import { createAbortError } from '#lib/helpers/utils/errors.ts'
+import { createAbortError, isAbortError } from '#lib/helpers/utils/errors.ts'
 import { throttle } from '#lib/helpers/utils/throttle.ts'
 import type { AudioGraph } from './audio-graph.svelte.ts'
 import {
@@ -39,6 +39,8 @@ export class HTMLAudioEngine implements AudioEngineImpl {
 
 	#playbackRate = 1
 	#preservePitch = true
+	/** Starting takes a moment, in which the listener can change their mind. */
+	#wantsToPlay = false
 
 	onEnded: (() => void) | null = null
 	onError: (() => void) | null = null
@@ -100,11 +102,24 @@ export class HTMLAudioEngine implements AudioEngineImpl {
 	}
 
 	async play(): Promise<void> {
+		this.#wantsToPlay = true
 		await this.#graph.resume()
-		return this.#audio.play()
+		if (!this.#wantsToPlay || this.#signal.aborted) {
+			return
+		}
+
+		try {
+			await this.#audio.play()
+		} catch (error) {
+			// A pause, or another song, got in between. Neither is a failure.
+			if (!(isAbortError(error) || this.#signal.aborted)) {
+				throw error
+			}
+		}
 	}
 
 	pause(): void {
+		this.#wantsToPlay = false
 		this.#audio.pause()
 		this.#graph.suspendWhenIdle()
 	}

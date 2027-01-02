@@ -92,11 +92,26 @@
 	</NavigationRail>
 {/if}
 
-<style>
+<style lang="postcss">
+	@reference '../../app.css';
+
 	/* The header of a page lies on top of the rail. */
 	:global(.library-rail) {
 		--np-navigation-rail-container-color: transparent;
 		--np-navigation-rail-padding-top: calc(var(--app-header-height) + 0.5rem);
 		scrollbar-width: none;
+	}
+
+	/* A phone held sideways has just enough height for the icons of all pages. */
+	@media (height < 30rem) {
+		:global(nav.library-rail .np-navigation-action) {
+			row-gap: 0;
+			padding-block: --spacing(0.5);
+		}
+
+		:global(nav.library-rail .np-navigation-action .np-label-below) {
+			position: absolute;
+			clip-path: inset(50%);
+		}
 	}
 </style>

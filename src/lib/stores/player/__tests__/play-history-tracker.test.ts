@@ -6,7 +6,9 @@ import { PlayHistoryTracker } from '#lib/stores/player/play-history-tracker.ts'
 vi.mock('#lib/discovery/recommendations/signals.ts', () => ({
 	recordListening: vi.fn(() => Promise.resolve()),
 }))
-vi.mock('#lib/library/play-history-actions.ts', () => ({ dbAddToPlayHistory: vi.fn() }))
+vi.mock('#lib/library/play-history-actions.ts', () => ({
+	dbAddToPlayHistory: vi.fn(() => Promise.resolve()),
+}))
 vi.mock('#lib/platform/desktop.ts', () => ({ hasOnlineCatalog: vi.fn() }))
 
 const playFor = (seconds: number): void => {

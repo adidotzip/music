@@ -83,6 +83,13 @@
 		onDrop,
 	}: TracksListContainerProps = $props()
 
+	/** Where the `@sm` container queries of the rows begin. */
+	const NARROW_WIDTH = 384
+	const PAGE_PADDING = 32
+	/** Assumed until the list is measured, so that rows need not be created twice. */
+	let listWidth = $state(window.innerWidth - PAGE_PADDING)
+	const isNarrow = $derived(listWidth < NARROW_WIDTH)
+
 	const isReorderable = $derived(onDrop !== undefined)
 
 	const rowCount = $derived(source.count)
@@ -187,6 +194,7 @@
 	forceRenderIndexes={dragController.drag === null ? [] : [dragController.drag.fromIndex]}
 	focusableRow={(index) => source.trackAt(index) !== undefined}
 	key={source.keyAt}
+	bind:offsetWidth={listWidth}
 >
 	{#snippet children(item)}
 		{const row = $derived(source.trackAt(item.index))}
@@ -222,6 +230,7 @@
 				{showFavoriteButton}
 				{isNumbered}
 				{isUniform}
+				{isNarrow}
 				reorderDragging={drag?.row.entryId === row.entryId}
 				reorderInsertBefore={drag !== null && drag.insertIndex === item.index}
 				reorderInsertAfter={drag !== null && drag.insertIndex === item.index + 1}

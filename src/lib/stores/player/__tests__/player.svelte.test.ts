@@ -162,6 +162,7 @@ vi.mock('#lib/discovery/save-track.ts', async (importOriginal) => ({
 
 vi.mock('#lib/helpers/persist.svelte.ts', () => ({
 	persist: vi.fn(),
+	getPersistedValue: () => null,
 }))
 
 vi.mock('#lib/library/artwork/managed-artwork.svelte.ts', () => ({

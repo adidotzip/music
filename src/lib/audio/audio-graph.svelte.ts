@@ -16,8 +16,8 @@ export class AudioGraph {
 	#equalizer: EqualizerChain | null = null
 	#equalizerSettings: EqualizerSettings | null = null
 	#volumeNode: GainNode | null = null
-	/** The state of a context changes only after a moment, and can still say `running`. */
-	#isSuspendRequested = false
+	/** What was asked for last. The state of a context follows only after a moment. */
+	#requestedState: 'running' | 'suspended' = 'running'
 	#idleTimer: ReturnType<typeof setTimeout> | undefined
 
 	/**
@@ -74,11 +74,14 @@ export class AudioGraph {
 	resume(): Promise<void> {
 		clearTimeout(this.#idleTimer)
 		// iOS has one more state, "interrupted", which it does not always leave on its own.
-		if (!this.#context || (this.#context.state === 'running' && !this.#isSuspendRequested)) {
+		if (
+			!this.#context ||
+			(this.#context.state === 'running' && this.#requestedState === 'running')
+		) {
 			return Promise.resolve()
 		}
 
-		this.#isSuspendRequested = false
+		this.#requestedState = 'running'
 
 		return this.#context.resume()
 	}
@@ -97,11 +100,14 @@ export class AudioGraph {
 	}
 
 	suspend(): Promise<void> {
-		if (this.#context?.state !== 'running') {
+		if (
+			!this.#context ||
+			(this.#context.state !== 'running' && this.#requestedState === 'suspended')
+		) {
 			return Promise.resolve()
 		}
 
-		this.#isSuspendRequested = true
+		this.#requestedState = 'suspended'
 
 		return this.#context.suspend()
 	}

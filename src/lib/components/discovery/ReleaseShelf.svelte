@@ -48,6 +48,7 @@
 
 {#if shelf.items.length > 0}
 	<MediaShelf
+		isDeferred
 		{title}
 		items={releases}
 		key={(release) => release.id}
