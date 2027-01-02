@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { innerWidth } from 'svelte/reactivity/window'
 	import { resolve } from '$app/paths'
 	import PlayPauseIcon from '#lib/components/animated-icons/PlayPauseIcon.svelte'
 	import BackButton from '#lib/components/BackButton.svelte'
@@ -6,14 +7,12 @@
 	import { createSongMenuItems } from '#lib/components/discovery/song-menu-items.ts'
 	import { SongsController } from '#lib/components/discovery/songs-controller.svelte.ts'
 	import IconButton from '#lib/components/IconButton.svelte'
-	import Icon from '#lib/components/icon/Icon.svelte'
 	import MenuButton, { type MenuItem } from '#lib/components/MenuButton.svelte'
 	import PlayerFavoriteButton from '#lib/components/player/buttons/PlayerFavoriteButton.svelte'
 	import RepeatButton from '#lib/components/player/buttons/RepeatButton.svelte'
 	import ShuffleButton from '#lib/components/player/buttons/ShuffleButton.svelte'
 	import PlayerArtwork from '#lib/components/player/PlayerArtwork.svelte'
 	import Timeline from '#lib/components/player/Timeline.svelte'
-	import Slider from '#lib/components/Slider.svelte'
 	import { useTrackMenuItems } from '#lib/components/tracks/use-track-menu-items.ts'
 	import { songFromTrack } from '#lib/discovery/song.ts'
 	import { appear } from '#lib/helpers/animations.ts'
@@ -52,11 +51,13 @@
 		() => ({ addToFavorites: false }),
 	)
 
-	/**
-	 * Proportions of the animated cover while there is one. It then fills the top of the page,
-	 * and the controls step back to leave the stage to it.
-	 */
+	/** From here on the cover of a phone could no longer reach both edges of the window. */
+	const PHONE_WIDTH = 480
+	const isPhoneWidth = $derived((innerWidth.current ?? 0) <= PHONE_WIDTH)
+
+	/** Proportions of the animated cover while there is one. Phones show it from edge to edge. */
 	let motionRatio = $state<number>()
+	const isImmersive = $derived(isPhoneWidth && motionRatio !== undefined)
 	const origin = $derived(player.queue.origin)
 
 	const menuItems = (): MenuItem[] => {
@@ -104,151 +105,86 @@
 <div
 	data-part="player"
 	class="phone-player relative isolate mx-auto flex w-full max-w-120 grow flex-col gap-5 px-5"
-	class:immersive={motionRatio !== undefined}
+	class:immersive={isImmersive}
 	style:--motion-ratio={motionRatio}
 >
-	{#if motionRatio !== undefined}
-		<div class="flex h-16 shrink-0 justify-center">
-			<BackButton class="h-full! w-full! min-w-0 flex-col gap-2 rounded-lg!">
-				<span class="h-1 w-9 shrink-0 rounded-full bg-current"></span>
-				{#if origin}
-					<span class="max-w-full truncate px-4 text-label-md">
-						{m.playerPlayingFrom({ name: origin.name })}
-					</span>
-				{/if}
-			</BackButton>
-		</div>
-	{:else}
-		<div class="flex h-16 shrink-0 items-center justify-between">
-			<BackButton icon="chevronUp" class="surface rotate-180" />
-			<MenuButton {menuItems} class="surface" />
-		</div>
-	{/if}
+	<div class="page-header flex h-16 shrink-0 items-center justify-between gap-2">
+		<BackButton icon="chevronUp" class="surface rotate-180" />
+		{#if origin}
+			<span class="min-w-0 truncate text-center text-label-md text-onSurface/70">
+				{m.playerPlayingFrom({ name: origin.name })}
+			</span>
+		{/if}
+		<MenuButton {menuItems} class="surface" />
+	</div>
 
 	<div data-part="player-artwork" class="artwork-area grid min-h-35 grow place-items-center">
 		<PlayerArtwork
 			isLarge
-			isTall
+			isTall={isPhoneWidth}
 			onmotionchange={(ratio) => (motionRatio = ratio)}
 			class="artwork rounded-2xl bg-onSecondary active-view-player:view-name-[pl-artwork]"
 		/>
 	</div>
 
-	{#if motionRatio !== undefined}
-		<div class="flex min-h-14 shrink-0 items-center">
-			{@render description()}
-			<PlayerFavoriteButton />
-			<MenuButton {menuItems} />
-		</div>
+	<div class="flex min-h-14 shrink-0 items-center gap-3">
+		{@render description()}
 
-		<Timeline isStacked />
+		<PlayerFavoriteButton class="surface" />
+	</div>
 
-		<div class="flex shrink-0 items-center justify-evenly">
-			<IconButton
-				tooltip={m.playerPlayPreviousTrack()}
-				class="size-16!"
-				disabled={!player.canPlayPrev}
-				onclick={player.playPrev}
-			>
-				<Icon type="skipPrevious" class="size-11" />
-			</IconButton>
-			<IconButton
-				tooltip={player.playing ? m.playerPause() : m.playerPlay()}
-				class="size-18!"
-				disabled={!player.canTogglePlay}
-				onclick={player.togglePlay}
-			>
-				<PlayPauseIcon playing={player.playing} loading={player.loading} class="size-15" />
-			</IconButton>
-			<IconButton
-				tooltip={m.playerPlayNextTrack()}
-				class="size-16!"
-				disabled={!player.canPlayNext}
-				onclick={player.playNext}
-			>
-				<Icon type="skipNext" class="size-11" />
-			</IconButton>
-		</div>
+	<div class="flex min-h-38 shrink-0 flex-col justify-center">
+		{#if isAudioControlsOpen}
+			{@render audioControls()}
+		{:else}
+			<div class="flex flex-col gap-3" in:appear={{ duration: 140 }}>
+				<Timeline isStacked />
 
-		{#if player.canChangeVolume}
-			<div class="volume flex shrink-0 items-center gap-3">
-				<Icon type="volumeMid" class="size-5" />
-				<Slider thin label={m.playerVolume()} bind:value={player.volume} />
-				<Icon type="volumeHigh" class="size-5" />
-			</div>
-		{/if}
-
-		<div class="flex shrink-0 items-center justify-between">
-			<ShuffleButton />
-			{@render lyricsLink()}
-			<IconButton
-				icon="equalizer"
-				tooltip={m.equalizerTitle()}
-				onclick={() => dialogs.openDialog('equalizer')}
-			/>
-			{@render queueLink()}
-			<RepeatButton />
-		</div>
-	{:else}
-		<div class="flex min-h-14 shrink-0 items-center gap-3">
-			{@render description()}
-
-			<PlayerFavoriteButton class="surface" />
-		</div>
-
-		<div class="flex min-h-38 shrink-0 flex-col justify-center">
-			{#if isAudioControlsOpen}
-				{@render audioControls()}
-			{:else}
-				<div class="flex flex-col gap-3" in:appear={{ duration: 140 }}>
-					<Timeline isStacked />
-
-					<div class="flex h-17 gap-2">
-						<IconButton
-							icon="skipPrevious"
-							tooltip={m.playerPlayPreviousTrack()}
-							class="surface h-full! w-17! max-xs:w-14!"
-							disabled={!player.canPlayPrev}
-							onclick={player.playPrev}
-						/>
-						<Button
-							kind="blank"
-							class={[
+				<div class="flex h-17 gap-2">
+					<IconButton
+						icon="skipPrevious"
+						tooltip={m.playerPlayPreviousTrack()}
+						class="surface h-full! w-17! max-xs:w-14!"
+						disabled={!player.canPlayPrev}
+						onclick={player.playPrev}
+					/>
+					<Button
+						kind="blank"
+						class={[
 								'flex h-full min-w-0 grow items-center justify-center gap-2 rounded-full px-3 bg-onSurface text-title-lg font-semibold text-surface max-xs:text-title-md',
 								!player.canTogglePlay && 'opacity-54',
 							]}
-							disabled={!player.canTogglePlay}
-							onclick={player.togglePlay}
-						>
-							<PlayPauseIcon playing={player.playing} loading={player.loading} />
-							<span class="truncate">{player.playing ? m.playerPause() : m.playerPlay()}</span>
-						</Button>
-						<IconButton
-							icon="skipNext"
-							tooltip={m.playerPlayNextTrack()}
-							class="surface h-full! w-17! max-xs:w-14!"
-							disabled={!player.canPlayNext}
-							onclick={player.playNext}
-						/>
-					</div>
+						disabled={!player.canTogglePlay}
+						onclick={player.togglePlay}
+					>
+						<PlayPauseIcon playing={player.playing} loading={player.loading} />
+						<span class="truncate">{player.playing ? m.playerPause() : m.playerPlay()}</span>
+					</Button>
+					<IconButton
+						icon="skipNext"
+						tooltip={m.playerPlayNextTrack()}
+						class="surface h-full! w-17! max-xs:w-14!"
+						disabled={!player.canPlayNext}
+						onclick={player.playNext}
+					/>
 				</div>
-			{/if}
-		</div>
+			</div>
+		{/if}
+	</div>
 
-		<div class="flex shrink-0 items-center justify-between pt-2">
-			<ShuffleButton />
-			<RepeatButton />
-			<IconButton
-				icon="equalizer"
-				tooltip={m.playerAudio()}
-				aria-pressed={isAudioControlsOpen}
-				class={isAudioControlsOpen ? 'surface' : undefined}
-				onclick={() => (isAudioControlsOpen = !isAudioControlsOpen)}
-			/>
-			{@render lyricsLink()}
-			{@render queueLink()}
-		</div>
-	{/if}
+	<div class="flex shrink-0 items-center justify-between pt-2">
+		<ShuffleButton />
+		<RepeatButton />
+		<IconButton
+			icon="equalizer"
+			tooltip={m.playerAudio()}
+			aria-pressed={isAudioControlsOpen}
+			class={isAudioControlsOpen ? 'surface' : undefined}
+			onclick={() => (isAudioControlsOpen = !isAudioControlsOpen)}
+		/>
+		{@render lyricsLink()}
+		{@render queueLink()}
+	</div>
 </div>
 
 <style lang="postcss">
@@ -275,15 +211,20 @@
 		width: min(100cqi, 100cqb);
 	}
 
-	/* Short displays have no room for it, and phones have buttons for the volume. */
-	@media (height < 40rem) {
-		.volume {
-			display: none;
-		}
-	}
-
 	/* Behind the header and the description, from edge to edge and up to the top of the display. */
 	.immersive {
+		/* Buttons have to stand out from any picture. */
+		& .page-header :global(.surface) {
+			background-color: --alpha(var(--color-surface) / 60%);
+		}
+
+		& .page-header > span {
+			border-radius: var(--radius-4xl);
+			padding: --spacing(1) --spacing(3);
+			background-color: --alpha(var(--color-surface) / 60%);
+			color: var(--color-onSurface);
+		}
+
 		& .artwork-area {
 			container-type: normal;
 		}
@@ -291,12 +232,12 @@
 		& .artwork-area :global(.artwork) {
 			position: absolute;
 			top: 0;
-			left: 50%;
+			left: 0;
 			z-index: -1;
-			translate: -50%;
-			width: 100vw;
-			aspect-ratio: var(--motion-ratio);
-			max-height: 65dvh;
+			width: 100%;
+			/* Cropped where there is no space for all of it, so that the edges are always reached. */
+			height: min(100vw / var(--motion-ratio), 65dvh);
+			aspect-ratio: auto;
 			border-radius: 0;
 			background: none;
 			mask-image: linear-gradient(to bottom, #000 55%, transparent);

@@ -1,11 +1,27 @@
 import { flushSync, mount, unmount } from 'svelte'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { getAnimatedArtwork } from '#lib/library/artwork/animated-artwork.ts'
+import { isSafari } from '#lib/platform/ua.ts'
 import AnimatedArtwork from '../AnimatedArtwork.svelte'
 
 vi.mock('#lib/stores/main/use-store.ts', () => ({
 	useMainStore: () => ({ animatedArtworkEnabled: true }),
 }))
+vi.mock('#lib/platform/ua.ts', () => ({ isSafari: vi.fn(() => true) }))
+const { Hls } = vi.hoisted(() => {
+	class Hls {
+		static Events = { ERROR: 'hlsError' }
+		static isSupported = () => true
+		static loadSource = vi.fn()
+		on = vi.fn()
+		loadSource = Hls.loadSource
+		attachMedia = vi.fn()
+		destroy = vi.fn()
+	}
+
+	return { Hls }
+})
+vi.mock('hls.js', () => ({ default: Hls }))
 vi.mock('#lib/library/artwork/animated-artwork.ts', () => ({ getAnimatedArtwork: vi.fn() }))
 
 const URL = 'https://x.test/a.m3u8'
@@ -110,4 +126,13 @@ it('stands still while the window is hidden and goes on without loading again', 
 	expect(pause).toHaveBeenCalledTimes(1)
 	expect(play).toHaveBeenCalledTimes(1)
 	expect(getAnimatedArtwork).toHaveBeenCalledTimes(1)
+})
+
+it('does not rely on the player of Chromium, which fails on Android', async () => {
+	vi.mocked(isSafari).mockReturnValueOnce(false)
+	const video = show()
+	await scrollTo(true)
+	await vi.waitFor(() => expect(Hls.loadSource).toHaveBeenCalledWith(URL))
+
+	expect(video.hasAttribute('src')).toBe(false)
 })

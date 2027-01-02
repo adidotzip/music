@@ -2,6 +2,7 @@
 	import { online } from 'svelte/reactivity/window'
 	import { isPageVisible } from '#lib/helpers/page-visibility.svelte.ts'
 	import { getAnimatedArtwork } from '#lib/library/artwork/animated-artwork.ts'
+	import { isSafari } from '#lib/platform/ua.ts'
 	import Artwork from './Artwork.svelte'
 	import type { IconType } from './icon/Icon.svelte'
 
@@ -52,15 +53,28 @@
 	/** Loaded once it may move, and kept while it only pauses. */
 	let isNeeded = $state(false)
 
+	/**
+	 * Unlike blurred backgrounds, the listener has turned these on. The guess that a device is
+	 * slow does not overrule that, and videos are decoded by hardware of their own.
+	 */
+	const isEnabled = $derived(
+		mainStore.animatedArtworkEnabled &&
+			!mainStore.isReducedMotion &&
+			mainStore.visualEffects !== 'reduced',
+	)
+
 	const canMove = $derived(isInView && !isPaused && isPageVisible())
 
-	/** Safari plays HLS natively, other browsers need a library. */
+	/**
+	 * Safari plays HLS natively, other browsers need a library. Chromium claims to play it as
+	 * well, but its own player fails in the web view of Android.
+	 */
 	const attachStream = async (
 		element: HTMLVideoElement,
 		url: string,
 		signal: AbortSignal,
 	): Promise<void> => {
-		if (element.canPlayType(HLS_MIME_TYPE)) {
+		if (isSafari() && element.canPlayType(HLS_MIME_TYPE)) {
 			element.src = url
 
 			return
@@ -73,6 +87,13 @@
 
 		// Decoding a large picture for a small tile takes many times the work.
 		const hls = new Hls({ capLevelToPlayerSize: true, maxBufferLength: MAX_BUFFER_SECONDS })
+		hls.on(Hls.Events.ERROR, (_event, { fatal, type, details }) => {
+			if (fatal) {
+				// The cover itself is still there.
+				console.warn(`Animated artwork stopped: ${type}, ${details}`)
+				hls.destroy()
+			}
+		})
 		hls.loadSource(url)
 		hls.attachMedia(element)
 		signal.addEventListener('abort', () => hls.destroy())
@@ -160,7 +181,7 @@
 
 <div class={['relative overflow-hidden', className]}>
 	<Artwork {src} {alt} {fallbackIcon} {isCrossfaded} class="size-full">
-		{#if mainStore.animatedArtworkEnabled && !mainStore.isReducedMotion && !mainStore.isReducedEffects}
+		{#if isEnabled}
 			<video
 				bind:this={video}
 				class={[
