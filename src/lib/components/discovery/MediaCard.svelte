@@ -2,6 +2,7 @@
 	import { CarouselItem } from 'noph-ui'
 	import { ripple } from '#lib/attachments/ripple.ts'
 	import Icon, { type IconType } from '#lib/components/icon/Icon.svelte'
+	import PlayingOverlay from '#lib/components/PlayingOverlay.svelte'
 	import { isInCarousel } from './shelf-context.ts'
 
 	interface Props {
@@ -14,6 +15,8 @@
 		href?: string
 		/** Shown as a button on the cover, or for the whole card without a link or in a carousel. */
 		onplay?: () => void
+		/** The current song, no matter whether it is paused. */
+		isActive?: boolean
 		isPlaying?: boolean
 		oncontextmenu?: (event: MouseEvent) => void
 	}
@@ -26,6 +29,7 @@
 		shape = 'cover',
 		href,
 		onplay,
+		isActive = false,
 		isPlaying = false,
 		oncontextmenu,
 	}: Props = $props()
@@ -49,15 +53,18 @@
 		>
 	{:else}
 		<div class="flex size-full items-center justify-center text-onSurfaceVariant">
-			<Icon type={fallbackIcon} class="size-12 opacity-60" />
+			<Icon type={fallbackIcon} class={['size-12 opacity-60', isActive && 'invisible']} />
 		</div>
+	{/if}
+	{#if isActive}
+		<PlayingOverlay playing={isPlaying} />
 	{/if}
 {/snippet}
 
 {#snippet cover()}
 	<div
 		class={[
-			'aspect-square w-full overflow-hidden bg-surfaceContainerHighest',
+			'relative aspect-square w-full overflow-hidden bg-surfaceContainerHighest',
 			isCircle ? 'rounded-full' : 'rounded-xl',
 		]}
 	>
@@ -132,7 +139,7 @@
 			</button>
 		{/if}
 
-		{#if onplay}
+		{#if onplay && !isActive}
 			<!-- The square mirrors the cover, so the button sticks to its corner at every size. -->
 			<div class="pointer-events-none absolute inset-x-2 top-2 aspect-square">
 				<button
@@ -142,12 +149,12 @@
 					aria-label={m.trackPlay({ name: title })}
 					class={[
 						'interactable pointer-events-auto absolute right-2 bottom-2 flex size-10 items-center justify-center rounded-full bg-primary text-onPrimary shadow-md transition-opacity focus-visible:opacity-100 pointer-coarse:opacity-100',
-						isPlaying ? 'opacity-100' : 'opacity-0 group-hover:opacity-100',
+						'opacity-0 group-hover:opacity-100',
 					]}
 					{@attach ripple()}
 					onclick={onplay}
 				>
-					<Icon type={isPlaying ? 'pause' : 'play'} class="size-5" />
+					<Icon type="play" class="size-5" />
 				</button>
 			</div>
 		{/if}

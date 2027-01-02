@@ -11,12 +11,14 @@
 	import { formatArtists, formatNameOrUnknown } from '#lib/library/format.ts'
 	import { createTrackQuery, type TrackData } from '#lib/library/get/value-queries.ts'
 	import Artwork from '../Artwork.svelte'
+	import PlayPauseIcon from '../animated-icons/PlayPauseIcon.svelte'
 	import FavoriteButton from '../FavoriteButton.svelte'
 	import IconButton from '../IconButton.svelte'
 	import Icon from '../icon/Icon.svelte'
 	import ListItem from '../ListItem.svelte'
 	import MenuButton from '../MenuButton.svelte'
 	import type { MenuItem } from '../menu/types.ts'
+	import PlayingOverlay from '../PlayingOverlay.svelte'
 
 	interface Props {
 		trackId: number
@@ -45,8 +47,8 @@
 	const {
 		trackId,
 		style,
-		active: isActive,
-		activePlaying: isActivePlaying,
+		active,
+		activePlaying,
 		class: className,
 		selectionEnabled,
 		selectionHover,
@@ -65,9 +67,6 @@
 		onReorderPointerDown,
 		toggleSelection,
 	}: Props = $props()
-
-	const active = $derived(isActive && !isUniform)
-	const activePlaying = $derived(isActivePlaying && !isUniform)
 
 	// rowIndexProp rerenders a lot even when it doesn't change
 	const rowIndex = $derived(rowIndexProp)
@@ -112,20 +111,13 @@
 	const menuItemsWithItem = $derived(track && menuItems?.bind(null, track))
 </script>
 
-{#snippet playingBars()}
-	{const barClassName = 'playing-bar h-5 w-[3px] origin-bottom rounded-sm bg-current'}
-	<span class={barClassName}></span>
-	<span class={[barClassName, '[--ani-delay:0.2s]']}></span>
-	<span class={[barClassName, '[--ani-delay:0.4s]']}></span>
-{/snippet}
-
 <ListItem
 	{style}
 	tabindex={-1}
 	class={[
 		'track-item-container group relative h-18 text-left',
 		!isPlayable && 'opacity-60',
-		active ? 'bg-onSurfaceVariant/10 text-onSurfaceVariant' : 'color-onSurfaceVariant',
+		active ? 'bg-secondaryContainer/70 text-onSecondaryContainer' : 'color-onSurfaceVariant',
 		className,
 		selected && 'bg-primary/5',
 		selectionHover && 'bg-tertiary/10',
@@ -177,10 +169,10 @@
 			<div
 				class="mr-3 flex w-7 items-center justify-center gap-1 text-title-sm text-primary tabular-nums"
 			>
-				{#if activePlaying}
-					{@render playingBars()}
+				{#if active}
+					<PlayPauseIcon playing={activePlaying} />
 				{:else}
-					<span class={[!active && 'text-onSurfaceVariant']}>{track?.trackNo || rowIndex + 1}</span>
+					<span class="text-onSurfaceVariant">{track?.trackNo || rowIndex + 1}</span>
 				{/if}
 			</div>
 		{:else}
@@ -189,12 +181,8 @@
 				alt={track?.name}
 				class={['mr-4 hidden! h-10 w-10 rounded-sm @xs:flex!', loading && 'opacity-50']}
 			>
-				{#if activePlaying}
-					<div
-						class="absolute inset-0 flex items-center justify-center gap-1 bg-scrim/40 text-white"
-					>
-						{@render playingBars()}
-					</div>
+				{#if active}
+					<PlayingOverlay playing={activePlaying} />
 				{/if}
 			</Artwork>
 		{/if}
@@ -329,33 +317,6 @@
 	@container (min-width: theme('container-3xl')) {
 		.track-item {
 			--grid-cols: 1.5fr minmax(200px, 1fr);
-		}
-	}
-
-	@keyframes playing-bar {
-		0%,
-		100% {
-			transform: scaleY(0.3);
-		}
-		50% {
-			transform: scaleY(1);
-		}
-	}
-
-	/*
-	 * Where no graphics card helps, every change repaints the whole window. In steps the bars
-	 * change together ten times a second, as a level meter does, instead of with every frame.
-	 */
-	.playing-bar {
-		animation: playing-bar 0.8s steps(4) infinite var(--ani-delay, 0s) backwards;
-	}
-
-	:global(html:is([data-reduced-effects], [data-reduced-motion])) .playing-bar {
-		animation: none;
-		transform: scaleY(0.7);
-
-		&:nth-child(2) {
-			transform: scaleY(0.4);
 		}
 	}
 </style>

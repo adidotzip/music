@@ -2,6 +2,7 @@
 	import { ripple } from '#lib/attachments/ripple.ts'
 	import { createRecentPlay } from '#lib/components/discovery/recent-play.svelte.ts'
 	import SongArtwork from '#lib/components/discovery/SongArtwork.svelte'
+	import PlayingOverlay from '#lib/components/PlayingOverlay.svelte'
 	import type { RecentPlay } from '#lib/library/play-history-actions.ts'
 
 	interface Props {
@@ -26,7 +27,10 @@
 	{@attach ripple()}
 	onclick={view.play}
 >
-	<SongArtwork src={view.image} iconClass="size-10" />
+	<SongArtwork src={view.image} iconClass={['size-10', view.isActive && 'invisible']} />
+	{#if view.isActive}
+		<PlayingOverlay playing={view.isPlaying} />
+	{/if}
 
 	<!-- The same caption as on the cards of the shelves. -->
 	<span

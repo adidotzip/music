@@ -158,7 +158,7 @@
 				disabled={!player.canTogglePlay}
 				onclick={player.togglePlay}
 			>
-				<Icon type={player.playing ? 'pause' : 'play'} class="size-15" />
+				<PlayPauseIcon playing={player.playing} loading={player.loading} class="size-15" />
 			</IconButton>
 			<IconButton
 				tooltip={m.playerPlayNextTrack()}
@@ -220,7 +220,7 @@
 							disabled={!player.canTogglePlay}
 							onclick={player.togglePlay}
 						>
-							<PlayPauseIcon playing={player.playing} />
+							<PlayPauseIcon playing={player.playing} loading={player.loading} />
 							<span class="truncate">{player.playing ? m.playerPause() : m.playerPlay()}</span>
 						</Button>
 						<IconButton

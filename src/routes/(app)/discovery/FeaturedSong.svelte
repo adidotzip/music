@@ -1,11 +1,13 @@
 <script lang="ts">
 	import { ripple } from '#lib/attachments/ripple.ts'
+	import PlayPauseIcon from '#lib/components/animated-icons/PlayPauseIcon.svelte'
 	import Button from '#lib/components/Button.svelte'
 	import ExplicitBadge from '#lib/components/discovery/ExplicitBadge.svelte'
 	import SongActions from '#lib/components/discovery/SongActions.svelte'
 	import SongArtwork from '#lib/components/discovery/SongArtwork.svelte'
 	import type { SongsController } from '#lib/components/discovery/songs-controller.svelte.ts'
 	import Icon from '#lib/components/icon/Icon.svelte'
+	import PlayingOverlay from '#lib/components/PlayingOverlay.svelte'
 	import type { DiscoverySong } from '#lib/discovery/song.ts'
 
 	interface Props {
@@ -16,7 +18,6 @@
 	const { song, store }: Props = $props()
 
 	const isPlaying = $derived(store.isPlaying(song))
-	const playIcon = $derived(isPlaying ? 'pause' : 'play')
 	const play = () => void store.play(song)
 </script>
 
@@ -38,13 +39,11 @@
 		<SongArtwork
 			src={song.artwork}
 			class="transition-transform duration-300 group-hover:scale-105"
-			iconClass="size-12"
+			iconClass={['size-12', store.isActive(song) && 'invisible']}
 		/>
-		<div
-			class="absolute right-2.5 bottom-2.5 flex size-10 items-center justify-center rounded-full bg-primary text-onPrimary shadow-md"
-		>
-			<Icon type={playIcon} class="size-5" />
-		</div>
+		{#if store.isActive(song)}
+			<PlayingOverlay playing={isPlaying} />
+		{/if}
 	</button>
 
 	<div class="flex min-w-0 flex-1 flex-col gap-2">
@@ -76,7 +75,7 @@
 
 		<div class="mt-2 flex flex-wrap items-center gap-2">
 			<Button kind="filled" onclick={play}>
-				<Icon type={playIcon} class="size-5" />
+				<PlayPauseIcon playing={isPlaying} />
 				{isPlaying ? m.pause() : m.play()}
 			</Button>
 			<SongActions {song} {store} />

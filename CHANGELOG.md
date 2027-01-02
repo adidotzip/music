@@ -5,6 +5,7 @@
 - Artists and albums of songs in playlists are listed in the library, no matter whether the songs are downloaded. Differently written names lead to the same artist or album, and albums that only share a name are kept apart. The first start after the update prepares this once.
 - Home is about your own music: what you play, your playlists, favorites and additions. New music is on Discover only.
 - Menus, settings and the phone player show fewer options at once. The rest is behind More and Advanced.
+- The song that is playing is marked with a pause button everywhere, and with a play button while it is paused. Tapping it does what the button says, lists of the library used to start it over.
 - Without a connection nothing is requested anymore, and a playlist goes on with the next song that is on the device.
 - New animations throughout the app, which follow its setting for reduced motion. Pages open without waiting for them.
 - On phones, covers reach the edge of the display, pulling down no longer reloads the app, and the small player only appears once there is something to play.

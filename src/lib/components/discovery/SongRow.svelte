@@ -1,6 +1,8 @@
 <script lang="ts">
 	import { ripple } from '#lib/attachments/ripple.ts'
+	import PlayPauseIcon from '#lib/components/animated-icons/PlayPauseIcon.svelte'
 	import Icon from '#lib/components/icon/Icon.svelte'
+	import PlayingOverlay from '#lib/components/PlayingOverlay.svelte'
 	import { type DiscoverySong, UNKNOWN_ALBUM } from '#lib/discovery/song.ts'
 	import { appear } from '#lib/helpers/animations.ts'
 	import { formatDuration } from '#lib/helpers/utils/format-duration.ts'
@@ -58,7 +60,7 @@
 			onclick={play}
 		>
 			{#if isActive}
-				<Icon type={store.isPlaying(song) ? 'pause' : 'play'} class="size-6 text-primary" />
+				<PlayPauseIcon playing={store.isPlaying(song)} class="size-6 text-primary" />
 			{:else}
 				{position}
 			{/if}
@@ -77,21 +79,28 @@
 			{@attach ripple()}
 			onclick={play}
 		>
-			<SongArtwork src={getRowCoverUrl(song.artwork)} iconClass="size-6" />
-			<div
-				class={[
-					'absolute inset-0 flex items-center justify-center bg-scrim/40 text-white transition-opacity',
-					isActive ? 'opacity-100' : 'opacity-0 group-hover:opacity-100',
-				]}
-			>
-				<Icon type={store.isPlaying(song) ? 'pause' : 'play'} class="size-6" />
-			</div>
+			<SongArtwork
+				src={getRowCoverUrl(song.artwork)}
+				iconClass={['size-6', isActive && 'invisible']}
+			/>
+			{#if isActive}
+				<PlayingOverlay playing={store.isPlaying(song)} />
+			{:else}
+				<div
+					class="absolute inset-0 flex items-center justify-center bg-scrim/50 text-white opacity-0 transition-opacity group-hover:opacity-100"
+				>
+					<Icon type="play" class="size-6" />
+				</div>
+			{/if}
 		</button>
 	{/if}
 
 	<button type="button" class="flex min-w-0 flex-1 flex-col text-left" onclick={play}>
 		<div class="flex items-center gap-2">
-			<span class="truncate text-body-lg font-medium text-onSurface">{song.title}</span>
+			<span
+				class={['truncate text-body-lg font-medium', isActive ? 'text-primary' : 'text-onSurface']}
+				>{song.title}</span
+			>
 			{#if song.isExplicit}
 				<ExplicitBadge />
 			{/if}

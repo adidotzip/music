@@ -32,6 +32,7 @@
 		trackAt: (index: number) => TrackRowIdentity | undefined
 		/** Whether this row is the one playing (shows the playing indicator). */
 		isRowActive: (row: TrackRowIdentity) => boolean
+		/** Not called for the row that is playing, which is paused and resumed instead. */
 		onItemClick: (data: TrackItemClick) => void
 		/**
 		 * A constant, or `{ at, key }` (see `VariableRowSize`). `at` re-runs for
@@ -56,7 +57,7 @@
 		showFavoriteButton?: boolean
 		/** Shows track numbers in place of covers, which are all the same on an album. */
 		isNumbered?: boolean
-		/** Every song looks the same, no matter where it comes from or whether it plays. */
+		/** Every song looks the same, no matter where it comes from. */
 		isUniform?: boolean
 		customRow?: Snippet<[number]>
 		/**
@@ -232,6 +233,12 @@
 						trackId: row.trackId,
 						index: item.index,
 						onClick: () => {
+							if (active) {
+								player.togglePlay()
+
+								return
+							}
+
 							source.onItemClick({
 								track,
 								index: item.index,

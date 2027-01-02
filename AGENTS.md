@@ -85,6 +85,7 @@ Browse `src/lib/components/` — names are self-describing. Non-obvious conventi
 
 - Render long lists with `VirtualContainer.svelte` or the entity `*ListContainer.svelte` wrappers — never a plain `{#each}` over the whole library.
 - `TracksListContainer` takes a `source` prop (`TrackListSource`), resolved on demand so nothing materializes the list. Use `createTrackRowsSource` with `trackIdRows` / `playlistEntryRows` (`components/tracks/track-rows.svelte.ts`) for flat lists; only a sectioned list hand-builds a source — see `routes/(app)/player/queue-rows.svelte.ts`. The contracts (row identity, `size`/`keyAt` hot-path constraints, `hasEntry`) are documented on the types in `TracksListContainer.svelte` — read them before writing a source.
+- Mark the current song with `PlayingOverlay.svelte` on its cover or `PlayPauseIcon.svelte` in place of its number. Tapping it calls `togglePlay`.
 - Use `ListDetailsLayout.svelte` for master-detail views (library + player).
 
 ### Motion

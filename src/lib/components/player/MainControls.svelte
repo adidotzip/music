@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { ButtonGroup, IconButton } from 'noph-ui'
+	import PlayPauseIcon from '#lib/components/animated-icons/PlayPauseIcon.svelte'
 	import Icon from '#lib/components/icon/Icon.svelte'
 	import RepeatButton from './buttons/RepeatButton.svelte'
 	import ShuffleButton from './buttons/ShuffleButton.svelte'
@@ -34,7 +35,7 @@
 			disabled={!player.canTogglePlay}
 			onclick={() => player.togglePlay()}
 		>
-			<Icon type={player.playing ? 'pause' : 'play'} />
+			<PlayPauseIcon playing={player.playing} loading={player.loading} />
 		</IconButton>
 		<IconButton
 			variant="tonal"

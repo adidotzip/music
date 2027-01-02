@@ -1,12 +1,14 @@
 <script lang="ts">
 	import Artwork from '#lib/components/Artwork.svelte'
 	import MenuButton from '#lib/components/MenuButton.svelte'
+	import PlayingOverlay from '#lib/components/PlayingOverlay.svelte'
 	import type { PlayHistoryEntry, PlayHistorySnapshot } from '#lib/db/entities.ts'
 	import { songFromSnapshot } from '#lib/discovery/song.ts'
 	import { formatDuration } from '#lib/helpers/utils/format-duration.ts'
 	import { getRowCoverUrl } from '#lib/helpers/utils/youtube-image.ts'
 	import { dbRemoveFromPlayHistory } from '#lib/library/play-history-actions.ts'
 	import { hasOnlineCatalog } from '#lib/platform/desktop.ts'
+	import { getYouTubeVideoId } from '#lib/stores/player/external-tracks.ts'
 
 	interface Props {
 		entry: PlayHistoryEntry
@@ -17,8 +19,15 @@
 
 	const player = usePlayer()
 	const song = $derived(hasOnlineCatalog() ? songFromSnapshot(snapshot) : undefined)
+	const isActive = $derived(
+		player.activeTrack !== undefined &&
+			snapshot.youtubeVideoId !== undefined &&
+			getYouTubeVideoId(player.activeTrack) === snapshot.youtubeVideoId,
+	)
 	const play = () => {
-		if (song) {
+		if (isActive) {
+			player.togglePlay()
+		} else if (song) {
 			player.playDiscoverySong(song)
 		}
 	}
@@ -28,7 +37,10 @@
 <div
 	data-part="song"
 	role="gridcell"
-	class="relative flex h-full items-center rounded-2xl pr-2 pl-4 transition-colors duration-150 hover:bg-onSurface/8"
+	class={[
+		'relative flex h-full items-center rounded-2xl pr-2 pl-4 transition-colors duration-150',
+		isActive ? 'bg-secondaryContainer/70 text-onSecondaryContainer' : 'hover:bg-onSurface/8',
+	]}
 >
 	<button
 		type="button"
@@ -42,11 +54,15 @@
 		src={getRowCoverUrl(snapshot.artworkUrl)}
 		alt=""
 		class="pointer-events-none mr-4 hidden! size-10 rounded-sm @xs:flex!"
-	/>
+	>
+		{#if isActive}
+			<PlayingOverlay playing={player.playing} />
+		{/if}
+	</Artwork>
 
 	<div class="track pointer-events-none grow items-center gap-5">
 		<div class="flex flex-col truncate">
-			<div class="truncate">{snapshot.name}</div>
+			<div class={['truncate', isActive && 'text-primary']}>{snapshot.name}</div>
 			<div class="truncate">{snapshot.artist}</div>
 		</div>
 		<div class="hidden truncate @3xl:block">{snapshot.album}</div>
