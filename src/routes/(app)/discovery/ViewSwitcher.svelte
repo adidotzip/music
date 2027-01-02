@@ -6,15 +6,32 @@
 
 	const { store }: { store: DiscoveryStore } = $props()
 
+	/** On phones the views are a single row that scrolls. */
+	const showSelected = (row: HTMLElement) => {
+		void [store.activeTab, store.category]
+		const selected = row.querySelector<HTMLElement>('[aria-pressed="true"]')
+		if (selected) {
+			row.scrollTo({
+				left: selected.offsetLeft - (row.clientWidth - selected.offsetWidth) / 2,
+			})
+		}
+	}
+
 	const isSavedSelected = $derived(store.activeTab === 'saved')
 </script>
 
-<div class="flex flex-wrap items-center gap-2" role="group" aria-label={m.discoveryViews()}>
+<div
+	data-part="chips"
+	class="views -mx-4 flex items-center gap-2 overflow-x-auto px-4 sm:mx-0 sm:flex-wrap sm:px-0"
+	role="group"
+	aria-label={m.discoveryViews()}
+	{@attach showSelected}
+>
 	<button
 		type="button"
 		aria-pressed={isSavedSelected}
 		class={[
-			'interactable inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-label-lg font-medium transition-colors',
+			'interactable inline-flex h-10 shrink-0 items-center gap-1.5 rounded-full px-4 text-label-lg font-medium transition-colors',
 			isSavedSelected
 				? 'bg-secondaryContainer text-onSecondaryContainer'
 				: 'bg-surfaceContainerHigh text-onSurfaceVariant hover:bg-surfaceContainerHighest',
@@ -35,7 +52,7 @@
 			type="button"
 			aria-pressed={isSelected}
 			class={[
-				'interactable rounded-full px-4 py-2 text-label-lg font-medium transition-colors',
+				'interactable h-10 shrink-0 rounded-full px-4 text-label-lg font-medium transition-colors',
 				isSelected
 					? 'bg-primaryContainer text-onPrimaryContainer'
 					: 'bg-surfaceContainerLow text-onSurfaceVariant hover:bg-surfaceContainerHigh',
@@ -47,3 +64,10 @@
 		</button>
 	{/each}
 </div>
+
+<style lang="postcss">
+	.views {
+		scrollbar-width: none;
+		overscroll-behavior-x: contain;
+	}
+</style>

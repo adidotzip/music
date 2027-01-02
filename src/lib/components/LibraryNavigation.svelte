@@ -59,7 +59,7 @@
 		data-part="navigation"
 		aria-label={m.libraryNavigation()}
 		class={[
-			'library-rail fixed top-0 bottom-(--bottom-overlay-height) left-0 z-1!',
+			'library-rail active-view-regular:view-name-[navigation-rail] fixed top-0 bottom-(--bottom-overlay-height) left-0 z-1!',
 			// The navigation is at the bottom on phones.
 			isHandHeldDevice && 'max-sm:hidden!',
 			props.class,

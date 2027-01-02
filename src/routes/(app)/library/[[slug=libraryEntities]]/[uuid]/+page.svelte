@@ -96,12 +96,17 @@
 		}
 
 		return [
-			{
-				label: m.libraryAddToPlaylist(),
-				action: () => {
-					dialogs.openDialog('addToPlaylist', rows.trackIds())
-				},
-			},
+			// Albums have a button for it.
+			...(slug === 'artists'
+				? [
+						{
+							label: m.libraryAddToPlaylist(),
+							action: () => {
+								dialogs.openDialog('addToPlaylist', rows.trackIds())
+							},
+						},
+					]
+				: []),
 			{
 				label: m.libraryRemoveFromLibrary(),
 				action: () => {
@@ -171,7 +176,7 @@
 	const coverSrc = $derived(
 		slug === 'playlists'
 			? ((item as Playlist).source?.artworkUrl ?? trackArtworkSrc() ?? firstTrack?.artworkUrl)
-			: artworkSrc(),
+			: (artworkSrc() ?? (item as AlbumData).artworkUrl),
 	)
 
 	const tracksSource = createTrackRowsSource(() => rows, {

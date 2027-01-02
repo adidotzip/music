@@ -17,6 +17,11 @@
 			icon: 'github',
 		},
 		{
+			title: m.foundAnIssue(),
+			href: 'https://github.com/minht11/local-music-pwa/issues/new',
+			icon: 'alertCircle',
+		},
+		{
 			title: m.aboutPrivacy(),
 			href: 'https://blog.adi.rest/posts/policy/privacy/',
 			icon: 'lockCheck',

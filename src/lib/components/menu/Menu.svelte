@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { getEasing, timeline } from '#lib/helpers/animations.ts'
+	import { animate, getEasing, timeline } from '#lib/helpers/animations.ts'
 	import BaseMenu from './BaseMenu.svelte'
 	import { getMeasurementsFromAnchor, positionMenu } from './positioning.ts'
 	import type { MenuInternalData, MenuPosition } from './types.ts'
@@ -11,7 +11,7 @@
 
 	const { data, onclose }: Props = $props()
 
-	const openAnimation = (menuEl: HTMLDialogElement) => {
+	const place = (menuEl: HTMLDialogElement) => {
 		const { options } = data
 
 		if (options?.width) {
@@ -33,19 +33,24 @@
 			: (options?.position ?? { top: 0, left: 0 })
 
 		positionMenu(menuEl, { ...rect, ...position })
+	}
+
+	const openAnimation = (menuEl: HTMLDialogElement) => {
+		place(menuEl)
 
 		void timeline([
 			[menuEl, { opacity: [0, 1] }, { duration: 45, easing: 'linear' }],
 			[
 				menuEl,
 				{ transform: ['scale(.8)', 'none'] },
-				{ duration: 150, easing: getEasing('incoming80'), at: '<' },
+				{ duration: 300, easing: getEasing('spatialFast'), at: '<' },
 			],
 		])
 	}
 
 	const closeAnimation = (menuEl: HTMLDialogElement) =>
-		menuEl.animate({ opacity: [1, 0] }, { duration: 100, easing: 'linear' }).finished
+		animate(menuEl, { opacity: [1, 0] }, { duration: 100, easing: 'linear', fill: 'forwards' })
+			.finished
 
 	const onKeydown = (e: KeyboardEvent, close: () => void) => {
 		// Arrow navigation is handled in BaseMenu; only Tab is menu-specific.
@@ -64,5 +69,6 @@
 	{openAnimation}
 	{closeAnimation}
 	{onKeydown}
+	onitemschange={place}
 	{onclose}
 />

@@ -121,6 +121,7 @@
 	const trackId = $derived(track?.id)
 	const queryKey = $derived(query && getLyricsKey(query))
 	let loadedTrackId: number | undefined
+	let retryController: AbortController | undefined
 
 	$effect(() => {
 		if (trackId === undefined || queryKey === undefined) {
@@ -137,8 +138,17 @@
 
 		return () => {
 			controller.abort()
+			retryController?.abort()
 		}
 	})
+
+	const retryFailed = () => {
+		if (query && hasFailed && !isLoading) {
+			retryController?.abort()
+			retryController = new AbortController()
+			void loadLyrics(query, retryController.signal)
+		}
+	}
 
 	$effect(() => {
 		const root = element?.shadowRoot
@@ -208,6 +218,8 @@
 		}
 	})
 </script>
+
+<svelte:window ononline={retryFailed} />
 
 <section
 	data-part="lyrics"

@@ -19,6 +19,10 @@ interface RadioOptions {
 
 /** One failed query must not end the radio, so only the successful ones are returned. */
 const searchRecommendations = async (seed: DiscoverySong): Promise<DiscoverySong[][]> => {
+	if (!navigator.onLine) {
+		return []
+	}
+
 	const results = await Promise.allSettled(getRecommendationQueries(seed).map(searchInnerTube))
 
 	return results.flatMap((result) =>

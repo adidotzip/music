@@ -5,20 +5,28 @@
 
 	interface Props {
 		title: string
+		/** Where the listener came from. */
+		activeSlug?: 'home' | 'discovery'
 		/** Lets a picture at the top of the page reach below the header. */
 		isHeaderOverlay?: boolean
 		headerActions?: Snippet
 		children: Snippet
 	}
 
-	const { title, isHeaderOverlay = false, headerActions, children }: Props = $props()
+	const {
+		title,
+		activeSlug = 'discovery',
+		isHeaderOverlay = false,
+		headerActions,
+		children,
+	}: Props = $props()
 </script>
 
 <svelte:head>
 	<title>{title} • {m.appName()}</title>
 </svelte:head>
 
-<LibraryNavigation activeSlug="discovery" layoutMode="list" isWideLayout={false} />
+<LibraryNavigation {activeSlug} layoutMode="list" isWideLayout={false} />
 
 <Header isOverlay={isHeaderOverlay}>{@render headerActions?.()}</Header>
 

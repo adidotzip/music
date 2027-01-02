@@ -40,6 +40,11 @@ class DiscoveryHomeState {
 			}
 		})
 
+		// What could not be built is tried again once there is a connection.
+		if (this.error !== undefined && !navigator.onLine) {
+			return unsubscribe
+		}
+
 		const now = new Date()
 		if (
 			!(this.home || this.loading) ||

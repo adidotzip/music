@@ -16,6 +16,7 @@
 <script lang="ts" generics="Item">
 	import { Carousel } from 'noph-ui'
 	import IconButton from '#lib/components/IconButton.svelte'
+	import { isMobile } from '#lib/platform/ua.ts'
 	import { setShelfContext } from './shelf-context.ts'
 
 	const {
@@ -77,7 +78,11 @@
 	}
 </script>
 
-<section data-part="shelf" class="flex min-w-0 flex-col gap-2" aria-labelledby={headingId}>
+<section
+	data-part="shelf"
+	class={['flex min-w-0 flex-col gap-2', isMobile() && 'is-handheld']}
+	aria-labelledby={headingId}
+>
 	<header class="flex min-h-11 items-center gap-2">
 		<div class="min-w-0 grow">
 			<h2 id={headingId} class="truncate text-title-lg font-semibold text-onSurface">{title}</h2>
@@ -142,6 +147,14 @@
 		--np-carousel-item-width: --spacing(48);
 		--np-carousel-item-height: --spacing(48);
 		--np-carousel-item-hover-elevation: none;
+	}
+
+	/* On phones items leave at the edge of the display instead of being cut off before it. */
+	@media (width < --theme(--breakpoint-sm)) {
+		section.is-handheld :global(.media-carousel) {
+			--np-carousel-padding: --spacing(4);
+			margin-inline: calc(--spacing(4) * -1);
+		}
 	}
 
 	section :global(.media-carousel-circles) {

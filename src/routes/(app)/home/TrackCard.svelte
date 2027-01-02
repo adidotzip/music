@@ -33,6 +33,7 @@
 	subtitle={track && formatArtists(track.artists)}
 	image={artwork() ?? track?.artworkUrl ?? ''}
 	fallbackIcon="musicNote"
+	{isActive}
 	isPlaying={isActive && player.playing}
 	onplay={() => {
 		if (isActive) {

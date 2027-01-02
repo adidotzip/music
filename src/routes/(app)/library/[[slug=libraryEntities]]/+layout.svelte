@@ -33,6 +33,12 @@
 
 	const itemsIds = $derived(data.itemsIdsQuery.value)
 	const slug = $derived(data.slug)
+	/** Albums and artists can belong to songs that are only online. Playlists always have Favorites. */
+	const isEmpty = $derived(
+		slug === 'tracks'
+			? data.tracksCountQuery.value === 0
+			: slug !== 'playlists' && itemsIds.length === 0 && data.store.searchTerm.trim() === '',
+	)
 	const isHandHeldDevice = isMobile()
 	/** The mobile navigation has one destination for all of them. */
 	const collections = [
@@ -87,31 +93,37 @@
 				{/if}
 
 				{#if slug === 'playlists'}
-					<div class="mb-4 flex flex-wrap items-center justify-end gap-2">
+					<div class="mb-4 flex items-center justify-end gap-2">
 						{#if canImportYouTubePlaylist}
 							<Button
 								kind="toned"
+								class="min-w-0 grow"
 								onclick={() => {
 									dialogs.openDialog('importYouTubePlaylist')
 								}}
 							>
 								<Icon type="playlist" />
-								{m.youtubeImportTitle()}
+								<span class="truncate">{m.youtubeImportTitle()}</span>
 							</Button>
 						{/if}
 						<Button
 							kind="outlined"
+							class={['shrink-0', canImportYouTubePlaylist && 'size-10 px-0!']}
+							tooltip={canImportYouTubePlaylist ? m.libraryNewPlaylist() : undefined}
+							ariaLabel={m.libraryNewPlaylist()}
 							onclick={() => {
 								dialogs.openDialog('newPlaylist')
 							}}
 						>
 							<Icon type="plus" />
-							{m.libraryNewPlaylist()}
+							{#if !canImportYouTubePlaylist}
+								{m.libraryNewPlaylist()}
+							{/if}
 						</Button>
 					</div>
 				{/if}
 
-				{#if data.tracksCountQuery.value === 0 && slug !== 'playlists'}
+				{#if isEmpty}
 					<div class="my-auto flex flex-col items-center text-center">
 						<div class="mb-1 text-title-lg">{m.libraryEmpty()}</div>
 						{m.libraryStartByAdding()}

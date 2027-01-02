@@ -1,7 +1,7 @@
 import type { Attachment } from 'svelte/attachments'
 import { on } from 'svelte/events'
 import { assign } from '#lib/helpers/utils/assign.ts'
-import { animateEmpty } from '../helpers/animations.ts'
+import { animate, animateEmpty } from '../helpers/animations.ts'
 
 const FADE_DURATION = 180
 const SCALE_DURATION = 400
@@ -20,14 +20,12 @@ const createRippleSpan = () => {
 const rippleSpan = createRippleSpan()
 const activeRipples = new Map<HTMLSpanElement, boolean>()
 
-/** @public */
-export const getActiveRipplesCount = (): number => activeRipples.size
-
 const markForOrExitRipple = (ripple: HTMLSpanElement) => {
 	const canExit = activeRipples.get(ripple)
 
 	if (canExit) {
-		const fadeAni = ripple.animate(
+		const fadeAni = animate(
+			ripple,
 			{ opacity: 0 },
 			{
 				duration: FADE_DURATION,
@@ -43,7 +41,22 @@ const markForOrExitRipple = (ripple: HTMLSpanElement) => {
 	}
 }
 
-const onExitHandler = () => {
+const TOUCH_DELAY_MS = 70
+/** Shows the ripple of a touch that turned out not to scroll the page. */
+let startPendingRipple: (() => void) | undefined
+let pendingTimer: ReturnType<typeof setTimeout> | undefined
+
+const settlePendingRipple = (isPressed: boolean) => {
+	clearTimeout(pendingTimer)
+	const start = startPendingRipple
+	startPendingRipple = undefined
+	if (isPressed) {
+		start?.()
+	}
+}
+
+const onExitHandler = (e: PointerEvent) => {
+	settlePendingRipple(e.type === 'pointerup')
 	if (activeRipples.size === 0) {
 		return
 	}
@@ -70,6 +83,16 @@ const onPointerDownHandler = (e: PointerEvent) => {
 		return
 	}
 
+	if (e.pointerType === 'touch') {
+		settlePendingRipple(false)
+		startPendingRipple = () => showRipple(node, e)
+		pendingTimer = setTimeout(() => settlePendingRipple(true), TOUCH_DELAY_MS)
+	} else {
+		showRipple(node, e)
+	}
+}
+
+const showRipple = (node: HTMLElement, e: PointerEvent) => {
 	const rect = node.getBoundingClientRect()
 
 	const ripple = rippleSpan.cloneNode() as HTMLSpanElement
@@ -104,7 +127,8 @@ const onPointerDownHandler = (e: PointerEvent) => {
 
 	const scaleValue = diameter / realDiameter
 
-	ripple.animate(
+	animate(
+		ripple,
 		{ transform: ['scale(0)', `scale(${scaleValue})`] },
 		{
 			duration: SCALE_DURATION,

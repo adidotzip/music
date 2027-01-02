@@ -11,6 +11,7 @@ export interface RecentPlayView {
 	readonly title: string
 	readonly artist: string
 	readonly image: string
+	readonly isActive: boolean
 	readonly isPlaying: boolean
 	play: () => void
 }
@@ -49,6 +50,9 @@ export const createRecentPlay = (
 		},
 		get image() {
 			return storedArtwork() ?? track?.artworkUrl ?? snapshot?.artworkUrl ?? ''
+		},
+		get isActive() {
+			return isActive
 		},
 		get isPlaying() {
 			return isActive && player.playing

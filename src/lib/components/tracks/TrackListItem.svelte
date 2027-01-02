@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { online } from 'svelte/reactivity/window'
 	import { formatDuration } from '#lib/helpers/utils/format-duration.ts'
 	import { getItemLanguage } from '#lib/helpers/utils/text.ts'
 	import { getRowCoverUrl } from '#lib/helpers/utils/youtube-image.ts'
@@ -10,12 +11,14 @@
 	import { formatArtists, formatNameOrUnknown } from '#lib/library/format.ts'
 	import { createTrackQuery, type TrackData } from '#lib/library/get/value-queries.ts'
 	import Artwork from '../Artwork.svelte'
+	import PlayPauseIcon from '../animated-icons/PlayPauseIcon.svelte'
 	import FavoriteButton from '../FavoriteButton.svelte'
 	import IconButton from '../IconButton.svelte'
 	import Icon from '../icon/Icon.svelte'
 	import ListItem from '../ListItem.svelte'
 	import MenuButton from '../MenuButton.svelte'
 	import type { MenuItem } from '../menu/types.ts'
+	import PlayingOverlay from '../PlayingOverlay.svelte'
 
 	interface Props {
 		trackId: number
@@ -44,8 +47,8 @@
 	const {
 		trackId,
 		style,
-		active: isActive,
-		activePlaying: isActivePlaying,
+		active,
+		activePlaying,
 		class: className,
 		selectionEnabled,
 		selectionHover,
@@ -64,9 +67,6 @@
 		onReorderPointerDown,
 		toggleSelection,
 	}: Props = $props()
-
-	const active = $derived(isActive && !isUniform)
-	const activePlaying = $derived(isActivePlaying && !isUniform)
 
 	// rowIndexProp rerenders a lot even when it doesn't change
 	const rowIndex = $derived(rowIndexProp)
@@ -93,32 +93,31 @@
 		}
 
 		if (hasStoredAudio(track)) {
-			return { icon: 'check', label: m.discoverySavedOffline() } as const
+			return { icon: 'check', label: m.trackDownloaded() } as const
 		}
 
-		return track.isUnavailable
-			? ({ icon: 'alertCircle', label: m.trackUnavailable() } as const)
+		if (track.isUnavailable) {
+			return { icon: 'alertCircle', label: m.trackUnavailable() } as const
+		}
+
+		// Only worth a mark while it matters, otherwise every row of a playlist would have one.
+		return online.current === false
+			? ({ icon: 'cloud', label: m.trackOnlineOnly() } as const)
 			: undefined
 	})
+	const isPlayable = $derived(onlineState?.icon !== 'alertCircle' && onlineState?.icon !== 'cloud')
 
 	const menu = useMenu()
 	const menuItemsWithItem = $derived(track && menuItems?.bind(null, track))
 </script>
-
-{#snippet playingBars()}
-	{const barClassName = 'playing-bar h-5 w-[3px] origin-bottom rounded-sm bg-current'}
-	<span class={barClassName}></span>
-	<span class={[barClassName, '[--ani-delay:0.2s]']}></span>
-	<span class={[barClassName, '[--ani-delay:0.4s]']}></span>
-{/snippet}
 
 <ListItem
 	{style}
 	tabindex={-1}
 	class={[
 		'track-item-container group relative h-18 text-left',
-		onlineState?.icon === 'alertCircle' && 'opacity-60',
-		active ? 'bg-onSurfaceVariant/10 text-onSurfaceVariant' : 'color-onSurfaceVariant',
+		!isPlayable && 'opacity-60',
+		active ? 'bg-secondaryContainer/70 text-onSecondaryContainer' : 'color-onSurfaceVariant',
 		className,
 		selected && 'bg-primary/5',
 		selectionHover && 'bg-tertiary/10',
@@ -170,10 +169,10 @@
 			<div
 				class="mr-3 flex w-7 items-center justify-center gap-1 text-title-sm text-primary tabular-nums"
 			>
-				{#if activePlaying}
-					{@render playingBars()}
+				{#if active}
+					<PlayPauseIcon playing={activePlaying} />
 				{:else}
-					<span class={[!active && 'text-onSurfaceVariant']}>{track?.trackNo || rowIndex + 1}</span>
+					<span class="text-onSurfaceVariant">{track?.trackNo || rowIndex + 1}</span>
 				{/if}
 			</div>
 		{:else}
@@ -182,12 +181,8 @@
 				alt={track?.name}
 				class={['mr-4 hidden! h-10 w-10 rounded-sm @xs:flex!', loading && 'opacity-50']}
 			>
-				{#if activePlaying}
-					<div
-						class="absolute inset-0 flex items-center justify-center gap-1 bg-scrim/40 text-white"
-					>
-						{@render playingBars()}
-					</div>
+				{#if active}
+					<PlayingOverlay playing={activePlaying} />
 				{/if}
 			</Artwork>
 		{/if}
@@ -211,7 +206,10 @@
 				<div class="flex items-center gap-1 overflow-hidden">
 					{#if onlineState}
 						<span role="img" aria-label={onlineState.label} title={onlineState.label}>
-							<Icon type={onlineState.icon} class="size-4 text-primary" />
+							<Icon
+								type={onlineState.icon}
+								class={['size-4', onlineState.icon === 'cloud' ? 'opacity-60' : 'text-primary']}
+							/>
 						</span>
 					{/if}
 					<span class="truncate">{formatArtists(track.artists)}</span>
@@ -319,33 +317,6 @@
 	@container (min-width: theme('container-3xl')) {
 		.track-item {
 			--grid-cols: 1.5fr minmax(200px, 1fr);
-		}
-	}
-
-	@keyframes playing-bar {
-		0%,
-		100% {
-			transform: scaleY(0.3);
-		}
-		50% {
-			transform: scaleY(1);
-		}
-	}
-
-	/*
-	 * Where no graphics card helps, every change repaints the whole window. In steps the bars
-	 * change together ten times a second, as a level meter does, instead of with every frame.
-	 */
-	.playing-bar {
-		animation: playing-bar 0.8s steps(4) infinite var(--ani-delay, 0s) backwards;
-	}
-
-	:global(html:is([data-reduced-effects], [data-reduced-motion])) .playing-bar {
-		animation: none;
-		transform: scaleY(0.7);
-
-		&:nth-child(2) {
-			transform: scaleY(0.4);
 		}
 	}
 </style>

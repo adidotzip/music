@@ -27,7 +27,7 @@
 	const origin: QueueOrigin = $derived({ type: 'artist', name: profile?.name ?? '' })
 </script>
 
-<DiscoveryPage title={profile?.name ?? m.artist()} isHeaderOverlay={Boolean(profile)}>
+<DiscoveryPage title={profile?.name ?? m.artist()} isHeaderOverlay={!artist.error}>
 	{#snippet headerActions()}
 		{#if profile && songs.length > 0}
 			<MenuButton menuItems={() => getQueueMenuItems(songs, profile.name, store)} />

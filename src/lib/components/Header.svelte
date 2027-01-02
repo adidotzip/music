@@ -8,6 +8,8 @@
 		mode?: 'fixed' | 'sticky'
 		/** Floats on top of a picture until the page is scrolled. The page leaves no space for it. */
 		isOverlay?: boolean
+		/** The children take all of the space that is left. */
+		isCentered?: boolean
 		class?: (isElevated: boolean) => ClassValue
 	}
 </script>
@@ -21,6 +23,7 @@
 		noBackButton,
 		mode = 'fixed',
 		isOverlay = false,
+		isCentered = false,
 		class: className,
 	}: HeaderProps = $props()
 
@@ -69,10 +72,10 @@
 	]}
 >
 	<div
-		class="relative mx-auto flex w-full max-w-(--app-max-content-width) items-center justify-end gap-2 pr-2 pl-6"
+		class="relative mx-auto flex w-full max-w-(--app-max-content-width) items-center justify-end gap-2 pr-2 pl-2 sm:pl-6"
 	>
 		{#if !noBackButton}
-			<BackButton class={[!title && 'mr-auto']} />
+			<BackButton class={[!(title || isCentered) && 'mr-auto']} />
 		{/if}
 
 		{#if title}

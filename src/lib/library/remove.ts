@@ -1,37 +1,14 @@
-import type { IDBPTransaction } from 'idb'
-import { type AppDB, type AppStoreNames, getDatabase } from '#lib/db/database.ts'
-import type { Track } from '#lib/db/entities.ts'
+import { getDatabase } from '#lib/db/database.ts'
 import { type DatabaseChangeDetails, dispatchDatabaseChangedEvent } from '#lib/db/events.ts'
-import { keyRangeOnly } from '#lib/db/key-range.ts'
-import { dbDeleteOrphanedImagesWithTx } from '#lib/library/artwork/images.ts'
 import { recordLibraryChanges } from '#lib/library/get/library-index.ts'
+import {
+	dbRemoveUnusedImagesWithTx,
+	dbUpdateTrackLinksWithTx,
+	LIBRARY_STORES,
+	type LibraryTransaction,
+} from '#lib/library/links.ts'
 import type { FileEntity } from '#lib/platform/file-system.ts'
-
-export type TrackOperationsTransaction = IDBPTransaction<
-	AppDB,
-	(
-		| 'tracks'
-		| 'albums'
-		| 'artists'
-		| 'playlistEntries'
-		| 'playHistory'
-		| 'images'
-		| 'scaledImages'
-		| 'libraryIndexChanges'
-	)[],
-	'readwrite'
->
-
-export const TRACK_OPERATIONS_STORES = [
-	'tracks',
-	'albums',
-	'artists',
-	'playlistEntries',
-	'playHistory',
-	'images',
-	'scaledImages',
-	'libraryIndexChanges',
-] as const satisfies readonly AppStoreNames[]
+import { dbGetAlbumTrackIds, dbGetArtistTrackIds } from './get/ids.ts'
 
 const dedupe = <T>(values: readonly T[]): readonly T[] => {
 	if (values.length < 2) {
@@ -42,7 +19,7 @@ const dedupe = <T>(values: readonly T[]): readonly T[] => {
 }
 
 const dbRemoveTracksFromPlayHistoryWithTx = async (
-	tx: TrackOperationsTransaction,
+	tx: LibraryTransaction,
 	trackIds: readonly number[],
 ): Promise<DatabaseChangeDetails | undefined> => {
 	const store = tx.objectStore('playHistory')
@@ -67,7 +44,7 @@ const dbRemoveTracksFromPlayHistoryWithTx = async (
 }
 
 const dbRemoveTracksFromAllPlaylistsWithTx = async (
-	tx: TrackOperationsTransaction,
+	tx: LibraryTransaction,
 	trackIds: readonly number[],
 ) => {
 	const store = tx.objectStore('playlistEntries')
@@ -93,70 +70,6 @@ const dbRemoveTracksFromAllPlaylistsWithTx = async (
 	return changes
 }
 
-export const dbRemoveUnusedAlbumsWithTx = async (
-	tx: TrackOperationsTransaction,
-	albumNames: readonly Track['album'][],
-) => {
-	const tracksByAlbum = tx.objectStore('tracks').index('album')
-	const albumsStore = tx.objectStore('albums')
-
-	const changes: DatabaseChangeDetails[] = []
-	const imageHashes: (string | undefined)[] = []
-	for (const albumName of dedupe(albumNames)) {
-		const albumNameKey = keyRangeOnly<'tracks', 'album'>(albumName)
-		const tracksWithAlbumCount = await tracksByAlbum.count(albumNameKey)
-		if (tracksWithAlbumCount > 0) {
-			continue
-		}
-
-		const album = await albumsStore.index('name').get(albumNameKey)
-		if (!album) {
-			continue
-		}
-
-		await albumsStore.delete(album.id)
-		imageHashes.push(album.imageHash)
-		changes.push({
-			storeName: 'albums',
-			key: album.id,
-			operation: 'delete',
-		})
-	}
-
-	return { changes, imageHashes }
-}
-
-export const dbRemoveUnusedArtistsWithTx = async (
-	tx: TrackOperationsTransaction,
-	artistNames: readonly string[],
-) => {
-	const tracksByArtist = tx.objectStore('tracks').index('artists')
-	const artistsStore = tx.objectStore('artists')
-
-	const changes: DatabaseChangeDetails[] = []
-	for (const artistName of dedupe(artistNames)) {
-		const artistNameKey = keyRangeOnly<'tracks', 'artists'>(artistName)
-		const tracksWithArtistCount = await tracksByArtist.count(artistNameKey)
-		if (tracksWithArtistCount > 0) {
-			continue
-		}
-
-		const artist = await artistsStore.index('name').get(artistNameKey)
-		if (!artist) {
-			continue
-		}
-
-		await artistsStore.delete(artist.id)
-		changes.push({
-			storeName: 'artists',
-			key: artist.id,
-			operation: 'delete',
-		})
-	}
-
-	return changes
-}
-
 /**
  * Also used by the scanner, whose worker cannot delete files. Everyone else passes the result
  * to `deleteNativeDownloads`.
@@ -168,7 +81,7 @@ export const dbRemoveTracks = async (trackIds: readonly number[]): Promise<FileE
 	}
 
 	const db = await getDatabase()
-	const tx = db.transaction(TRACK_OPERATIONS_STORES, 'readwrite')
+	const tx = db.transaction(LIBRARY_STORES, 'readwrite')
 
 	const tracksStore = tx.objectStore('tracks')
 	const existingTracks = (
@@ -184,27 +97,14 @@ export const dbRemoveTracks = async (trackIds: readonly number[]): Promise<FileE
 		existingTracks.map((track) => tracksStore.delete(track.id).then(() => track.id)),
 	)
 
-	const [albumResult, playlistChanges, historyChange, artistChanges] = await Promise.all([
-		dbRemoveUnusedAlbumsWithTx(
-			tx,
-			existingTracks.map((track) => track.album),
-		),
+	const [playlistChanges, historyChange] = await Promise.all([
 		dbRemoveTracksFromAllPlaylistsWithTx(tx, existingTrackIds),
 		dbRemoveTracksFromPlayHistoryWithTx(tx, existingTrackIds),
-		dbRemoveUnusedArtistsWithTx(
-			tx,
-			existingTracks.flatMap((track) => track.artists),
-		),
 	])
-
-	const imageGcChanges = await dbDeleteOrphanedImagesWithTx(
-		{
-			tracksByImage: tx.objectStore('tracks').index('imageHash'),
-			albumsByImage: tx.objectStore('albums').index('imageHash'),
-			imagesStore: tx.objectStore('images'),
-			scaledImagesStore: tx.objectStore('scaledImages'),
-		},
-		[...existingTracks.map((track) => track.imageHash), ...albumResult.imageHashes],
+	const linkChanges = await dbUpdateTrackLinksWithTx(tx, existingTrackIds)
+	const imageGcChanges = await dbRemoveUnusedImagesWithTx(
+		tx,
+		existingTracks.map((track) => track.imageHash),
 	)
 
 	const changes = [
@@ -216,8 +116,7 @@ export const dbRemoveTracks = async (trackIds: readonly number[]): Promise<FileE
 			}),
 		),
 		historyChange,
-		...albumResult.changes,
-		...artistChanges,
+		...linkChanges,
 		...playlistChanges,
 		...imageGcChanges,
 	]
@@ -230,39 +129,10 @@ export const dbRemoveTracks = async (trackIds: readonly number[]): Promise<FileE
 	return existingTracks.map(({ file }) => file)
 }
 
-export const dbRemoveAlbum = async (albumId: number): Promise<FileEntity[]> => {
-	const db = await getDatabase()
-	const tx = db.transaction(['albums', 'tracks'], 'readonly')
-	const album = await tx.objectStore('albums').get(albumId)
-	if (!album) {
-		await tx.done
-		return []
-	}
+/** An album is removed together with the last of its tracks. */
+export const dbRemoveAlbum = async (albumId: number): Promise<FileEntity[]> =>
+	dbRemoveTracks(await dbGetAlbumTrackIds(albumId))
 
-	const tracksIds = await tx.objectStore('tracks').index('album').getAllKeys(album.name)
-	await tx.done
-
-	// If no tracks references it, it will be deleted automatically
-	return dbRemoveTracks(tracksIds)
-}
-
-export const dbRemoveArtist = async (artistId: number): Promise<FileEntity[]> => {
-	const db = await getDatabase()
-	const tx = db.transaction(['artists', 'tracks'], 'readonly')
-	const artist = await tx.objectStore('artists').get(artistId)
-	if (!artist) {
-		await tx.done
-		return []
-	}
-
-	// Artists is an array, we want to remove all tracks that reference this artist, artist can have other names as well
-	const tracksIds = await tx
-		.objectStore('tracks')
-		.index('artists')
-		.getAllKeys(keyRangeOnly<'tracks', 'artists'>(artist.name))
-
-	await tx.done
-
-	// If no tracks references it, it will be deleted automatically
-	return dbRemoveTracks(tracksIds)
-}
+/** Removes every track the artist takes part in, other artists of these tracks may remain. */
+export const dbRemoveArtist = async (artistId: number): Promise<FileEntity[]> =>
+	dbRemoveTracks(await dbGetArtistTrackIds(artistId))

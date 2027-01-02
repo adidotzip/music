@@ -1,7 +1,6 @@
 import { goto } from '$app/navigation'
 import { resolve } from '$app/paths'
-import { findArtist } from '#lib/discovery/catalog.ts'
-import { searchInnerTubeEntities } from '#lib/discovery/innertube.ts'
+import { findArtist, searchAlbums } from '#lib/discovery/catalog.ts'
 import { normalizeSongArtist, normalizeSongTitle } from '#lib/discovery/song.ts'
 
 export const getArtistHref = (id: string): string => resolve('/(app)/discovery/artist/[id]', { id })
@@ -28,7 +27,10 @@ const openFound = async (
 		}
 	} catch (error) {
 		console.warn(`Failed to look up "${name}"`, error)
-		snackbar({ id: 'catalog-not-found', message: m.discoveryErrorSearch() })
+		snackbar({
+			id: 'catalog-not-found',
+			message: navigator.onLine ? m.discoveryErrorSearch() : m.discoveryOfflineMessage(),
+		})
 	}
 }
 
@@ -43,7 +45,7 @@ export const openOnlineArtist = (name: string): Promise<void> =>
 /** Opens the online page of an album. Other albums with the same title are not guessed. */
 export const openOnlineAlbum = (title: string, artist: string): Promise<void> =>
 	openFound(title, async () => {
-		const albums = await searchInnerTubeEntities(`${title} ${artist}`, 'albums')
+		const albums = await searchAlbums(`${title} ${artist}`)
 		const artistName = normalizeSongArtist(artist)
 		const album = albums.find(
 			(candidate) =>

@@ -1,5 +1,4 @@
 <script lang="ts" module>
-	import { goto } from '$app/navigation'
 	import { resolve } from '$app/paths'
 	import { page } from '$app/state'
 	import type { RouteId } from '$app/types'
@@ -9,7 +8,7 @@
 		getAlbumManagedArtworkSource,
 	} from '#lib/library/artwork/managed-artwork.svelte.ts'
 	import { knownOrUndefined } from '#lib/library/format.ts'
-	import { dbGetAlbumTracksIdsByName, dbGetArtistTracksIdsByName } from '#lib/library/get/ids.ts'
+	import { dbGetAlbumTrackIds, dbGetArtistTrackIds } from '#lib/library/get/ids.ts'
 	import type { AlbumData, ArtistData } from '#lib/library/get/value.ts'
 	import { createLibraryValueQuery } from '#lib/library/get/value-queries.ts'
 	import AnimatedArtwork from '../AnimatedArtwork.svelte'
@@ -60,6 +59,10 @@
 
 		return undefined
 	})
+	const albumCover = $derived(
+		artworkSrc() ??
+			(artworkSrc.isCurrent() ? (item as AlbumData | undefined)?.artworkUrl : undefined),
+	)
 
 	const artistImage = createArtistImage(() =>
 		type === 'artists' && item ? knownOrUndefined(item.name) : undefined,
@@ -85,31 +88,20 @@
 		}
 	})
 
-	const dbGetAlbumOrArtistTrackIdsByName = (name: string) => {
-		if (type === 'albums') {
-			return dbGetAlbumTracksIdsByName(name)
-		}
-
-		return dbGetArtistTracksIdsByName(name)
-	}
+	const getTrackIds = () =>
+		type === 'albums' ? dbGetAlbumTrackIds(itemId) : dbGetArtistTrackIds(itemId)
 
 	const menuItems = () => {
-		if (!(item && linkProps)) {
+		if (!item) {
 			return []
 		}
 
 		return [
 			{
-				label: m.libraryViewDetails(),
-				action: () => {
-					goto(linkProps.href, { replace: linkProps.shouldReplace })
-				},
-			},
-			{
 				label: m.playerAddToQueue(),
 				action: async () => {
 					try {
-						const tracksIds = await dbGetAlbumOrArtistTrackIdsByName(item.name)
+						const tracksIds = await getTrackIds()
 
 						player.queue.enqueue(tracksIds, 'last')
 					} catch (error) {
@@ -121,7 +113,7 @@
 				label: m.libraryAddToPlaylist(),
 				action: async () => {
 					try {
-						const tracksIds = await dbGetAlbumOrArtistTrackIdsByName(item.name)
+						const tracksIds = await getTrackIds()
 
 						dialogs.openDialog('addToPlaylist', tracksIds)
 					} catch (error) {
@@ -167,7 +159,7 @@
 				<AnimatedArtwork
 					artist={(item as AlbumData).artists.filter((value) => value && !value.startsWith('~') && !value.includes('unknown')).join(', ')}
 					album={(item as AlbumData).name}
-					src={artworkSrc()}
+					src={albumCover}
 					alt={(item as AlbumData).name}
 					fallbackIcon="album"
 					class="absolute inset-0 w-full rounded-[inherit]"

@@ -16,6 +16,14 @@ interface ArtworkApiResponse {
 	url_tall?: string | null
 }
 
+const toArtwork = ({
+	url,
+	urlTall,
+}: {
+	url: string
+	urlTall?: string | null
+}): AnimatedArtwork | undefined => (url ? { url, urlTall: urlTall ?? undefined } : undefined)
+
 const normalize = (value: string): string =>
 	value.trim().toLocaleLowerCase().replace(WHITESPACE, ' ')
 
@@ -44,7 +52,11 @@ export const getAnimatedArtwork = async (
 	const db = await getDatabase()
 	const cached = await db.get('animatedArtworks', key)
 	if (cached && Date.now() - cached.fetchedAt < CACHE_MAX_AGE) {
-		return { url: cached.url, urlTall: cached.urlTall ?? undefined }
+		return toArtwork(cached)
+	}
+
+	if (!navigator.onLine) {
+		return undefined
 	}
 
 	const params = new URLSearchParams({ artist, album })
@@ -57,24 +69,20 @@ export const getAnimatedArtwork = async (
 		result = await fetchArtwork(params)
 	} catch (error) {
 		if (cached) {
-			return { url: cached.url, urlTall: cached.urlTall ?? undefined }
+			return toArtwork(cached)
 		}
 
 		throw error
 	}
 
-	const url = result?.url ?? result?.url_tall
-	if (!url) {
-		return undefined
-	}
-
+	// Most albums have none, which is remembered as well so that it is not asked for each time.
+	const found = { url: result?.url ?? result?.url_tall ?? '', urlTall: result?.url_tall }
 	// A cache that no query reads, so there is nobody to notify about the change.
 	await db.put('animatedArtworks', {
 		key,
-		url,
-		urlTall: result?.url_tall,
+		...found,
 		fetchedAt: Date.now(),
 	})
 
-	return { url, urlTall: result?.url_tall ?? undefined }
+	return toArtwork(found)
 }

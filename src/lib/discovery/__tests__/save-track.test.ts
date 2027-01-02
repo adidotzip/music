@@ -9,12 +9,9 @@ import {
 	saveDiscoverySong,
 } from '#lib/discovery/save-track.ts'
 import type { DiscoverySong } from '#lib/discovery/song.ts'
-import {
-	dbGetAlbumTracksIdsByName,
-	dbGetArtistTracksIdsByName,
-	getLibraryItemIds,
-} from '#lib/library/get/ids.ts'
+import { dbFindAlbumUuid, dbFindArtistUuid, getLibraryItemIds } from '#lib/library/get/ids.ts'
 import { clearLibraryIndexMemory } from '#lib/library/get/library-index.ts'
+import { resetLibraryLinksState } from '#lib/library/links.ts'
 import { toggleFavoriteTrack } from '#lib/library/playlists-actions.ts'
 import type { FileEntity } from '#lib/platform/file-system.ts'
 
@@ -39,6 +36,7 @@ describe('saveDiscoverySong', () => {
 	beforeEach(async () => {
 		await clearDatabaseStores()
 		clearLibraryIndexMemory()
+		resetLibraryLinksState()
 	})
 
 	it('refreshes metadata and album membership for an already-saved Discovery track', async () => {
@@ -86,7 +84,7 @@ describe('saveDiscoverySong', () => {
 		expect(await db.getFromIndex('artists', 'name', 'Original artist')).toBeUndefined()
 	})
 
-	it('hides legacy metadata-only Discovery rows from Library lists and entity pages', async () => {
+	it('hides metadata-only Discovery rows that no playlist contains', async () => {
 		const trackId = await saveDiscoverySong(createSong())
 		const db = await getDatabase()
 		const track = await db.get('tracks', trackId)
@@ -112,8 +110,10 @@ describe('saveDiscoverySong', () => {
 		expect(await getLibraryItemIds('tracks', { sort: 'name' })).toEqual([])
 		expect(await getLibraryItemIds('albums', { sort: 'name' })).toEqual([])
 		expect(await getLibraryItemIds('artists', { sort: 'name' })).toEqual([])
-		expect(await dbGetAlbumTracksIdsByName('Original album')).toEqual([])
-		expect(await dbGetArtistTracksIdsByName('Original artist')).toEqual([])
+		expect(
+			await dbFindAlbumUuid(trackId, 'Original album', ['Original artist']),
+		).toBeUndefined()
+		expect(await dbFindArtistUuid('Original artist')).toBeUndefined()
 	})
 
 	it('keeps queued metadata-only Discovery tracks undownloaded', async () => {

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { online } from 'svelte/reactivity/window'
 	import Button from '#lib/components/Button.svelte'
 	import { importPlaylistWithFeedback } from '#lib/components/discovery/save-collection.ts'
 	import Icon from '#lib/components/icon/Icon.svelte'
@@ -17,6 +18,7 @@
 	const { playlistId, source }: Props = $props()
 
 	const canDownload = hasOnlineCatalog()
+	const isOffline = $derived(online.current === false)
 
 	const downloadState = createQuery({
 		key: () => [playlistId],
@@ -85,6 +87,7 @@
 					<Button
 						kind={source.isComplete === false ? 'filled' : 'flat'}
 						tooltip={m.playlistUpdateExplanation()}
+						disabled={isOffline}
 						onclick={() => void importPlaylistWithFeedback(source.id)}
 					>
 						<Icon type="cached" />
@@ -102,7 +105,11 @@
 					{m.youtubePlaylistDownloadCancel()}
 				</Button>
 			{:else if canDownload && downloaded < total}
-				<Button kind="toned" onclick={() => void playlistDownloads.start(playlistId)}>
+				<Button
+					kind="toned"
+					disabled={isOffline}
+					onclick={() => void playlistDownloads.start(playlistId)}
+				>
 					<Icon type="download" />
 					{m.youtubePlaylistDownload()}
 				</Button>

@@ -91,6 +91,15 @@
 					{m.discoveryOffline()}
 				</span>
 			{/if}
+			{#if isDiscoverTab}
+				<IconButton
+					icon="restore"
+					class="ml-auto"
+					tooltip={m.discoveryRefresh()}
+					disabled={!store.isOnline || isLoading}
+					onclick={store.refresh}
+				/>
+			{/if}
 		</div>
 
 		<form
@@ -146,25 +155,15 @@
 	{/if}
 
 	<section aria-labelledby="discovery-section-heading" class="flex flex-col gap-5">
-		<div class="flex items-center justify-between gap-3">
+		<div class={['flex items-center justify-between gap-3', store.isHome && 'sr-only']}>
 			<h2 id="discovery-section-heading" class="text-title-lg font-semibold text-onSurface">
 				{heading}
 			</h2>
 
-			{#if isDiscoverTab}
-				<div class="flex items-center gap-1">
-					<IconButton
-						icon="restore"
-						tooltip={m.discoveryRefresh()}
-						disabled={!store.isOnline || isLoading}
-						onclick={store.refresh}
-					/>
-					{#if !store.category}
-						<Button kind="flat" onclick={() => store.selectCategory(FOR_YOU_CATEGORY)}>
-							{m.discoveryClearSearch()}
-						</Button>
-					{/if}
-				</div>
+			{#if isDiscoverTab && !store.category}
+				<Button kind="flat" onclick={() => store.selectCategory(FOR_YOU_CATEGORY)}>
+					{m.discoveryClearSearch()}
+				</Button>
 			{/if}
 		</div>
 

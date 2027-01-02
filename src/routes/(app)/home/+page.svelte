@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { onMount } from 'svelte'
+	import { online } from 'svelte/reactivity/window'
 	import { resolve } from '$app/paths'
 	import Button from '#lib/components/Button.svelte'
 	import MediaShelf from '#lib/components/discovery/MediaShelf.svelte'
@@ -13,12 +13,11 @@
 	import type { RecentPlay } from '#lib/library/play-history-actions.ts'
 	import { hasOnlineCatalog } from '#lib/platform/desktop.ts'
 	import { isMobile } from '#lib/platform/ua.ts'
-	import RecentPlayCard from '../discovery/RecentPlayCard.svelte'
 	import AlbumCard from './AlbumCard.svelte'
-	import CategoryChips from './CategoryChips.svelte'
 	import { getGreeting } from './greeting.ts'
 	import Mixes from './Mixes.svelte'
-	import Recommendations from './Recommendations.svelte'
+	import PlaylistCard from './PlaylistCard.svelte'
+	import RecentPlayCard from './RecentPlayCard.svelte'
 	import ShowAllLink from './ShowAllLink.svelte'
 	import SpeedDial from './SpeedDial.svelte'
 	import TrackCard from './TrackCard.svelte'
@@ -36,7 +35,11 @@
 	const frequent = $derived(data.listeningQuery.value?.frequent ?? [])
 	const favoriteIds = $derived(data.favoritesQuery.value ?? [])
 	const recentlyAdded = $derived(data.recentlyAddedQuery.value ?? [])
-	const isLibraryEmpty = $derived(data.tracksCountQuery.value === 0)
+	const playlists = $derived(data.playlistsQuery.value ?? [])
+	const hasStoredTracks = $derived(data.tracksCountQuery.value > 0)
+	const isLibraryEmpty = $derived(
+		!(hasStoredTracks || frequent.length > 0 || playlists.length > 0 || favoriteIds.length > 0),
+	)
 
 	const getTrackIds = (plays: readonly RecentPlay[]) =>
 		plays.flatMap(({ track }) => (track ? [track.id] : []))
@@ -51,13 +54,14 @@
 		recent.some(({ entry }) => !frequent.some((play) => play.entry.id === entry.id)),
 	)
 
+	const playlistsHref = resolve('/(app)/library/[[slug=libraryEntities]]', { slug: 'playlists' })
 	const tracksHref = resolve('/(app)/library/[[slug=libraryEntities]]', { slug: 'tracks' })
 	const favoritesHref = resolve('/(app)/library/[[slug=libraryEntities]]/[uuid]', {
 		slug: 'playlists',
 		uuid: FAVORITE_PLAYLIST_UUID,
 	})
 
-	onMount(() => (isCatalogAvailable ? discoveryHome.mount() : undefined))
+	$effect(() => (isCatalogAvailable && !isLibraryEmpty ? untrack(discoveryHome.mount) : undefined))
 
 	const retryFailed = () => {
 		if (isCatalogAvailable && discoveryHome.error) {
@@ -88,6 +92,14 @@
 			>
 				{greeting}
 			</h1>
+			{#if online.current === false}
+				<span
+					class="shrink-0 rounded-full bg-surfaceContainerHigh px-3 py-1 text-label-md text-onSurfaceVariant"
+					role="status"
+				>
+					{m.discoveryOffline()}
+				</span>
+			{/if}
 			<!-- Phones have both in their navigation. -->
 			<div class={['flex shrink-0 items-center', isHandHeldDevice && 'max-sm:hidden']}>
 				<IconButton
@@ -104,30 +116,27 @@
 				/>
 			</div>
 		</header>
-
-		<CategoryChips />
 	</div>
 
 	{#if frequent.length > 0}
-		<SpeedDial plays={frequent} trackIds={frequentTrackIds} canShuffle={!isLibraryEmpty} />
+		<SpeedDial plays={frequent} trackIds={frequentTrackIds} canShuffle={hasStoredTracks} />
 	{:else if isLibraryEmpty}
-		<div
-			class={[
-				'flex flex-col items-center gap-1 text-center',
-				isCatalogAvailable ? 'rounded-3xl bg-surfaceContainerLow px-6 py-8' : 'my-auto py-10',
-			]}
-		>
+		<div class="my-auto flex flex-col items-center gap-1 py-10 text-center">
 			<h2 class="text-title-lg">{m.libraryEmpty()}</h2>
 			<p class="text-onSurfaceVariant">{m.libraryStartByAdding()}</p>
-			<Button as="a" href={resolve('/(app)/settings')} class="mt-4">
-				<Icon type="plus" />
-				{m.libraryImportTracks()}
-			</Button>
+			<div class="mt-4 flex flex-wrap justify-center gap-2">
+				<Button as="a" href={resolve('/(app)/settings')}>
+					<Icon type="plus" />
+					{m.libraryImportTracks()}
+				</Button>
+				{#if isCatalogAvailable}
+					<Button as="a" kind="toned" href={resolve('/(app)/discovery')}>
+						<Icon type="compass" />
+						{m.discoveryTitle()}
+					</Button>
+				{/if}
+			</div>
 		</div>
-	{/if}
-
-	{#if isCatalogAvailable}
-		<Mixes isExpected={frequent.length > 0} />
 	{/if}
 
 	{#if isRecentShown}
@@ -138,6 +147,17 @@
 		>
 			{#snippet item(play)}
 				<RecentPlayCard {play} trackIds={recentTrackIds} />
+			{/snippet}
+		</MediaShelf>
+	{/if}
+
+	{#if playlists.length > 0}
+		<MediaShelf title={m.playlists()} items={playlists} key={({ id }) => String(id)}>
+			{#snippet actions()}
+				<ShowAllLink href={playlistsHref} section={m.playlists()} />
+			{/snippet}
+			{#snippet item(playlist)}
+				<PlaylistCard {...playlist} />
 			{/snippet}
 		</MediaShelf>
 	{/if}
@@ -176,7 +196,8 @@
 		</MediaShelf>
 	{/if}
 
-	{#if isCatalogAvailable}
-		<Recommendations />
+	<!-- The only recommendations here, because they are made of what the listener knows. -->
+	{#if isCatalogAvailable && !isLibraryEmpty}
+		<Mixes isExpected={frequent.length > 0} />
 	{/if}
 </main>

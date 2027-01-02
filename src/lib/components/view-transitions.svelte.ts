@@ -1,8 +1,6 @@
 import { browser } from '$app/env'
 import { type AfterNavigate, type OnNavigate, onNavigate } from '$app/navigation'
 import type { RouteId } from '$app/types'
-import { getActiveRipplesCount } from '#lib/attachments/ripple.ts'
-import { wait } from '#lib/helpers/utils/wait.ts'
 
 export type AppViewTransitionType = 'regular' | 'player' | 'library' | 'disabled'
 
@@ -56,6 +54,17 @@ const viewTransitionsUnsupported = !(
 	globalThis.ViewTransitionTypeSet
 )
 
+/** What the navigation of the app leads to. None of them is above or below another. */
+const DESTINATIONS: readonly RouteId[] = [
+	'/(app)/home',
+	'/(app)/discovery',
+	'/(app)/library/[[slug=libraryEntities]]',
+	'/(app)/settings',
+]
+
+const isBetweenDestinations = ({ from, to }: OnNavigate): boolean =>
+	[from, to].every((target) => DESTINATIONS.some((route) => route === target?.route.id))
+
 const resolveView = (nav: OnNavigate | AfterNavigate) => {
 	const to = nav.to?.route.id
 	const from = nav.from?.route.id
@@ -80,17 +89,12 @@ const resolveView = (nav: OnNavigate | AfterNavigate) => {
 }
 
 export const setupAppViewTransitions = (disabled: () => boolean): void => {
-	onNavigate(async (nav) => {
+	onNavigate((nav) => {
 		if (disabled() || viewTransitionsUnsupported) {
 			return
 		}
 
 		const { promise, resolve } = Promise.withResolvers<void>()
-
-		if (getActiveRipplesCount() > 0) {
-			// Allow ripple animations to finish before transitioning
-			await wait(175)
-		}
 
 		const { view, isBackwards } = resolveView(nav)
 
@@ -98,7 +102,7 @@ export const setupAppViewTransitions = (disabled: () => boolean): void => {
 			return
 		}
 
-		document.startViewTransition({
+		const transition = document.startViewTransition({
 			update: () => {
 				notifyListeners('before-nav', {
 					view,
@@ -112,8 +116,15 @@ export const setupAppViewTransitions = (disabled: () => boolean): void => {
 					})
 				})
 			},
-			types: [view, isBackwards ? 'backwards' : 'forwards'],
+			types: [
+				view,
+				isBackwards ? 'backwards' : 'forwards',
+				...(isBetweenDestinations(nav) ? ['destination'] : []),
+			],
 		})
+		// The next navigation ends a transition that is still running, which is not an error.
+		transition.ready.catch(() => {})
+		transition.finished.catch(() => {})
 
 		return promise
 	})

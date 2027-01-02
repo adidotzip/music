@@ -186,6 +186,14 @@ vi.mock('#lib/library/get/value.ts', () => ({
 	),
 }))
 
+/** Songs without stored audio. All others are on the device. */
+const onlineTrackIds = new Set<number>()
+
+vi.mock('#lib/library/get/library-index.ts', () => ({
+	getLibraryIndex: () =>
+		Promise.resolve({ get: (id: number) => ({ isMetadataOnly: onlineTrackIds.has(id) }) }),
+}))
+
 const seedTrack = (id: number) => {
 	queryTracks.set(id, { id, uuid: `uuid-${id}`, name: `Track ${id}`, duration: 180 })
 }
@@ -311,6 +319,57 @@ describe('PlayerStore', () => {
 				expect(mockHistory.begin).not.toHaveBeenCalled()
 			},
 		)
+	})
+
+	describe('without a connection', () => {
+		const failWithoutConnection = async () => {
+			opts.onError('error')
+			await Promise.resolve()
+			await Promise.resolve()
+		}
+
+		beforeEach(() => {
+			vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false)
+		})
+
+		afterEach(() => {
+			onlineTrackIds.clear()
+			vi.restoreAllMocks()
+		})
+
+		it('continues with the next song that is on the device', async () => {
+			onlineTrackIds.add(1).add(2)
+			player.playFrom(0, [1, 2, 3, 4])
+			await failWithoutConnection()
+
+			expect(ctrl.play).toHaveBeenLastCalledWith(3, { fromBeginning: true })
+			expect(player.queue.count('source')).toBe(1)
+		})
+
+		it('goes back to the previous one when asked for it', async () => {
+			onlineTrackIds.add(2)
+			player.playFrom(2, [1, 2, 3])
+			player.playPrev()
+			await failWithoutConnection()
+
+			expect(ctrl.play).toHaveBeenLastCalledWith(1, { fromBeginning: true })
+		})
+
+		it('stops where it is when nothing else can play', async () => {
+			onlineTrackIds.add(1).add(2)
+			player.playFrom(0, [1, 2])
+			await failWithoutConnection()
+
+			expect(player.playing).toBe(false)
+			expect(player.queue.current?.trackId).toBe(1)
+		})
+
+		it('does not skip a song on the device that cannot be read', async () => {
+			player.playFrom(0, [1, 2])
+			await failWithoutConnection()
+
+			expect(player.queue.current?.trackId).toBe(1)
+		})
 	})
 
 	describe('play', () => {

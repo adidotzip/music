@@ -1,5 +1,4 @@
 <script lang="ts">
-	import { fade } from 'svelte/transition'
 	import { goto } from '$app/navigation'
 	import { resolve } from '$app/paths'
 	import { page } from '$app/state'
@@ -20,6 +19,7 @@
 	import ScrollContainer from '#lib/components/ScrollContainer.svelte'
 	import Slider from '#lib/components/Slider.svelte'
 	import { initPageQueries } from '#lib/db/query/page-query.svelte.ts'
+	import { appear } from '#lib/helpers/animations.ts'
 	import { getItemLanguage } from '#lib/helpers/utils/text.ts'
 	import { clearPlayHistory } from '#lib/library/play-history-actions.ts'
 	import type { BuiltinEqPresetKey } from '#lib/stores/player/equalizer.svelte.ts'
@@ -102,7 +102,7 @@
 </script>
 
 {#snippet audioControls()}
-	<div class="flex min-h-38 flex-col justify-center gap-2 px-4" in:fade={{ duration: 140 }}>
+	<div class="flex min-h-38 flex-col justify-center gap-2 px-4" in:appear={{ duration: 140 }}>
 		{#if player.canChangeVolume}
 			<div class="grid grid-cols-[max-content_minmax(0,1fr)_max-content] items-center gap-2">
 				<IconButton
@@ -202,7 +202,7 @@
 				{#if isAudioControlsOpen}
 					{@render audioControls()}
 				{:else}
-					<div class="flex flex-col gap-6 px-4 py-5" in:fade={{ duration: 140 }}>
+					<div class="flex flex-col gap-6 px-4 py-5" in:appear={{ duration: 140 }}>
 						<Timeline class="w-full" />
 
 						<MainControls class="w-full justify-between" />
@@ -262,19 +262,20 @@
 	>
 		<Header
 			mode="sticky"
+			isCentered
 			noBackButton={layoutMode !== 'details'}
 			class={(isElevated) => [
 				'border-b !bg-transparent !backdrop-blur-none',
 				isElevated ? 'border-outlineVariant/20' : 'border-transparent',
 			]}
 		>
-			<div class="absolute inset-0 m-auto size-max">
+			<div class="flex min-w-0 grow justify-center">
 				<ConnectedButtons
 					label={m.playerViews()}
 					items={playerTabs}
 					value={activePlayerTab}
 					onchange={openPlayerTab}
-					class="max-w-[calc(100vw-5rem)]"
+					class="min-w-0"
 				/>
 			</div>
 
@@ -285,6 +286,9 @@
 					icon="trayRemove"
 					onclick={() => void clearPlayHistory()}
 				/>
+			{:else if layoutMode === 'details'}
+				<!-- Keeps the tabs in the center, and in place when the history opens. -->
+				<div class="w-11 shrink-0"></div>
 			{/if}
 		</Header>
 

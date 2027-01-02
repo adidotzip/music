@@ -1,3 +1,45 @@
+import { cubicOut } from 'svelte/easing'
+import type { TransitionConfig } from 'svelte/transition'
+
+/** The listener or the system asked for it. `setupTheme` keeps the attribute up to date. */
+export const isMotionReduced = (): boolean =>
+	document.documentElement.hasAttribute('data-reduced-motion')
+
+/**
+ * Like `element.animate`, but ends right away when motion is reduced. Style sheets have a rule for
+ * that, which does not reach animations started by scripts.
+ */
+export const animate = (
+	element: Element,
+	keyframes: Keyframe[] | PropertyIndexedKeyframes,
+	options: KeyframeAnimationOptions,
+): Animation =>
+	element.animate(
+		keyframes,
+		isMotionReduced() ? { ...options, duration: 0, delay: 0, easing: 'linear' } : options,
+	)
+
+interface AppearOptions {
+	/** Pixels it comes from below, or from above if negative. */
+	y?: number
+	duration?: number
+}
+
+/** Svelte transition for content that takes the place of a placeholder or is added to a page. */
+export const appear = (
+	_node: Element,
+	{ y = 0, duration = 200 }: AppearOptions = {},
+): TransitionConfig => ({
+	duration: isMotionReduced() ? 0 : duration,
+	easing: cubicOut,
+	css: (t, u) => `opacity: ${t};${y === 0 ? '' : ` translate: 0 ${u * y}px;`}`,
+})
+
+/** Keeps an element in place while its successor appears on top of it. */
+export const linger = (_node: Element, { duration = 300 } = {}): TransitionConfig => ({
+	duration: isMotionReduced() ? 0 : duration,
+})
+
 /** @public */
 export const animateEmpty = (
 	element: Element,
@@ -25,7 +67,7 @@ export const timeline = async (
 ): Promise<Animation[]> => {
 	const animations: readonly [Animation, runWithPrevious: boolean][] = sequence.map(
 		([element, keyframes, options]) => {
-			const animation = element.animate(keyframes, {
+			const animation = animate(element, keyframes, {
 				...sequenceOptions.defaultOptions,
 				...options,
 			})
@@ -55,6 +97,9 @@ const easings = [
 	'incoming80outgoing40',
 	'standardDecelerate',
 	'standardAccelerate',
+	'spatial',
+	'spatialFast',
+	'effects',
 ] as const
 type EasingName = (typeof easings)[number]
 let cachedEasings: Record<EasingName, string> | null = null
@@ -91,7 +136,8 @@ export const animateBackdrop = (
 ) => {
 	const { isOut = false, duration = 300, easing = 'linear' } = options
 	try {
-		dialog.animate(
+		animate(
+			dialog,
 			{
 				opacity: isOut ? [1, 0] : [0, 1],
 			},

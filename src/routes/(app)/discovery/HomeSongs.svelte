@@ -35,6 +35,7 @@
 				subtitle={song.artist}
 				image={song.artwork}
 				fallbackIcon="musicNote"
+				isActive={store.isActive(song)}
 				isPlaying={store.isPlaying(song)}
 				onplay={() => play(index)}
 				oncontextmenu={(event) => {

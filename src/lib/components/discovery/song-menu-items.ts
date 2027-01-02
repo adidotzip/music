@@ -5,7 +5,7 @@ import { hasOnlineCatalog } from '#lib/platform/desktop.ts'
 import { openOnlineArtist } from './catalog-navigation.ts'
 import type { SongsController } from './songs-controller.svelte.ts'
 
-export const addSongToPlaylist = async (
+const addSongToPlaylist = async (
 	song: DiscoverySong,
 	store: SongsController,
 	dialogs: DialogsStore,
@@ -30,19 +30,24 @@ export const createSongMenuItems = (
 	song: DiscoverySong,
 	store: SongsController,
 	dialogs: DialogsStore,
+	/** The heart is next to the menu already. */
+	{ hasFavoriteButton = false } = {},
 ): MenuItem[] => {
 	const state = store.getLibraryState(song)
 	const [artist] = getSongArtists(song)
 
 	return [
-		{ label: m.play(), action: () => void store.play(song) },
 		{ label: m.playerPlayNext(), action: () => store.enqueue(song, 'next') },
-		{ label: m.playerAddToQueue(), action: () => store.enqueue(song, 'last') },
-		{ separator: true },
-		{
-			label: state?.isFavorite ? m.trackRemoveFromFavorites() : m.trackAddToFavorites(),
-			action: () => void store.toggleFavorite(song),
-		},
+		...(hasFavoriteButton
+			? []
+			: [
+					{
+						label: state?.isFavorite
+							? m.trackRemoveFromFavorites()
+							: m.trackAddToFavorites(),
+						action: () => void store.toggleFavorite(song),
+					},
+				]),
 		{
 			label: m.libraryAddToPlaylist(),
 			action: () => void addSongToPlaylist(song, store, dialogs),
@@ -50,14 +55,19 @@ export const createSongMenuItems = (
 		...(state?.isDownloaded || !hasOnlineCatalog()
 			? []
 			: [{ label: m.youtubeTrackDownload(), action: () => void store.download(song) }]),
-		{ separator: true },
 		...(artist
 			? [{ label: m.trackViewArtist(), action: () => void openOnlineArtist(artist) }]
 			: []),
 		{
-			label: m.discoveryRefreshMetadata(),
-			action: () => void store.refreshMetadata(song),
+			label: m.more(),
+			items: [
+				{ label: m.playerAddToQueue(), action: () => store.enqueue(song, 'last') },
+				{
+					label: m.discoveryRefreshMetadata(),
+					action: () => void store.refreshMetadata(song),
+				},
+				{ label: m.discoveryNotInterested(), action: () => void store.dismiss(song) },
+			],
 		},
-		{ label: m.discoveryNotInterested(), action: () => void store.dismiss(song) },
 	]
 }

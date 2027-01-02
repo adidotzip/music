@@ -1,5 +1,6 @@
 import { resolveInnerTubeMetadata } from './innertube.ts'
 import { cacheSongMetadata } from './metadata-cache.ts'
+import { OfflineError } from './remote-cache.ts'
 import { type DiscoverySong, mergeSongMetadata, parseDurationMs } from './song.ts'
 
 const APPLE_ARTWORK_HOST = 'mzstatic.com'
@@ -15,6 +16,10 @@ interface ResolvedSong {
 
 /** Looks up missing metadata of a song and remembers the result for later searches. */
 export const resolveSongMetadata = async (song: DiscoverySong): Promise<ResolvedSong> => {
+	if (!navigator.onLine) {
+		throw new OfflineError(`"${song.title}" cannot be looked up offline`)
+	}
+
 	const resolved = await resolveInnerTubeMetadata(song.videoId, song.title, song.artist)
 	const merged = mergeSongMetadata(song, {
 		title: resolved.title,

@@ -22,6 +22,7 @@
 	subtitle={view.artist}
 	image={view.image}
 	fallbackIcon="musicNote"
+	isActive={view.isActive}
 	isPlaying={view.isPlaying}
 	onplay={view.play}
 />

@@ -32,6 +32,7 @@
 		trackAt: (index: number) => TrackRowIdentity | undefined
 		/** Whether this row is the one playing (shows the playing indicator). */
 		isRowActive: (row: TrackRowIdentity) => boolean
+		/** Not called for the row that is playing, which is paused and resumed instead. */
 		onItemClick: (data: TrackItemClick) => void
 		/**
 		 * A constant, or `{ at, key }` (see `VariableRowSize`). `at` re-runs for
@@ -56,7 +57,7 @@
 		showFavoriteButton?: boolean
 		/** Shows track numbers in place of covers, which are all the same on an album. */
 		isNumbered?: boolean
-		/** Every song looks the same, no matter where it comes from or whether it plays. */
+		/** Every song looks the same, no matter where it comes from. */
 		isUniform?: boolean
 		customRow?: Snippet<[number]>
 		/**
@@ -210,7 +211,7 @@
 				activePlaying={player.playing && active}
 				style={`transform: translateY(${item.start}px)`}
 				class={[
-					'virtual-item top-0 left-0 w-full',
+					'virtual-item moving-row top-0 left-0 w-full',
 					drag !== null && 'no-drag-hover hover:bg-transparent!',
 				]}
 				rowIndex={item.index}
@@ -232,6 +233,12 @@
 						trackId: row.trackId,
 						index: item.index,
 						onClick: () => {
+							if (active) {
+								player.togglePlay()
+
+								return
+							}
+
 							source.onItemClick({
 								track,
 								index: item.index,
@@ -289,6 +296,14 @@
 {/if}
 
 <style lang="postcss">
+	/* Rows close the gap of a removed one. Scrolling never moves them within the list. */
+	:global(.virtual-item.moving-row) {
+		transition:
+			transform 300ms var(--ease-standard),
+			background-color 150ms var(--ease-effects),
+			opacity 150ms var(--ease-effects);
+	}
+
 	:global(.no-drag-hover .interactable) {
 		pointer-events: none;
 	}

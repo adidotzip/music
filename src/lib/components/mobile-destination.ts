@@ -6,6 +6,8 @@ export type MobileDestination = 'search' | 'home' | 'discovery' | 'library' | 's
 export const SEARCH_HASH = '#search'
 
 const HOME_ROUTE: RouteId = '/(app)/home'
+/** Mixes are listed on Home, not among the music to discover. */
+const MIX_ROUTE: RouteId = '/(app)/discovery/mix/[number]'
 const LIBRARY_ROUTE: RouteId = '/(app)/library/[[slug=libraryEntities]]'
 const SETTINGS_ROUTES: readonly RouteId[] = ['/(app)/settings', '/(app)/about']
 
@@ -25,7 +27,7 @@ export const getMobileDestination = ({
 		return undefined
 	}
 
-	if (routeId === HOME_ROUTE) {
+	if (routeId === HOME_ROUTE || routeId === MIX_ROUTE) {
 		return 'home'
 	}
 

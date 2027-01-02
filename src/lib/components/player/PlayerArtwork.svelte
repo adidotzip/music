@@ -45,6 +45,7 @@
 	{src}
 	isPaused={!player.playing}
 	{isTall}
+	isCrossfaded
 	{onmotionchange}
 	alt={nowPlaying?.title}
 	fallbackIcon={fallbackIcon ?? (track ? undefined : false)}

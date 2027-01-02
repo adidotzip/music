@@ -7,6 +7,11 @@ const MAX_ENTRIES = 600
 /** Removed at once, so that not every write of a full cache has to clean up. */
 const PRUNED_ENTRIES = 100
 
+/** Nothing was asked for, because there is no connection and nothing was saved earlier. */
+export class OfflineError extends Error {
+	override name = 'OfflineError'
+}
+
 const inFlight = new Map<string, Promise<unknown>>()
 
 // Nothing queries this store reactively, so its writes need no change event.
@@ -29,6 +34,10 @@ const load = async <T>(key: string, maxAge: number, fetcher: () => Promise<T>): 
 	const cached = await db.get('discoveryCache', key)
 	if (cached && (Date.now() - cached.fetchedAt < maxAge || !navigator.onLine)) {
 		return cached.value as T
+	}
+
+	if (!navigator.onLine) {
+		throw new OfflineError(`"${key}" is not available offline`)
 	}
 
 	let value: T
@@ -55,7 +64,7 @@ const load = async <T>(key: string, maxAge: number, fetcher: () => Promise<T>): 
 
 /**
  * Returns the cached response while it is fresh, or an outdated one when it cannot be
- * renewed. Concurrent calls with the same key share one request.
+ * renewed. Without a connection nothing is requested. Concurrent calls with the same key share one request.
  */
 export const fetchCached = <T>(
 	key: string,

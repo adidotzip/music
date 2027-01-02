@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { appear, linger } from '#lib/helpers/animations.ts'
 	import type { IconType } from './icon/Icon.svelte'
 	import Icon from './icon/Icon.svelte'
 
@@ -8,6 +9,8 @@
 		alt?: string
 		fallbackIcon?: IconType | false
 		noFallbackBg?: boolean
+		/** Fades from one picture to the next. */
+		isCrossfaded?: boolean
 		children?: Snippet
 	}
 
@@ -15,6 +18,7 @@
 		src,
 		fallbackIcon = 'musicNote',
 		noFallbackBg,
+		isCrossfaded = false,
 		class: className,
 		alt,
 		children,
@@ -39,7 +43,21 @@
 		className,
 	]}
 >
-	{#if src && !error}
+	{#if src && !error && isCrossfaded}
+		{#key src}
+			<img
+				{src}
+				{alt}
+				class="absolute inset-0 size-full object-cover"
+				draggable="false"
+				onerror={() => {
+					error = true
+				}}
+				in:appear={{ duration: 300 }}
+				out:linger
+			>
+		{/key}
+	{:else if src && !error}
 		<img
 			{src}
 			{alt}

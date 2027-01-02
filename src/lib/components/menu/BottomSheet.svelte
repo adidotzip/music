@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { animateBackdrop, getEasing } from '#lib/helpers/animations.ts'
+	import { animate, animateBackdrop, getEasing } from '#lib/helpers/animations.ts'
 	import BaseMenu from './BaseMenu.svelte'
 	import type { MenuItem } from './types.ts'
 
@@ -13,9 +13,10 @@
 	const standardDecelerate = getEasing('standardDecelerate')
 
 	const openAnimation = (sheetEl: HTMLDialogElement) => {
-		sheetEl.animate(
+		animate(
+			sheetEl,
 			{ transform: ['translateY(100%)', 'translateY(0)'] },
-			{ duration: 250, easing: standardDecelerate },
+			{ duration: 320, easing: standardDecelerate },
 		)
 		animateBackdrop(sheetEl, {
 			duration: 200,
@@ -38,9 +39,10 @@
 			easing,
 		})
 
-		return sheetEl.animate(
+		return animate(
+			sheetEl,
 			{ transform: [`translateY(${fromY}px)`, `translateY(${sheetHeight}px)`] },
-			{ duration, easing },
+			{ duration, easing, fill: 'forwards' },
 		).finished
 	}
 
@@ -87,7 +89,8 @@
 
 		// Spring back to rest if the drag didn't pass the dismiss threshold.
 		sheetEl.style.transform = ''
-		sheetEl.animate(
+		animate(
+			sheetEl,
 			{ transform: [`translateY(${y}px)`, 'translateY(0)'] },
 			{ duration: 200, easing: standardDecelerate },
 		)

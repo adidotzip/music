@@ -1,4 +1,15 @@
+<script lang="ts" module>
+	import { type ArtistProfile, findArtist, getArtistProfile } from '#lib/discovery/catalog.ts'
+
+	const loadProfile = async (artistName: string): Promise<ArtistProfile | null> => {
+		const artist = await findArtist(artistName)
+
+		return artist && getArtistProfile(artist.id)
+	}
+</script>
+
 <script lang="ts">
+	import { online } from 'svelte/reactivity/window'
 	import ConnectedButtons from '#lib/components/ConnectedButtons.svelte'
 	import ArtistHero from '#lib/components/discovery/ArtistHero.svelte'
 	import ArtistSections from '#lib/components/discovery/ArtistSections.svelte'
@@ -8,7 +19,6 @@
 	import LibraryGridItem from '#lib/components/library-grid/LibraryGridItem.svelte'
 	import MenuButton from '#lib/components/MenuButton.svelte'
 	import type { MenuItem } from '#lib/components/menu/types.ts'
-	import { type ArtistProfile, findArtist, getArtistProfile } from '#lib/discovery/catalog.ts'
 	import type { DiscoverySong } from '#lib/discovery/song.ts'
 	import { formatArtists, formatNameOrUnknown, knownOrUndefined } from '#lib/library/format.ts'
 	import { hasOnlineCatalog } from '#lib/platform/desktop.ts'
@@ -29,16 +39,11 @@
 
 	const isCatalogAvailable = hasOnlineCatalog()
 
-	const loadProfile = async (artistName: string): Promise<ArtistProfile | null> => {
-		const artist = await findArtist(artistName)
-
-		return artist && getArtistProfile(artist.id)
-	}
-	const online = new RemoteResource(
+	const catalog = new RemoteResource(
 		() => (isCatalogAvailable ? knownOrUndefined(name) : undefined),
 		loadProfile,
 	)
-	const profile = $derived(online.value)
+	const profile = $derived(catalog.value)
 
 	let allSongs = $state.raw<{ artistId: string; songs: DiscoverySong[] }>()
 	const songs = $derived(
@@ -79,6 +84,10 @@
 			{/if}
 		{/snippet}
 	</ArtistHero>
+
+	{#if profile && online.current === false}
+		<p class="text-body-md text-onSurfaceVariant" role="status">{m.offlineSavedDetails()}</p>
+	{/if}
 
 	{#if profile}
 		<ConnectedButtons

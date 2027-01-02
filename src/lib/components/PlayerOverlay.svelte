@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { goto } from '$app/navigation'
 	import { resolve } from '$app/paths'
+	import { appear } from '#lib/helpers/animations.ts'
 	import { getItemLanguage } from '#lib/helpers/utils/text.ts'
 	import Button from './Button.svelte'
 	import Icon from './icon/Icon.svelte'
@@ -12,8 +13,6 @@
 	import Timeline from './player/Timeline.svelte'
 	import VolumeSlider from './player/VolumeSlider.svelte'
 
-	const { class: className }: { class?: ClassValue } = $props()
-
 	const player = usePlayer()
 
 	const track = $derived(player.activeTrack)
@@ -23,10 +22,7 @@
 <div
 	id="mini-player"
 	data-part="mini-player"
-	class={[
-		'pointer-events-auto mx-auto w-full max-w-225 min-w-0 justify-between overflow-hidden rounded-2xl border border-primary/10 bg-secondaryContainer text-onSecondaryContainer contain-content view-name-[pl-card] sm:h-auto sm:rounded-3xl active-view-player:border-transparent',
-		className,
-	]}
+	class="pointer-events-auto mx-auto w-full max-w-225 min-w-0 justify-between overflow-hidden rounded-2xl border border-primary/10 bg-secondaryContainer text-onSecondaryContainer contain-content view-name-[pl-card] sm:h-auto sm:rounded-3xl active-view-player:border-transparent"
 >
 	<div
 		class="flex size-full min-w-0 flex-col items-center justify-between gap-3 sm:px-4 sm:pt-2 sm:pb-4"
@@ -66,12 +62,18 @@
 					</div>
 
 					{#if track && nowPlaying}
-						<div class="mr-1 ml-3 grid min-w-0 flex-1" lang={getItemLanguage(track.language)}>
-							<div class="truncate text-body-md">
-								{nowPlaying.title}
+						{#key track.id}
+							<div
+								class="mr-1 ml-3 grid min-w-0 flex-1"
+								lang={getItemLanguage(track.language)}
+								in:appear={{ y: 6 }}
+							>
+								<div class="truncate text-body-md">
+									{nowPlaying.title}
+								</div>
+								<div class="truncate text-body-sm">{nowPlaying.artist}</div>
 							</div>
-							<div class="truncate text-body-sm">{nowPlaying.artist}</div>
-						</div>
+						{/key}
 					{/if}
 				</Button>
 
@@ -97,10 +99,6 @@
 
 <style lang="postcss">
 	@reference '../../app.css';
-
-	.controls {
-		grid-template-columns: 1fr max-content 1fr;
-	}
 
 	::view-transition-old(pl-chevron-up) {
 		display: none;

@@ -10,12 +10,14 @@ import type {
 	PlaylistEntry,
 	SongSignal,
 	Track,
+	TrackLink,
 } from './entities.ts'
 import type { DbBaseChange, DbStandardChange } from './events.ts'
 
 export interface AppDB extends DBSchema {
 	animatedArtworks: {
 		key: string
+		/** The url is empty when there is none. */
 		value: { key: string; url: string; urlTall?: string | null; fetchedAt: number }
 		indexes: Record<string, never>
 		meta: { operations: DbStandardChange<'animatedArtworks'> }
@@ -46,7 +48,7 @@ export interface AppDB extends DBSchema {
 	albums: {
 		key: number
 		value: Album
-		indexes: Pick<Album, 'uuid' | 'name' | 'artists' | 'year' | 'imageHash'>
+		indexes: Pick<Album, 'uuid' | 'name' | 'artists' | 'year' | 'imageHash' | 'key'>
 		meta: {
 			operations: DbStandardChange<'albums'>
 		}
@@ -73,9 +75,18 @@ export interface AppDB extends DBSchema {
 	artists: {
 		key: number
 		value: Artist
-		indexes: Pick<Artist, 'uuid' | 'name'>
+		indexes: Pick<Artist, 'uuid' | 'name' | 'key'>
 		meta: {
 			operations: DbStandardChange<'artists'>
+		}
+	}
+	/** Which album and artists a track belongs to, see `library/links.ts`. */
+	trackLinks: {
+		key: number
+		value: TrackLink
+		indexes: Pick<TrackLink, 'albumId' | 'artistIds'>
+		meta: {
+			operations: DbStandardChange<'trackLinks'>
 		}
 	}
 	playlists: {
@@ -151,7 +162,8 @@ export interface AppDB extends DBSchema {
 	}
 	/** What lists sort and filter by, one record per store. See `library-index.ts`. */
 	libraryIndex: {
-		key: 'tracks' | 'albums' | 'artists'
+		/** `links` only holds the version of the rules that `trackLinks` was created with. */
+		key: 'tracks' | 'albums' | 'artists' | 'links'
 		value: { version: number; entries: unknown[] }
 		indexes: Record<string, never>
 		meta: { operations: never }
@@ -188,7 +200,7 @@ const createStore = <DBTypes extends DBSchema | unknown, Name extends StoreNames
 	})
 
 const openAppDatabase = () =>
-	openDB<AppDB>('snae-app-data', 8, {
+	openDB<AppDB>('snae-app-data', 9, {
 		blocked() {
 			console.warn('Database upgrade is waiting for other tabs to close their connection')
 		},
@@ -268,7 +280,7 @@ const openAppDatabase = () =>
 			if (!objectStoreNames.contains('albums')) {
 				const store = createStore(db, 'albums')
 
-				createIndexes(store, ['name', 'uuid'], { unique: true })
+				createIndexes(store, ['uuid'], { unique: true })
 				createIndexes(store, ['year'])
 
 				store.createIndex('artists', 'artists', {
@@ -283,6 +295,14 @@ const openAppDatabase = () =>
 				albumsStore.createIndex('imageHash', 'imageHash', { unique: false })
 			}
 
+			// v9: albums of different artists can share a name.
+			if (!albumsStore.indexNames.contains('key')) {
+				if (albumsStore.indexNames.contains('name')) {
+					albumsStore.deleteIndex('name')
+				}
+				createIndexes(albumsStore, ['name', 'key'])
+			}
+
 			if (!objectStoreNames.contains('images')) {
 				db.createObjectStore('images', { keyPath: 'hash' })
 			}
@@ -290,6 +310,18 @@ const openAppDatabase = () =>
 			if (!objectStoreNames.contains('artists')) {
 				const store = createStore(db, 'artists')
 				createIndexes(store, ['name', 'uuid'], { unique: true })
+			}
+
+			const artistsStore = tx.objectStore('artists')
+			if (!artistsStore.indexNames.contains('key')) {
+				createIndexes(artistsStore, ['key'])
+			}
+
+			// Filled by `ensureLibraryLinks`, which takes too long for an upgrade.
+			if (!objectStoreNames.contains('trackLinks')) {
+				const store = db.createObjectStore('trackLinks', { keyPath: 'trackId' })
+				createIndexes(store, ['albumId'])
+				store.createIndex('artistIds', 'artistIds', { multiEntry: true })
 			}
 
 			if (!objectStoreNames.contains('playlists')) {

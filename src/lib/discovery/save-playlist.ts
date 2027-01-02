@@ -1,9 +1,13 @@
-import type { IDBPTransaction } from 'idb'
-import { type AppDB, getDatabase } from '#lib/db/database.ts'
+import { getDatabase } from '#lib/db/database.ts'
 import type { Playlist, PlaylistEntry, PlaylistSource, Track } from '#lib/db/entities.ts'
 import { type DatabaseChangeDetails, dispatchDatabaseChangedEvent } from '#lib/db/events.ts'
 import { hasStoredAudio } from '#lib/library/discovery-tracks.ts'
 import { recordLibraryChanges } from '#lib/library/get/library-index.ts'
+import {
+	dbUpdateTrackLinksWithTx,
+	LIBRARY_STORES,
+	type LibraryTransaction,
+} from '#lib/library/links.ts'
 import { createMetadataTrack, songUuid } from './save-track.ts'
 import type { DiscoverySong } from './song.ts'
 
@@ -16,15 +20,8 @@ interface PlaylistToSave {
 	songs: readonly DiscoverySong[]
 }
 
-type SaveTransaction = IDBPTransaction<
-	AppDB,
-	('tracks' | 'playlists' | 'playlistEntries' | 'libraryIndexChanges')[],
-	'readwrite'
->
-
-/** Metadata-only tracks create no artists and albums, so writing the track is enough. */
 const saveTracks = async (
-	tx: SaveTransaction,
+	tx: LibraryTransaction,
 	songs: readonly DiscoverySong[],
 	changes: DatabaseChangeDetails[],
 ): Promise<number[]> => {
@@ -48,7 +45,7 @@ const saveTracks = async (
 }
 
 const savePlaylistRecord = async (
-	tx: SaveTransaction,
+	tx: LibraryTransaction,
 	{ name, description, source }: PlaylistToSave,
 	changes: DatabaseChangeDetails[],
 ): Promise<Playlist> => {
@@ -75,7 +72,7 @@ const savePlaylistRecord = async (
 
 /** Entries are shown by id, so everything behind the first difference is written anew. */
 const saveEntries = async (
-	tx: SaveTransaction,
+	tx: LibraryTransaction,
 	playlistId: number,
 	importedIds: readonly number[],
 	isComplete: boolean,
@@ -128,15 +125,13 @@ export const saveSongsAsPlaylist = async (
 	playlist: PlaylistToSave,
 ): Promise<{ playlistId: number; name: string }> => {
 	const db = await getDatabase()
-	const tx = db.transaction(
-		['tracks', 'playlists', 'playlistEntries', 'libraryIndexChanges'],
-		'readwrite',
-	)
+	const tx = db.transaction(LIBRARY_STORES, 'readwrite')
 	const changes: DatabaseChangeDetails[] = []
 	try {
 		const trackIds = await saveTracks(tx, playlist.songs, changes)
 		const { id, name } = await savePlaylistRecord(tx, playlist, changes)
 		await saveEntries(tx, id, trackIds, playlist.source?.isComplete !== false, changes)
+		changes.push(...(await dbUpdateTrackLinksWithTx(tx, trackIds)))
 		await recordLibraryChanges(tx, changes)
 		await tx.done
 		dispatchDatabaseChangedEvent(changes)
