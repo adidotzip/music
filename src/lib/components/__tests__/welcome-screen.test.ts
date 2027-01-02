@@ -22,11 +22,14 @@ const openPage = async () => {
 
 beforeEach(() => {
 	localStorage.clear()
+	// An animation that is cut off when the page closes is an error in happy-dom.
+	document.documentElement.toggleAttribute('data-reduced-motion', true)
 	vi.spyOn(HTMLDialogElement.prototype, 'showModal').mockImplementation(() => {})
 })
 
 afterEach(async () => {
 	await closePage()
+	document.documentElement.removeAttribute('data-reduced-motion')
 	vi.restoreAllMocks()
 })
 
@@ -37,8 +40,7 @@ it('greets until it was finished, also when the page loads again in between', as
 	const dialog = await openPage()
 	expect(dialog).not.toBeNull()
 
-	const buttons = dialog?.querySelectorAll('button') ?? []
-	buttons[buttons.length - 1]?.click()
+	dialog?.querySelector<HTMLElement>('[data-part="button"]')?.click()
 	expect(await openPage()).toBeNull()
 })
 
