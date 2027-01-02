@@ -1,9 +1,9 @@
 import { goto } from '$app/navigation'
 import { resolve } from '$app/paths'
-import { getDatabase } from '#lib/db/database.ts'
 import { songFromSavedTrack } from '#lib/discovery/song.ts'
 import { hasStoredAudio } from '#lib/library/discovery-tracks.ts'
 import { knownOrUndefined } from '#lib/library/format.ts'
+import { dbFindAlbumUuid, dbFindArtistUuid } from '#lib/library/get/ids.ts'
 import type { TrackData } from '#lib/library/get/value.ts'
 import { toggleFavoriteTrack } from '#lib/library/playlists-actions.ts'
 import { hasOnlineCatalog } from '#lib/platform/desktop.ts'
@@ -55,25 +55,17 @@ const joinWithSeparator = (queueItems: MenuItem[], otherItems: MenuItem[]): Menu
 	return [...queueItems, { separator: true }, ...otherItems]
 }
 
-/**
- * Opens the album or artist in the library. Streamed and imported tracks have none there,
- * so the installed apps look them up online.
- */
+/** Songs that no playlist contains have no album and artist in the library, they are online. */
 const viewRelated = async (
-	store: 'albums' | 'artists',
+	slug: 'albums' | 'artists',
 	name: string,
+	findUuid: () => Promise<string | undefined>,
 	openOnline: () => Promise<void>,
 ) => {
 	try {
-		const db = await getDatabase()
-		const item = await db.getFromIndex(store, 'name', name)
-		if (item) {
-			await goto(
-				resolve('/(app)/library/[[slug=libraryEntities]]/[uuid]', {
-					slug: store,
-					uuid: item.uuid,
-				}),
-			)
+		const uuid = await findUuid()
+		if (uuid !== undefined) {
+			await goto(resolve('/(app)/library/[[slug=libraryEntities]]/[uuid]', { slug, uuid }))
 		} else if (hasOnlineCatalog()) {
 			await openOnline()
 		} else {
@@ -162,8 +154,11 @@ export const useTrackMenuItems = (
 						key: 'viewAlbum',
 						label: m.trackViewAlbum(),
 						action: () => {
-							void viewRelated('albums', albumName, () =>
-								openOnlineAlbum(albumName, artistName ?? ''),
+							void viewRelated(
+								'albums',
+								albumName,
+								() => dbFindAlbumUuid(track.id, albumName, track.artists),
+								() => openOnlineAlbum(albumName, artistName ?? ''),
 							)
 						},
 					}
@@ -173,8 +168,11 @@ export const useTrackMenuItems = (
 						key: 'viewArtist',
 						label: m.trackViewArtist(),
 						action: () => {
-							void viewRelated('artists', artistName, () =>
-								openOnlineArtist(artistName),
+							void viewRelated(
+								'artists',
+								artistName,
+								() => dbFindArtistUuid(artistName),
+								() => openOnlineArtist(artistName),
 							)
 						},
 					}

@@ -3,9 +3,15 @@ import {
 	isRejectedYouTubeArtworkUrl,
 	isYouTubeAlbumArtworkUrl,
 } from '#lib/helpers/utils/youtube-image.ts'
-import { getSavedYouTubeVideoId } from '#lib/library/discovery-tracks.ts'
+import {
+	getSavedYouTubeVideoId,
+	UNKNOWN_ALBUM,
+	UNKNOWN_ARTIST,
+} from '#lib/library/discovery-tracks.ts'
 import { knownOrUndefined } from '#lib/library/format.ts'
 import type { InnerTubeSong } from './innertube.ts'
+
+export { UNKNOWN_ALBUM, UNKNOWN_ARTIST } from '#lib/library/discovery-tracks.ts'
 
 /** Durations are in milliseconds, unlike library tracks which use seconds. */
 export interface DiscoverySong {
@@ -30,11 +36,8 @@ export interface DiscoverySong {
 	isUnavailable?: boolean
 }
 
-// These placeholders are also persisted inside the metadata cache, so they are data
-// markers and must not be translated.
+// Also persisted inside the metadata cache, so it is a data marker and must not be translated.
 const UNKNOWN_TITLE = 'Unknown title'
-export const UNKNOWN_ARTIST = 'Unknown artist'
-export const UNKNOWN_ALBUM = 'Single'
 
 const COLLECTIVE_NAME = /\s&\s/
 const ARTIST_SEPARATOR = /\s*;\s*|\s*,\s+(?!the\s)/i

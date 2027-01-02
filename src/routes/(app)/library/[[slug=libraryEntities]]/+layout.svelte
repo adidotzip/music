@@ -33,6 +33,12 @@
 
 	const itemsIds = $derived(data.itemsIdsQuery.value)
 	const slug = $derived(data.slug)
+	/** Albums and artists can belong to songs that are only online. Playlists always have Favorites. */
+	const isEmpty = $derived(
+		slug === 'tracks'
+			? data.tracksCountQuery.value === 0
+			: slug !== 'playlists' && itemsIds.length === 0 && data.store.searchTerm.trim() === '',
+	)
 	const isHandHeldDevice = isMobile()
 	/** The mobile navigation has one destination for all of them. */
 	const collections = [
@@ -111,7 +117,7 @@
 					</div>
 				{/if}
 
-				{#if data.tracksCountQuery.value === 0 && slug !== 'playlists'}
+				{#if isEmpty}
 					<div class="my-auto flex flex-col items-center text-center">
 						<div class="mb-1 text-title-lg">{m.libraryEmpty()}</div>
 						{m.libraryStartByAdding()}

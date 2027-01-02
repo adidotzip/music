@@ -21,7 +21,7 @@
 <MediaCard
 	title={album?.name ?? ''}
 	subtitle={album && formatArtists(album.artists)}
-	image={artwork() ?? ''}
+	image={artwork() ?? album?.artworkUrl ?? ''}
 	fallbackIcon="album"
 	href={album &&
 		resolve('/(app)/library/[[slug=libraryEntities]]/[uuid]', {

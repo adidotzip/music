@@ -105,11 +105,12 @@ const createTrack = (
 ): UnknownTrack => {
 	const file = createAudioFile(song, stored)
 	const artists = getSongArtists(song)
+	const hasArtists = artists.length > 0 && song.artist !== UNKNOWN_ARTIST
 
 	return {
 		name: song.title,
-		album: song.album || UNKNOWN_ITEM,
-		artists: artists.length > 0 ? artists : [UNKNOWN_ITEM],
+		album: song.album && song.album !== UNKNOWN_ALBUM ? song.album : UNKNOWN_ITEM,
+		artists: hasArtists ? artists : [UNKNOWN_ITEM],
 		year: song.year || UNKNOWN_ITEM,
 		duration: song.duration / 1000,
 		genre: song.genre ? [song.genre] : [],

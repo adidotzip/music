@@ -8,6 +8,7 @@ import {
 	UNKNOWN_ITEM,
 } from '#lib/db/entities.ts'
 import { clearDatabaseStores } from '#lib/db/test-helpers.ts'
+import { resetLibraryLinksState } from '#lib/library/links.ts'
 import { clearLibraryIndexMemory } from '../library-index.ts'
 import { getLatestFavoriteIds, getRecentlyAdded } from '../recent-items.ts'
 
@@ -41,6 +42,7 @@ const addAlbum = async (id: number, name: string) => {
 
 afterEach(async () => {
 	clearLibraryIndexMemory()
+	resetLibraryLinksState()
 	await clearDatabaseStores()
 })
 

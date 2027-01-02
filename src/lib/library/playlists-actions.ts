@@ -1,10 +1,10 @@
-import type { IDBPObjectStore } from 'idb'
-import { type AppDB, getDatabase } from '#lib/db/database.ts'
+import { getDatabase } from '#lib/db/database.ts'
 import type { Playlist, PlaylistEntry } from '#lib/db/entities.ts'
 import { FAVORITE_PLAYLIST_ID } from '#lib/db/entities.ts'
 import { type DatabaseChangeDetails, dispatchDatabaseChangedEvent } from '#lib/db/events.ts'
-import { keyRangePrefix } from '#lib/db/key-range.ts'
 import { truncate } from '#lib/helpers/utils/text.ts'
+import { recordLibraryChanges } from './get/library-index.ts'
+import { dbUpdateTrackLinksWithTx, LIBRARY_STORES, type LibraryTransaction } from './links.ts'
 import { createUIAction } from './ui-action.ts'
 
 export { FAVORITE_PLAYLIST_ID } from '#lib/db/entities.ts'
@@ -93,43 +93,50 @@ export const updatePlaylist = async (options: UpdatePlaylistOptions): Promise<bo
 	}
 }
 
+/**
+ * Online songs are part of the library for as long as a playlist contains them, so what
+ * changes about a playlist can change the albums and artists as well.
+ */
+const finishPlaylistTransaction = async (
+	tx: LibraryTransaction,
+	playlistChanges: readonly DatabaseChangeDetails[],
+	trackIds: readonly number[],
+): Promise<void> => {
+	const changes = [...playlistChanges, ...(await dbUpdateTrackLinksWithTx(tx, trackIds))]
+	await recordLibraryChanges(tx, changes)
+	await tx.done
+
+	dispatchDatabaseChangedEvent(changes)
+}
+
 export const dbRemovePlaylist = async (playlistId: number): Promise<void> => {
 	const db = await getDatabase()
-	const tx = db.transaction(['playlists', 'playlistEntries'], 'readwrite')
+	const tx = db.transaction(LIBRARY_STORES, 'readwrite')
 	const entriesStore = tx.objectStore('playlistEntries')
-
-	const entriesIds = await entriesStore
-		.index('playlistTrack')
-		.getAllKeys(keyRangePrefix<'playlistEntries', 'playlistTrack'>([playlistId]))
+	const entries = await entriesStore.index('playlistId').getAll(playlistId)
 
 	await Promise.all([
-		...entriesIds.map((id) => entriesStore.delete(id)),
+		...entries.map(({ id }) => entriesStore.delete(id)),
 		tx.objectStore('playlists').delete(playlistId),
-		tx.done,
 	])
 
 	// We are not notifying about individual tracks removals
 	// because we are removing the whole playlist
-	dispatchDatabaseChangedEvent({
-		operation: 'delete',
-		storeName: 'playlists',
-		key: playlistId,
-	})
+	await finishPlaylistTransaction(
+		tx,
+		[{ operation: 'delete', storeName: 'playlists', key: playlistId }],
+		entries.map(({ trackId }) => trackId),
+	)
 }
 
-export type DbPlaylistEntriesStore = IDBPObjectStore<
-	AppDB,
-	['playlistEntries'],
-	'playlistEntries',
-	'readwrite'
->
+export type DbPlaylistEntriesStore = ReturnType<typeof getEntriesStore>
+
+const getEntriesStore = (tx: LibraryTransaction) => tx.objectStore('playlistEntries')
 
 export const getPlaylistEntriesDatabaseStore = async (): Promise<DbPlaylistEntriesStore> => {
 	const db = await getDatabase()
-	const tx = db.transaction('playlistEntries', 'readwrite')
-	const store = tx.objectStore('playlistEntries')
 
-	return store
+	return getEntriesStore(db.transaction(LIBRARY_STORES, 'readwrite'))
 }
 
 export interface AddTracksToPlaylistOptions {
@@ -232,27 +239,26 @@ export const dbBatchModifyPlaylistsSelection = async (
 		allChanges.push(...changes)
 	}
 
-	await store.transaction.done
-
-	dispatchDatabaseChangedEvent(allChanges)
+	await finishPlaylistTransaction(
+		store.transaction,
+		allChanges,
+		allChanges.length > 0 ? trackIds : [],
+	)
 
 	return allChanges.length > 0
 }
 
 const dbRemoveTrackEntryFromPlaylist = async (playlistEntryId: number): Promise<void> => {
-	const db = await getDatabase()
-
-	const entry = await db.get('playlistEntries', playlistEntryId)
+	const store = await getPlaylistEntriesDatabaseStore()
+	const entry = await store.get(playlistEntryId)
 	invariant(entry)
 
-	await db.delete('playlistEntries', entry.id)
-
-	dispatchDatabaseChangedEvent({
-		operation: 'delete',
-		storeName: 'playlistEntries',
-		key: entry.id,
-		value: entry,
-	})
+	await store.delete(entry.id)
+	await finishPlaylistTransaction(
+		store.transaction,
+		[{ operation: 'delete', storeName: 'playlistEntries', key: entry.id, value: entry }],
+		[entry.trackId],
+	)
 }
 
 export const removeTrackEntryFromPlaylist = createUIAction({
@@ -260,67 +266,21 @@ export const removeTrackEntryFromPlaylist = createUIAction({
 	successMessage: m.libraryTrackRemovedFromPlaylist(),
 })
 
-const dbAddTrackToFavorites = async (trackId: number): Promise<void> => {
-	const db = await getDatabase()
-
-	// Check if already exists to prevent duplicates
-	const existing = await db.getFromIndex('playlistEntries', 'playlistTrack', [
-		FAVORITE_PLAYLIST_ID,
-		trackId,
-	])
-
-	if (existing) {
-		return
-	}
-
-	const playlistEntry: Omit<PlaylistEntry, 'id'> = {
-		playlistId: FAVORITE_PLAYLIST_ID,
-		trackId,
-		addedAt: Date.now(),
-	}
-
-	const key = await db.add('playlistEntries', playlistEntry as PlaylistEntry)
-
-	dispatchDatabaseChangedEvent({
-		operation: 'add',
-		storeName: 'playlistEntries',
-		key,
-		value: {
-			...playlistEntry,
-			id: key,
-		},
+/** @returns whether a playlist was changed. */
+const dbSetFavorite = (trackId: number, isFavorite: boolean): Promise<boolean> =>
+	dbBatchModifyPlaylistsSelection({
+		trackIds: [trackId],
+		playlistsIdsAddTo: isFavorite ? [FAVORITE_PLAYLIST_ID] : [],
+		playlistsIdsRemoveFrom: isFavorite ? [] : [FAVORITE_PLAYLIST_ID],
 	})
-}
-
-const dbRemoveTrackFromFavorites = async (trackId: number): Promise<void> => {
-	const db = await getDatabase()
-
-	const entry = await db.getFromIndex('playlistEntries', 'playlistTrack', [
-		FAVORITE_PLAYLIST_ID,
-		trackId,
-	])
-	invariant(entry)
-
-	await db.delete('playlistEntries', entry.id)
-
-	dispatchDatabaseChangedEvent({
-		operation: 'delete',
-		storeName: 'playlistEntries',
-		key: entry.id,
-		value: entry,
-	})
-}
 
 export const toggleFavoriteTrack = async (
 	shouldBeRemoved: boolean,
 	trackId: number,
 ): Promise<boolean> => {
 	try {
-		if (shouldBeRemoved) {
-			await dbRemoveTrackFromFavorites(trackId)
-		} else {
-			await dbAddTrackToFavorites(trackId)
-		}
+		const isChanged = await dbSetFavorite(trackId, !shouldBeRemoved)
+		invariant(isChanged || !shouldBeRemoved, 'The song is not a favorite')
 
 		return true
 	} catch (error) {

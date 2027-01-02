@@ -10,9 +10,9 @@ import {
 } from '#lib/db/entities.ts'
 import { createPageQuery, type PageQueryResult } from '#lib/db/query/page-query.svelte.ts'
 import {
-	dbGetAlbumTracksIdsByName,
+	dbGetAlbumTrackIds,
 	dbGetArtistAlbumIds,
-	dbGetArtistTracksIdsByName,
+	dbGetArtistTrackIds,
 } from '#lib/library/get/ids.ts'
 import { getLibraryValue } from '#lib/library/get/value.ts'
 import type { PageLoad } from './$types.d.ts'
@@ -54,19 +54,16 @@ export interface TracksQueryRegularResult {
 
 const createTracksPageQuery = <Slug extends Exclude<DetailsSlug, 'playlists'>>(
 	storeName: Slug,
-	itemName: () => string,
+	id: number,
 ): Promise<PageQueryResult<TracksQueryRegularResult>> => {
 	const query = createPageQuery({
-		key: () => [storeName, itemName()],
-		fetcher: async ([, name]): Promise<TracksQueryRegularResult> => {
-			const getTrackIds =
-				storeName === 'albums' ? dbGetAlbumTracksIdsByName : dbGetArtistTracksIdsByName
-
-			return { trackIds: await getTrackIds(name) }
-		},
+		key: [storeName, id],
+		fetcher: async (): Promise<TracksQueryRegularResult> => ({
+			trackIds: await (storeName === 'albums' ? dbGetAlbumTrackIds : dbGetArtistTrackIds)(id),
+		}),
 		onDatabaseChange: (changes, actions) => {
 			for (const change of changes) {
-				if (change.storeName === 'tracks') {
+				if (change.storeName === 'tracks' || change.storeName === 'trackLinks') {
 					// We can't know the order
 					actions.refetch()
 
@@ -115,13 +112,18 @@ const createPlaylistTracksPageQuery = (
 
 /** Albums with songs of the artist, empty for everything that is not an artist. */
 const createArtistAlbumsPageQuery = (
-	artistName: () => string | undefined,
+	artistId: number | undefined,
 ): Promise<PageQueryResult<number[]>> =>
 	createPageQuery({
-		key: () => [artistName() ?? ''],
-		fetcher: ([name]) => (name === '' ? [] : dbGetArtistAlbumIds(name)),
+		key: [artistId ?? 0],
+		fetcher: () => (artistId === undefined ? [] : dbGetArtistAlbumIds(artistId)),
 		onDatabaseChange: (changes, actions) => {
-			if (changes.some(({ storeName }) => storeName === 'albums')) {
+			if (
+				artistId !== undefined &&
+				changes.some(
+					({ storeName }) => storeName === 'albums' || storeName === 'trackLinks',
+				)
+			) {
 				actions.refetch()
 			}
 		},
@@ -157,14 +159,11 @@ export const load: PageLoad = async (event): Promise<LoadResult> => {
 		error(404)
 	}
 
-	const itemQuery = await createDetailsPageQuery(slug, id)
-	const tracksQuery = await (slug === 'playlists'
-		? createPlaylistTracksPageQuery(id)
-		: createTracksPageQuery(slug, () => itemQuery.value.name))
-
-	const artistAlbumsQuery = await createArtistAlbumsPageQuery(() =>
-		slug === 'artists' ? itemQuery.value.name : undefined,
-	)
+	const [itemQuery, tracksQuery, artistAlbumsQuery] = await Promise.all([
+		createDetailsPageQuery(slug, id),
+		slug === 'playlists' ? createPlaylistTracksPageQuery(id) : createTracksPageQuery(slug, id),
+		createArtistAlbumsPageQuery(slug === 'artists' ? id : undefined),
+	])
 
 	return {
 		slug,

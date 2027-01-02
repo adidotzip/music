@@ -11,6 +11,7 @@ import {
 	getLibraryIndex,
 	getSortedLibraryIndex,
 } from '#lib/library/get/library-index.ts'
+import { resetLibraryLinksState } from '#lib/library/links.ts'
 import { dbRemoveTracks } from '#lib/library/remove.ts'
 import { dbImportTrack } from '#lib/library/scan-actions/scanner/steps/import-track.ts'
 
@@ -41,6 +42,7 @@ const readNames = async () => (await getSortedLibraryIndex('tracks', 'name')).ma
 beforeEach(async () => {
 	await clearDatabaseStores()
 	clearLibraryIndexMemory()
+	resetLibraryLinksState()
 })
 
 describe('library index', () => {
@@ -165,7 +167,7 @@ describe('library index', () => {
 		expect(await readNames()).toEqual(['One', 'Two'])
 	})
 
-	it('hides songs without audio, and albums and artists that only they belong to', async () => {
+	it('hides songs without audio that no playlist contains, with their albums and artists', async () => {
 		await dbImportTrack(createTrack({ name: 'Stored' }), undefined)
 		await dbImportTrack(
 			createTrack({

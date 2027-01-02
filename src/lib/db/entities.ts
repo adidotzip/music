@@ -88,9 +88,15 @@ export interface Track extends BaseMusicItem, UnknownTrack {}
 
 export interface Album extends BaseMusicItem {
 	uuid: string
+	/** See `getAlbumKey`. Missing on records that were not linked yet. */
+	key?: string
 	artists: string[]
 	year?: string
 	imageHash?: string
+	/** Cover of the online source, shown when no song of the album has one that is stored. */
+	artworkUrl?: string
+	/** All of its songs were saved from the online catalog, downloaded or not. */
+	isOnline?: boolean
 	/** @legacy Legacy inline artwork blob. Present only on tracks scanned before metadata v2. */
 	image?: Blob
 }
@@ -109,6 +115,19 @@ export interface ImageRecord {
 
 export interface Artist extends BaseMusicItem {
 	uuid: string
+	/** See `getArtistKey`. Missing on records that were not linked yet. */
+	key?: string
+}
+
+/**
+ * Where a track appears in the library. Songs that only exist online have one for as long as
+ * a playlist contains them.
+ */
+export interface TrackLink {
+	trackId: number
+	/** Missing when an online song names no album. */
+	albumId?: number
+	artistIds: number[]
 }
 
 export interface PlaylistSource {

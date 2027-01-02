@@ -1,6 +1,8 @@
 import { type AppDB, type AppIndexNames, getDatabase } from '#lib/db/database.ts'
 import { type LibraryStoreName, UNKNOWN_ITEM } from '#lib/db/entities.ts'
-import { keyRangeOnly, keyRangePrefix } from '#lib/db/key-range.ts'
+import { getAlbumKey, getArtistCredits, getArtistKey } from '#lib/db/identity.ts'
+import { keyRangeOnly } from '#lib/db/key-range.ts'
+import { ensureLibraryLinks } from '#lib/library/links.ts'
 import {
 	getLibraryIndex,
 	getSortedLibraryIndex,
@@ -26,13 +28,10 @@ export interface GetLibraryItemIdsOptions<Store extends LibraryStoreName> {
 	searchFn?: (value: LibrarySearchValue<Store>, term: string) => boolean
 }
 
-const filterVisibleTrackIds = async (trackIds: number[]): Promise<number[]> => {
-	const tracks = await getLibraryIndex('tracks')
-
-	return trackIds.filter((id) => tracks.get(id)?.isMetadataOnly === false)
-}
-
-/** Discovery tracks without audio stay out of the Library, and with them their album and artists. */
+/**
+ * Songs without stored audio are not listed among the songs on the device. Albums and artists
+ * only exist while something in the library belongs to them, so all of them are listed.
+ */
 const getVisibleEntries = async (
 	store: IndexedStoreName,
 	sort: string,
@@ -43,25 +42,9 @@ const getVisibleEntries = async (
 		return tracks.filter((track) => !track.isMetadataOnly)
 	}
 
-	const [entries, tracks] = await Promise.all([
-		getSortedLibraryIndex(store, sort),
-		getLibraryIndex('tracks'),
-	])
-	const visibleNames = new Set<string>()
-	for (const track of tracks.values()) {
-		if (track.isMetadataOnly) {
-			continue
-		}
-		if (store === 'albums') {
-			visibleNames.add(track.album)
-		} else {
-			for (const artist of track.artists) {
-				visibleNames.add(artist)
-			}
-		}
-	}
+	await ensureLibraryLinks()
 
-	return entries.filter(({ name }) => visibleNames.has(name))
+	return getSortedLibraryIndex(store, sort)
 }
 
 const getStoredEntries = async <Store extends LibraryStoreName>(
@@ -110,38 +93,83 @@ export const getTracksDuration = async (trackIds: readonly number[]): Promise<nu
 	return trackIds.reduce((total, id) => total + (tracks.get(id)?.duration ?? 0), 0)
 }
 
-export const dbGetAlbumTracksIdsByName = async (albumName: string): Promise<number[]> => {
+/** In the order of the album. Online songs do not know their position and come last. */
+export const dbGetAlbumTrackIds = async (albumId: number): Promise<number[]> => {
+	await ensureLibraryLinks()
 	const db = await getDatabase()
-	const tracksIds = await db.getAllKeysFromIndex(
-		'tracks',
-		'byAlbumSorted',
-		keyRangePrefix<'tracks', 'byAlbumSorted'>([albumName]),
-	)
+	const [trackIds, tracks] = await Promise.all([
+		db.getAllKeysFromIndex('trackLinks', 'albumId', albumId),
+		getLibraryIndex('tracks'),
+	])
 
-	return filterVisibleTrackIds(tracksIds)
+	return trackIds
+		.map((id) => tracks.get(id))
+		.filter((track) => track !== undefined)
+		.sort(
+			(a, b) =>
+				Number(a.trackNo === 0) - Number(b.trackNo === 0) ||
+				a.discNo - b.discNo ||
+				a.trackNo - b.trackNo ||
+				a.name.localeCompare(b.name) ||
+				a.id - b.id,
+		)
+		.map(({ id }) => id)
 }
 
-export const dbGetArtistTracksIdsByName = async (artistName: string): Promise<number[]> => {
+export const dbGetArtistTrackIds = async (artistId: number): Promise<number[]> => {
+	await ensureLibraryLinks()
 	const db = await getDatabase()
-	const tracksIds = await db.getAllKeysFromIndex(
-		'tracks',
-		'artists',
-		keyRangeOnly<'tracks', 'artists'>(artistName),
-	)
 
-	return filterVisibleTrackIds(tracksIds)
+	return db.getAllKeysFromIndex(
+		'trackLinks',
+		'artistIds',
+		keyRangeOnly<'trackLinks', 'artistIds'>(artistId),
+	)
 }
 
-export const dbGetArtistAlbumIds = async (artistName: string): Promise<number[]> => {
+/** Albums with songs of the artist, newest first. */
+export const dbGetArtistAlbumIds = async (artistId: number): Promise<number[]> => {
+	await ensureLibraryLinks()
 	const db = await getDatabase()
-	const albums = await db.getAllFromIndex(
-		'albums',
-		'artists',
-		keyRangeOnly<'albums', 'artists'>(artistName),
-	)
+	const tx = db.transaction(['trackLinks', 'albums'])
+	const links = await tx
+		.objectStore('trackLinks')
+		.index('artistIds')
+		.getAll(keyRangeOnly<'trackLinks', 'artistIds'>(artistId))
+	const albumIds = new Set(links.flatMap(({ albumId }) => (albumId === undefined ? [] : albumId)))
+	const albums = await Promise.all([...albumIds].map((id) => tx.objectStore('albums').get(id)))
 
 	return albums
+		.filter((album) => album !== undefined)
 		.filter((album) => album.name !== UNKNOWN_ITEM)
 		.sort((a, b) => (b.year ?? '').localeCompare(a.year ?? ''))
 		.map((album) => album.id)
+}
+
+/** The album a track belongs to, or for a streamed song the one it would belong to. */
+export const dbFindAlbumUuid = async (
+	trackId: number,
+	albumName: string,
+	artists: readonly string[],
+): Promise<string | undefined> => {
+	await ensureLibraryLinks()
+	const db = await getDatabase()
+	const albumId = (await db.get('trackLinks', trackId))?.albumId
+	if (albumId !== undefined) {
+		return (await db.get('albums', albumId))?.uuid
+	}
+
+	const artistKeys = new Set(artists.map(getArtistKey))
+	const albums = await db.getAllFromIndex('albums', 'key', getAlbumKey(albumName))
+
+	return albums.find((album) => album.artists.some((name) => artistKeys.has(getArtistKey(name))))
+		?.uuid
+}
+
+export const dbFindArtistUuid = async (credit: string): Promise<string | undefined> => {
+	await ensureLibraryLinks()
+	const db = await getDatabase()
+	const [artist] = getArtistCredits([credit])
+
+	return artist && (await db.getFromIndex('artists', 'key', artist.key))?.uuid
 }

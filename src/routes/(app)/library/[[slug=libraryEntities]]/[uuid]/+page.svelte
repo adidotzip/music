@@ -171,7 +171,7 @@
 	const coverSrc = $derived(
 		slug === 'playlists'
 			? ((item as Playlist).source?.artworkUrl ?? trackArtworkSrc() ?? firstTrack?.artworkUrl)
-			: artworkSrc(),
+			: (artworkSrc() ?? (item as AlbumData).artworkUrl),
 	)
 
 	const tracksSource = createTrackRowsSource(() => rows, {
